@@ -19,6 +19,8 @@ import { hudAudio } from "@/lib/hudAudio";
 import { useCommandStore } from "@/store/useCommandStore";
 import { ReviewHeatmapCard } from "./ReviewHeatmapCard";
 import { describeReviewScope, ReviewScopePicker } from "./ReviewScopePicker";
+import { ReviewPeriodChart } from "./ReviewPeriodChart";
+import { ReviewHero, ReviewStatStrip } from "./ReviewSummary";
 import { SessionHistoryLog } from "./SessionHistoryLog";
 import { useTodayDateKey } from "./useTodayDateKey";
 
@@ -114,23 +116,16 @@ export function TelemetryDashboardView() {
 
   const { title: scopeTitle, style: scopeStyle } = describeReviewScope(effectiveScope, selectedQuest);
 
-  const primaryBarClass = scopeStyle ? scopeStyle.bg : "bg-now";
-  const primaryTextClass = scopeStyle ? scopeStyle.text : "text-now";
-
-  const maxBucketValue = React.useMemo(() => {
-    if (chartMetric === "tasks") {
-      return Math.max(4, ...report.buckets.map((b) => b.completedTasks));
-    }
-    return Math.max(1800, ...report.buckets.map((b) => b.seconds));
-  }, [chartMetric, report.buckets]);
+  // The chart stacks quests in the Hours by Quest order, largest first at the base.
+  const stackOrder = React.useMemo(
+    () => report.questBreakdown.map((item) => item.quest),
+    [report.questBreakdown]
+  );
 
   const maxQuestSeconds = Math.max(
     1800,
     ...report.questBreakdown.map((item) => item.seconds)
   );
-
-  const durationText = (seconds: number, zeroAs = "0.0h") =>
-    loading ? "–" : formatTelemetryDuration(seconds, { zeroAs });
 
   const handleHorizonChange = (next: ReviewHorizon) => {
     if (next === horizon) return;
@@ -148,19 +143,6 @@ export function TelemetryDashboardView() {
     hudAudio.playClick();
     await deleteTimeLog(id);
   };
-
-  const chartGridColsClass =
-    horizon === "day"
-      ? "grid-cols-6 gap-3 sm:gap-5"
-      : horizon === "week"
-      ? "grid-cols-7 gap-1.5 sm:gap-5"
-      : horizon === "quarter"
-      ? "grid-cols-3 gap-5 sm:gap-8"
-      : horizon === "year"
-      ? "grid-cols-12 gap-1.5 sm:gap-2.5"
-      : report.buckets.length === 4
-      ? "grid-cols-4 gap-4 sm:gap-6"
-      : "grid-cols-5 gap-3 sm:gap-5";
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
@@ -260,285 +242,55 @@ export function TelemetryDashboardView() {
       </div>
 
       {/* ================================================================= */}
-      {/* TOP ROW: 3 Large Hero KPI Cards                                   */}
-      {/* ================================================================= */}
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4 sm:gap-6">
-        {/* Card 1: QUEST HOURS */}
-        <div className="cq-card rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
-          <div className="text-sm font-medium text-neutral-400">
-            {effectiveScope === "OTHER" ? "Other work hours" : "Quest hours"}
-          </div>
-          <div className="mt-4 flex flex-wrap items-baseline gap-2 tabular-nums">
-            <span className={`text-4xl font-medium tracking-tight sm:text-5xl ${primaryTextClass}`}>
-              {durationText(report.focusSeconds)}
-            </span>
-            {effectiveScope !== "OTHER" && (
-              <span className="text-lg text-hud-muted">
-                / {loading ? "–" : `${report.targetHours}h`}
-              </span>
-            )}
-          </div>
-          <div className="mt-4 text-sm text-hud-muted tabular-nums">
-            {effectiveScope === "OTHER"
-              ? "Maintenance & unassigned sessions"
-              : `${loading ? "–" : `${report.targetPct}%`} of target`}
-          </div>
-        </div>
-
-        {/* Card 2: DAILY AVERAGE */}
-        <div className="cq-card rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
-          <div className="text-sm font-medium text-neutral-400">
-            Daily average
-          </div>
-          <div className="mt-4 text-4xl font-medium tracking-tight text-white tabular-nums sm:text-5xl">
-            {durationText(report.dailyAverageSeconds)}
-          </div>
-          <div className="mt-4 text-sm text-hud-muted tabular-nums">
-            {loading
-              ? "– active days"
-              : `${report.activeDaysCount} of ${windowSpec.elapsedDays} ${
-                  windowSpec.elapsedDays === 1 ? "day" : "days"
-                } active (${report.consistencyPct}%)`}
-          </div>
-        </div>
-
-        {/* Card 3: QUEST WORK VS OTHER (or Share of Total Focus when scoped) */}
-        <div className="cq-card rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
-          <div className="text-sm font-medium text-neutral-400">
-            {effectiveScope === "ALL" ? "Quest work vs Other" : "Share of all focus"}
-          </div>
-          <div className="mt-4 flex items-baseline gap-1 tabular-nums">
-            <span className="text-4xl font-medium tracking-tight text-white sm:text-5xl">
-              {loading ? "–" : report.focusSharePct}
-            </span>
-            {!loading && <span className="text-xl text-hud-muted">%</span>}
-          </div>
-          <div className="mt-4 text-sm text-hud-muted tabular-nums">
-            {loading
-              ? "– focus split"
-              : effectiveScope === "ALL"
-              ? `${formatTelemetryDuration(report.questSeconds)} quest · ${formatTelemetryDuration(report.otherSeconds)} other`
-              : `Of ${formatTelemetryDuration(report.grandTotalSeconds)} total logged`}
-          </div>
-        </div>
-      </div>
-
-      {/* ================================================================= */}
-      {/* EXTENDED TELEMETRY STRIP: Tasks Completed, Bouts, Streak, Peak    */}
-      {/* ================================================================= */}
-      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-surface">
-        <div
-          data-testid="stat-tasks-completed"
-          className="min-w-0 p-5 ring-1 ring-white/[0.06]"
-        >
-          <div className="text-sm font-medium text-neutral-400">
-            <span>Tasks completed</span>
-          </div>
-          <div className="mt-3 text-2xl font-medium text-white tabular-nums sm:text-3xl">
-            {completedTasks === undefined ? "–" : report.completedTasksCount}
-          </div>
-          <div className="mt-1.5 text-xs text-hud-muted tabular-nums">
-            {completedTasks === undefined
-              ? "–"
-              : `${report.stepTasksCompleted} ${
-                  report.stepTasksCompleted === 1 ? "step" : "steps"
-                } · ${report.habitTasksCompleted} ${
-                  report.habitTasksCompleted === 1 ? "habit" : "habits"
-                }`}
-          </div>
-        </div>
-
-        <div
-          data-testid="stat-focus-bouts"
-          className="min-w-0 p-5 ring-1 ring-white/[0.06]"
-        >
-          <div className="text-sm font-medium text-neutral-400">
-            <span>Focus sessions</span>
-          </div>
-          <div className="mt-3 text-2xl font-medium text-white tabular-nums sm:text-3xl">
-            {loading ? "–" : report.sessionsCount}
-          </div>
-          <div className="mt-1.5 text-xs text-hud-muted tabular-nums">
-            {loading
-              ? "–"
-              : report.sessionsCount > 0
-              ? `Avg ${report.avgSessionMinutes}m · Max ${report.longestSessionMinutes}m`
-              : "No sessions yet"}
-          </div>
-        </div>
-
-        <div
-          data-testid="stat-focus-streak"
-          className="min-w-0 p-5 ring-1 ring-white/[0.06]"
-        >
-          <div className="text-sm font-medium text-neutral-400">
-            <span>Active streak</span>
-          </div>
-          <div className="mt-3 text-2xl font-medium text-white tabular-nums sm:text-3xl">
-            {heatmapLogs === undefined ? "–" : `${heatmap.currentStreak}d`}
-          </div>
-          <div className="mt-1.5 text-xs text-hud-muted tabular-nums">
-            {heatmapLogs === undefined
-              ? "–"
-              : `Best ${heatmap.longestStreak}d in last 26 wks`}
-          </div>
-        </div>
-
-        <div
-          data-testid="stat-peak-bucket"
-          className="min-w-0 p-5 ring-1 ring-white/[0.06]"
-        >
-          <div className="text-sm font-medium text-neutral-400">
-            <span>Peak window</span>
-          </div>
-          <div
-            className="mt-3 truncate text-2xl font-medium text-white tabular-nums sm:text-3xl"
-            title={report.peakBucket?.detailLabel}
-          >
-            {loading ? "–" : report.peakBucket ? report.peakBucket.detailLabel : "—"}
-          </div>
-          <div className="mt-1.5 text-xs text-hud-muted tabular-nums">
-            {loading
-              ? "–"
-              : report.peakBucket
-              ? `${formatTelemetryDuration(report.peakBucket.seconds, { zeroAs: "0h", compactLarge: true })} · ${report.peakBucket.completedTasks} ${
-                  report.peakBucket.completedTasks === 1 ? "task" : "tasks"
-                }`
-              : "No activity in period"}
-          </div>
-        </div>
-      </div>
-
-      {/* ================================================================= */}
-      {/* MIDDLE ROW: 2-Column Split (Trend Bar Chart + By Quest Breakdown) */}
+      {/* STORY: quest hours against target, then the per-bucket chart,      */}
+      {/* then the supporting figures in one compact strip.                  */}
       {/* ================================================================= */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left (7 cols): Adaptive Horizon Bar Chart (Hours or Tasks) */}
-        <div className="cq-card min-w-0 lg:col-span-7 flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm font-medium text-neutral-400">
-              {chartMetric === "hours" ? "Quest hours" : "Completed tasks"}{" "}
-              {horizon === "day"
-                ? "by time block"
-                : horizon === "week"
-                ? "per day"
-                : horizon === "month"
-                ? "by week"
-                : "per month"}
-            </div>
+        <section
+          aria-label="Period summary"
+          className="cq-card min-w-0 lg:col-span-7 flex flex-col rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
+        >
+          <ReviewHero
+            report={report}
+            scope={effectiveScope}
+            scopeStyle={scopeStyle}
+            loading={loading}
+          />
 
-            <div
-              role="group"
-              aria-label="Chart metric"
-              className="flex items-center rounded-full border border-white/10 bg-base p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={chartMetric === "hours"}
-                onClick={() => setChartMetric("hours")}
-                className={`min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-[11px] font-medium ${
-                  chartMetric === "hours"
-                    ? "bg-white/12 text-white"
-                    : "text-hud-muted hover:text-neutral-200"
-                } ${PRESSABLE}`}
-              >
-                Hours
-              </button>
-              <button
-                type="button"
-                aria-pressed={chartMetric === "tasks"}
-                onClick={() => setChartMetric("tasks")}
-                className={`min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-[11px] font-medium ${
-                  chartMetric === "tasks"
-                    ? "bg-white/12 text-white"
-                    : "text-hud-muted hover:text-neutral-200"
-                } ${PRESSABLE}`}
-              >
-                Tasks
-              </button>
-            </div>
+          <div className="mt-8 flex flex-1 flex-col">
+            <ReviewPeriodChart
+              buckets={report.buckets}
+              horizon={horizon}
+              scope={effectiveScope}
+              quests={stackOrder}
+              metric={chartMetric}
+              onMetricChange={setChartMetric}
+            />
           </div>
 
-          <div className={horizon === "year" ? "scroll-shadow-x mt-8 flex flex-1 flex-col overflow-x-auto pb-1" : "mt-8 flex flex-1 flex-col"}>
-            {/* Bars grow with the card (it stretches to the right column's height), never below 14rem. */}
-            <div className={`grid flex-1 ${horizon === "year" ? "min-w-[21rem] " : ""}${chartGridColsClass}`}>
-            {report.buckets.map((bucket) => {
-              const rawValue =
-                chartMetric === "hours" ? bucket.seconds : bucket.completedTasks;
-              const barPct =
-                rawValue > 0
-                  ? Math.max(8, Math.round((rawValue / maxBucketValue) * 100))
-                  : 2;
-              const valueLabel =
-                chartMetric === "hours"
-                  ? horizon === "year" && bucket.seconds >= 36000
-                    ? // Year columns are ~28px wide: whole hours fit, "42.5h" truncates.
-                      `${Math.round(bucket.seconds / 3600)}h`
-                    : formatTelemetryDuration(bucket.seconds, {
-                        zeroAs: "0h",
-                        compactLarge: true,
-                      })
-                  : bucket.completedTasks >= 1000
-                  ? `${(bucket.completedTasks / 1000).toFixed(1)}k`
-                  : `${bucket.completedTasks}`;
-
-              return (
-                <div
-                  key={bucket.key}
-                  data-testid={horizon === "week" ? "review-day" : "review-bucket"}
-                  data-date-key={bucket.dateKey}
-                  className="flex min-w-0 flex-col items-center"
-                >
-                  {/* The value rides on its bar: the bar's height leaves room
-                      for the label (1rem line + 0.5rem gap) above the tallest bar. */}
-                  <div className="flex min-h-56 w-full flex-1 flex-col items-center justify-end">
-                    <span
-                      className={`mb-2 max-w-full truncate whitespace-nowrap ${
-                        horizon === "year" ? "text-[10px] sm:text-xs" : "text-xs"
-                      } tabular-nums ${
-                        bucket.isCurrent
-                          ? `font-semibold ${primaryTextClass}`
-                          : rawValue > 0
-                          ? "text-neutral-300"
-                          : "text-hud-muted"
-                      }`}
-                    >
-                      {valueLabel}
-                    </span>
-                    <div
-                      style={{ height: `calc((100% - 1.5rem) * ${barPct / 100})` }}
-                      className={`w-full max-w-[44px] shrink-0 rounded-t-md transition-[height] duration-500 ease-out ${
-                        bucket.isCurrent
-                          ? primaryBarClass
-                          : rawValue > 0
-                          ? "bg-edge-2"
-                          : "bg-white/[0.06]"
-                      }`}
-                    />
-                  </div>
-
-                  <span
-                    className={`mt-4 truncate text-xs ${
-                      bucket.isCurrent
-                        ? `font-medium ${primaryTextClass}`
-                        : "text-hud-muted"
-                    }`}
-                  >
-                    {bucket.label}
-                  </span>
-                </div>
-              );
-            })}
-            </div>
+          <div className="mt-6 border-t border-white/[0.08] pt-5">
+            <ReviewStatStrip
+              report={report}
+              window={windowSpec}
+              scope={effectiveScope}
+              loading={loading}
+              tasksLoading={completedTasks === undefined}
+              streak={
+                heatmapLogs === undefined
+                  ? null
+                  : { current: heatmap.currentStreak, best: heatmap.longestStreak }
+              }
+            />
           </div>
-        </div>
+        </section>
 
-        {/* Right (5 cols): HOURS & TASKS BY QUEST + QUEST WORK VS OTHER */}
+        {/* Right (5 cols): HOURS & TASKS BY QUEST. Quest share sits in the stat strip;
+            a second split bar here repeated the same two numbers. */}
         <div className="min-w-0 lg:col-span-5 flex flex-col gap-6">
           <div className="cq-card flex-1 rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
             <div className="mb-6 flex items-center justify-between gap-2">
               <div className="text-sm font-medium text-neutral-400">
-                Hours by Quest
+                Hours and tasks by Quest
               </div>
               {report.questBreakdown.length > 0 && (
                 <span className="text-[11px] text-hud-muted">
@@ -611,40 +363,6 @@ export function TelemetryDashboardView() {
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          {/* Card: FOCUS SPLIT (quest work vs other) */}
-          <div className="cq-card rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
-            <div className="mb-5 text-sm font-medium text-neutral-400">
-              Focus split
-            </div>
-
-            <div className="flex h-11 w-full overflow-hidden rounded-lg bg-raised-2">
-              <div
-                style={{
-                  width: `${
-                    report.grandTotalSeconds > 0
-                      ? Math.round((report.questSeconds / report.grandTotalSeconds) * 100)
-                      : 0
-                  }%`,
-                }}
-                className="h-full bg-now transition-[width] duration-500 ease-out"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-6 text-xs tabular-nums">
-              <div className="flex items-center gap-2 text-neutral-200">
-                <span className="h-2.5 w-2.5 rounded-full bg-now" />
-                <span>Quest work · {durationText(report.questSeconds)}</span>
-              </div>
-              <div className="flex items-center gap-2 text-hud-muted">
-                <span className="h-2.5 w-2.5 rounded-full bg-edge" />
-                <span>
-                  Other · {durationText(report.otherSeconds)} ({report.otherTasksCompleted}{" "}
-                  {report.otherTasksCompleted === 1 ? "task" : "tasks"})
-                </span>
-              </div>
             </div>
           </div>
         </div>

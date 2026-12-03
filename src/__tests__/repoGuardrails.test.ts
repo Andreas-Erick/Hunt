@@ -169,9 +169,8 @@ describe("module size ratchet", () => {
     "src/components/GuideLabSection.tsx": 750,
     "src/components/MobileSyncModal.tsx": 702,
     "src/components/PlanWeekView.tsx": 737,
-    "src/components/TelemetryDashboardView.tsx": 679,
     "src/lib/questScience.ts": 618,
-    "src/lib/reviewAnalytics.ts": 649,
+    "src/lib/reviewAnalytics.ts": 644,
   };
 
   it(`keeps production modules within ${NEW_FILE_BUDGET} lines, or within their frozen size`, () => {
