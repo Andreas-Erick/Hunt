@@ -117,9 +117,12 @@ export const QuestCard = memo(function QuestCard({
       className="cq-card flex min-w-0 flex-col justify-between rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
     >
       <div>
-        {/* Top Row: Colored Dot + Quest Title + Complete & Edit Buttons */}
+        {/* Top Row: Colored Dot + Quest Title + Complete & Edit Buttons.
+            flex-auto (basis = the title's own width): when the title and the
+            actions don't fit on one line the actions drop below, instead of the
+            title breaking after a word or two beside them. */}
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex min-w-0 flex-auto items-start gap-3">
             <span
               className={`mt-2 h-3 w-3 shrink-0 rounded-full ${style.bg}`}
             />

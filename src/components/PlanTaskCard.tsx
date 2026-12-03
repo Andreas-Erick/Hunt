@@ -8,6 +8,7 @@ import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import { ConfirmDeleteButton, ROW_DELETE_CLASS } from "./ConfirmDeleteButton";
 import { RowTick } from "./RowTick";
+import { useIsAvoidDay } from "./AvoidHabitControls";
 
 const PRESSABLE = "transition-colors duration-150 ease-out active:opacity-80";
 const MOVE_BUTTON = `flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs text-hud-muted hover:text-white ${PRESSABLE}`;
@@ -48,6 +49,7 @@ export function PlanTaskCard({
   onMove: (step: -1 | 1) => void;
 }) {
   const style = accentStyle(quest?.accentColor);
+  const avoidDay = useIsAvoidDay(task);
   const questLabel = quest ? quest.title : "Other";
   return (
     <div
@@ -83,9 +85,11 @@ export function PlanTaskCard({
       )}
 
       {/* One line: the quest pill truncates so time + Delete stay on the right
-          edge instead of wrapping under the tick. */}
+          edge instead of wrapping under the tick. An Avoid day swaps the tick for
+          "Kept so far" + Log a Slip, too wide for a narrow day column, so that
+          group wraps instead of squeezing the button to one word per line. */}
       <div className="mt-3 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className={`flex min-w-0 flex-1 items-center gap-2 ${avoidDay ? "flex-wrap gap-y-1.5" : ""}`}>
           <RowTick
             task={task}
             onComplete={onComplete}

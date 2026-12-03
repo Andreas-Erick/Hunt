@@ -196,7 +196,7 @@ describe("UI Components & User Workflows", () => {
   });
 
   describe("TelemetryDashboardView (Weekly Review)", () => {
-    it("renders Weekly review KPI cards, Per Day chart, and Hours by Quest breakdown", async () => {
+    it("renders the Weekly review headline, Per Day chart, and Hours and tasks by Quest breakdown", async () => {
       render(<TelemetryDashboardView />);
 
       expect(screen.getByText("Weekly review")).toBeInTheDocument();
@@ -205,8 +205,8 @@ describe("UI Components & User Workflows", () => {
       ).toBeInTheDocument();
 
       await waitFor(() => {
-        expect(screen.getByText("Quest hours per day")).toBeInTheDocument();
-        expect(screen.getByText("Hours by Quest")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Hours per day" })).toBeInTheDocument();
+        expect(screen.getByText("Hours and tasks by Quest")).toBeInTheDocument();
       });
     });
   });

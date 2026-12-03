@@ -107,7 +107,7 @@ export function HabitDetail({
               aria-selected={tab === t.id}
               aria-controls={`${ids}-panel-${t.id}`}
               onClick={() => selectTab(t.id)}
-              className={`-mb-px min-h-9 border-b-2 px-3 text-sm transition-colors duration-150 ease-out coarse:min-h-11 ${
+              className={`-mb-px min-h-9 border-b-2 px-3 text-sm transition-[color,border-color,opacity] duration-150 ease-out active:opacity-80 coarse:min-h-11 ${
                 tab === t.id ? "border-accent text-white" : "border-transparent text-hud-muted hover:text-white"
               }`}
             >
