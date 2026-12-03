@@ -76,6 +76,7 @@
       --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-heading: var(--font-display); /* page titles and the focus clock */
       --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace;
+      --font-figure: var(--font-mono); /* .display-figure: Space Grotesk's flagged "1" makes big figures ("2.6h") uneven */
 
       /* Names the rules use, resolved from the tokens above. */
       --bg: rgb(var(--p-0));
@@ -152,11 +153,23 @@
       --font-display: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-heading: "Newsreader", "Iowan Old Style", Georgia, serif;
       --font-mono: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-figure: var(--font-display);
     }
     /* Hanken's tabular figures stand in for the mono face, so times still line up. */
     :root[data-theme="dawn"] body { font-variant-numeric: tabular-nums lining-nums; }
     :root[data-theme="dawn"] .hero-title { font-weight: 500; letter-spacing: -0.01em; }
     :root[data-theme="dawn"] .focus-chrono { font-weight: 400; letter-spacing: -0.02em; }
+
+    /* Large display figures (20 px and up: the Today stat, Review KPIs, the Habit score). Neon sets
+       them in its numeral face, Dawn keeps Hanken; both line their digits up. */
+    .display-figure {
+      font-family: var(--font-figure);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+    /* Neon's numeral face is monospaced: close it up as the desktop does, and draw in a point or
+       colon (figureHtml marks them), which would otherwise take a full digit's width ("2 . 6h"). */
+    :root:not([data-theme="dawn"]) .display-figure { letter-spacing: -0.04em; }
+    :root:not([data-theme="dawn"]) .display-figure .fig-sep { margin-inline: -0.18em; }
 
     * {
       box-sizing: border-box;
@@ -713,6 +726,18 @@
       border-color: rgb(var(--c-success) / 0.36);
       box-shadow: 0 10px 26px -10px rgb(var(--c-success) / calc(0.32 * var(--glow)));
     }
+    /* A Habit's Streak milestone: the figure turns accent in place; the landing tick rings once. */
+    .habit-milestone {
+      color: rgb(var(--c-accent));
+      font-weight: 700;
+    }
+    .task-check-ring.milestone-ping {
+      animation: habitMilestonePing 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.3s;
+    }
+    @keyframes habitMilestonePing {
+      from { box-shadow: 0 0 0 0 rgb(var(--c-accent) / 0.55); }
+      to { box-shadow: 0 0 0 14px rgb(var(--c-accent) / 0); }
+    }
     .queue-item-card.completed.just-completed .task-check-ring.done {
       animation: taskCheckPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.24s backwards;
     }
@@ -1207,7 +1232,7 @@
       padding: 12px; border-radius: 14px;
       border: 1px solid rgb(var(--c-ink) / 0.08); background: rgb(var(--c-ink) / 0.03);
     }
-    .habit-score-value { font-family: var(--font-display); font-size: 48px; font-weight: 700; line-height: 1; color: var(--white); font-variant-numeric: tabular-nums; }
+    .habit-score-value { font-family: var(--font-figure); font-size: 48px; font-weight: 700; line-height: 1; color: var(--white); font-variant-numeric: tabular-nums; }
     .habit-chart { position: relative; height: 128px; margin-top: 12px; border-bottom: 1px solid rgb(var(--c-ink) / 0.15); }
     .habit-chart ol { display: flex; align-items: flex-end; gap: 2px; height: 100%; margin: 0; padding: 0; list-style: none; }
     .habit-chart li { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
@@ -3003,7 +3028,7 @@
         padding: 12px 28px var(--sheet-pad-bottom);
       }
 
-      /* Today on Tablet: Full-Width Priority Queue + Live Day Timeline side-by-side */
+      /* Today on Tablet: full-width Queue + live Timeline side by side */
       .segmented-control.today-sub-tabs {
         display: none;
       }
@@ -3189,6 +3214,7 @@
       .toast,
       .sheet-backdrop,
       .queue-item-card.completed.just-completed,
+      .task-check-ring.milestone-ping,
       .queue-item-card.completed.just-completed .task-check-ring.done,
       .queue-item-card.completed.just-completed .task-check-ring.done polyline {
         animation: none !important;
@@ -3214,7 +3240,7 @@
         </svg>
         <span class="brand-word">Hunt</span>
       </button>
-      <span id="headerVersionBadge" class="brand-version-badge">v1.17.0</span>
+      <span id="headerVersionBadge" class="brand-version-badge">v1.18.0</span>
     </div>
 
     <div class="app-bar-actions">
@@ -3305,6 +3331,7 @@ var HuntCore = (() => {
   __export(huntCore_exports, {
     HABIT_SCORE_EXPLANATION: () => HABIT_SCORE_EXPLANATION,
     HABIT_SCORE_WEIGHT: () => HABIT_SCORE_WEIGHT,
+    HABIT_STREAK_MILESTONES: () => HABIT_STREAK_MILESTONES,
     HABIT_WEEKDAYS: () => HABIT_WEEKDAYS,
     MAX_CHECKLIST_TEXT_LENGTH: () => MAX_CHECKLIST_TEXT_LENGTH,
     MAX_COUNT_UNIT_LENGTH: () => MAX_COUNT_UNIT_LENGTH,
@@ -3358,12 +3385,14 @@ var HuntCore = (() => {
     habitFrequencyOn: () => habitFrequencyOn,
     habitKindOf: () => habitKindOf,
     habitKindRules: () => habitKindRules,
+    habitMilestoneLabel: () => habitMilestoneLabel,
     habitMonth: () => habitMonth,
     habitMonthAmounts: () => habitMonthAmounts,
     habitRowMode: () => habitRowMode,
     habitScore: () => habitScore,
     habitSkipRows: () => habitSkipRows,
     habitStartKey: () => habitStartKey,
+    habitStreakMilestone: () => habitStreakMilestone,
     habitStreakOf: () => habitStreakOf,
     habitSuccessRate: () => habitSuccessRate,
     habitSuccessRateLabel: () => habitSuccessRateLabel,
@@ -3998,6 +4027,16 @@ var HuntCore = (() => {
       if (summary.doneToday) done += 1;
     }
     return { done, asked };
+  }
+
+  // src/lib/habitMilestone.ts
+  var HABIT_STREAK_MILESTONES = [7, 30, 100, 365];
+  function habitStreakMilestone(summary) {
+    if (!summary.doneToday || summary.streakUnit === "week") return null;
+    return HABIT_STREAK_MILESTONES.includes(summary.streak) ? summary.streak : null;
+  }
+  function habitMilestoneLabel(milestone) {
+    return `${milestone}-day streak`;
   }
 
   // src/lib/syncIds.ts
@@ -5185,7 +5224,7 @@ var HuntCore = (() => {
       }
     } catch (e) { /* an old WebView without the IME hooks just keeps the default keyboard handling */ }
 
-    const APP_VERSION = "1.17.0";
+    const APP_VERSION = "1.18.0";
     const STORAGE_KEY = "hunt-mobile-standalone-v1";
     const LAPTOP_URL_KEY = "hunt-laptop-url-v1";
     // Pairing key of the browser copy (same key as the desktop page). The APK never stores it here:
@@ -7271,7 +7310,7 @@ var HuntCore = (() => {
             const sr = sheet.getBoundingClientRect();
             const er = el.getBoundingClientRect();
             if (sr.height > 0 && er.bottom > sr.bottom - 64) {
-              el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              el.scrollIntoView({ block: "nearest", behavior: prefersReducedMotionMobile() ? "auto" : "smooth" });
             }
           } catch (e) { /* best-effort scroll to keep the field in view */ }
         }, 100);
@@ -7630,6 +7669,11 @@ var HuntCore = (() => {
       commitLocalChange();
       if (twoBeatScene) playTwoBeatTaskCompletion(twoBeatScene, currentTask.id);
       showToast(nextTask ? "Completed · " + shortTitle(currentTask.title) : "Completed · queue clear for today");
+    }
+
+    // A large figure's text, escaped, with its point or colon marked for .display-figure's spacing.
+    function figureHtml(text) {
+      return escapeHtml(String(text)).replace(/[.:]/g, '<span class="fig-sep">$&</span>');
     }
 
     function prefersReducedMotionMobile() {
@@ -10205,6 +10249,9 @@ var HuntCore = (() => {
       commitLocalChange();
     }
 
+    // The Habit whose tick just landed; consumed by the next Habits render (one-shot ring).
+    let habitMilestonePingId = null;
+
     function toggleHabitToday(habitId) {
       const todayKey = toLocalDateKey();
       const tid = habitTaskId(habitId, todayKey);
@@ -10219,7 +10266,11 @@ var HuntCore = (() => {
         state.tasks.sort(compareRank);
       }
       if (t.status === "completed") reopenTaskDirect(t.id);
-      else completeTaskDirect(t.id);
+      else {
+        // A tick that lands a Streak milestone plays the ring once, on the next render only.
+        habitMilestonePingId = habitId;
+        completeTaskDirect(t.id);
+      }
     }
 
     // Sets today's day of a Habit aside (Skipped) or back to an ordinary day, or for an N per week
@@ -11546,7 +11597,7 @@ var HuntCore = (() => {
 
             <button type="button" class="hero-stats-pill pressable" onclick="switchView('telemetry')" aria-label="Open weekly review: ${formatTelemetryDuration(todayQuestSec, '0.0h')} today, ${formatTelemetryDuration(weekQuestSec, '0.0h')} of ${totalTargetHrs} weekly hours">
               <div style="display:flex;align-items:baseline;gap:4px;">
-                <span style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--white);font-variant-numeric:tabular-nums;">${formatTelemetryDuration(todayQuestSec, "0.0h")}</span>
+                <span class="display-figure" style="font-size:20px;font-weight:700;color:var(--white);">${figureHtml(formatTelemetryDuration(todayQuestSec, "0.0h"))}</span>
                 <span style="font-size:11px;color:var(--muted);">today</span>
               </div>
               <div style="height:4px;width:100%;background:rgb(var(--c-ink) / 0.08);border-radius:999px;overflow:hidden;margin:5px 0 4px;">
@@ -11556,13 +11607,13 @@ var HuntCore = (() => {
             </button>
           </div>
 
-          <!-- Segmented Control (Phone switcher; Tablet shows both Queue & Day Timeline side-by-side) -->
+          <!-- Segmented Control (Phone switcher; Tablet shows both Queue & Timeline side by side) -->
           <div class="segmented-control today-sub-tabs" role="group" aria-label="Today view">
             <button class="seg-option ${homeSubTab === 'queue' ? 'active' : ''}" aria-pressed="${homeSubTab === 'queue'}" onclick="homeSubTab='queue';renderApp();">
-              Priority Queue (${questQueue.length})
+              Queue (${questQueue.length})
             </button>
             <button class="seg-option ${homeSubTab === 'timeline' ? 'active' : ''}" aria-pressed="${homeSubTab === 'timeline'}" onclick="homeSubTab='timeline';renderApp();">
-              Day Timeline (${todayLogs.length})
+              Timeline (${todayLogs.length})
             </button>
           </div>
 
@@ -12450,7 +12501,7 @@ var HuntCore = (() => {
             <div class="review-card" style="grid-column:span 2;margin-bottom:0;">
               <div class="hero-eyebrow" style="overflow-wrap:anywhere;">${effectiveScope === "OTHER" ? "Other work hours" : selectedQuest ? escapeHtml(selectedQuest.title) + " · hours" : "Quest hours"}</div>
               <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px;font-variant-numeric:tabular-nums;">
-                <span style="font-family:var(--font-display);font-size:36px;font-weight:700;color:${scopeHex};">${formatTelemetryDuration(scopeSec, "0.0h")}</span>
+                <span class="display-figure" style="font-size:36px;font-weight:700;color:${scopeHex};">${figureHtml(formatTelemetryDuration(scopeSec, "0.0h"))}</span>
                 ${effectiveScope !== "OTHER" ? `<span style="font-size:16px;color:var(--dim);">/ ${totalTargetH}h</span>` : ""}
                 <span style="margin-left:auto;font-size:12px;color:var(--muted);">${effectiveScope === "OTHER" ? "Unassigned work" : `${targetPct}% of target`}</span>
               </div>
@@ -12458,25 +12509,25 @@ var HuntCore = (() => {
 
             <div class="review-card" style="margin-bottom:0;">
               <div class="hero-eyebrow">Daily average</div>
-              <div style="font-family:var(--font-display);font-size:28px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;">${formatTelemetryDuration(dailyAvgSec, "0.0h")}</div>
+              <div class="display-figure" style="font-size:28px;font-weight:700;margin-top:6px;">${figureHtml(formatTelemetryDuration(dailyAvgSec, "0.0h"))}</div>
               <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${activeDaysCount}/${win.elapsedDays}d active (${consistencyPct}%)</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;">
               <div class="hero-eyebrow">${effectiveScope === "ALL" ? "Quest vs Other" : "Focus Share"}</div>
-              <div style="font-family:var(--font-display);font-size:28px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;">${focusPct}<span style="font-size:16px;color:var(--dim);">%</span></div>
+              <div class="display-figure" style="font-size:28px;font-weight:700;margin-top:6px;">${focusPct}<span style="font-size:16px;color:var(--dim);">%</span></div>
               <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">Of ${formatTelemetryDuration(grandSec, "0.0h")} total</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;" data-review-stat="tasks">
               <div class="hero-eyebrow">Tasks completed</div>
-              <div style="font-family:var(--font-display);font-size:26px;font-weight:700;margin-top:6px;color:var(--emerald);font-variant-numeric:tabular-nums;">${completedTasksCount}</div>
+              <div class="display-figure" style="font-size:26px;font-weight:700;margin-top:6px;color:var(--emerald);">${completedTasksCount}</div>
               <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${stepTasksCompleted} steps · ${habitTasksCompleted} habits</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;" data-review-stat="sessions">
               <div class="hero-eyebrow">Focus sessions</div>
-              <div style="font-family:var(--font-display);font-size:26px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;">${sessionsCount}</div>
+              <div class="display-figure" style="font-size:26px;font-weight:700;margin-top:6px;">${sessionsCount}</div>
               <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${sessionsCount > 0 ? `Avg ${avgBoutMin}m · Max ${maxBoutMin}m` : "No bouts logged"}</div>
             </div>
           </div>
@@ -12686,6 +12737,11 @@ var HuntCore = (() => {
             const slips = habitDaySlips(todayTask);
             const stripHtml = habitStripHtml(todayKey, outcomeOn, hex, todayKey);
             const successRate = habitSuccessRateLabel(summary.successRate());
+            // A Streak milestone (7, 30, 100, 365 days, HuntCore.habitStreakMilestone, the desktop's too)
+            // turns the Streak figure gold in place; the tick that lands it rings once.
+            const milestone = HuntCore.habitStreakMilestone(summary);
+            const milestonePing = milestone !== null && habitMilestonePingId === h.id;
+            if (habitMilestonePingId === h.id) habitMilestonePingId = null;
             // Ticking, +1, a Slip and Undo skip change the row in place, so each control that comes and
             // goes keeps one slot sized for every state its Kind can show; a day not asked for has none.
             const inPlace = asked || skippedToday;
@@ -12711,7 +12767,7 @@ var HuntCore = (() => {
               <div class="queue-item-card ${doneToday ? "completed" : ""}" data-habit-id="${escapeHtml(h.id)}" style="align-items:flex-start;padding-top:14px;padding-bottom:14px;">
                 <div class="card-edge-bar" style="background:${hex};"></div>
                 ${isAvoid ? avoidMarkHtml(slips > 0) : isCount ? countPlusButtonHtml(h, doneToday, hex) : `
-                ${asked ? `<button class="task-check-ring ${doneToday ? "done" : ""}" style="${doneToday ? `background:${hex};` : ""}margin-top:2px;" onclick="toggleHabitToday(${jsArg(h.id)})" aria-label="${doneToday ? "Reopen" : "Complete"} today's habit ${title}" aria-pressed="${doneToday}">` : `<button class="task-check-ring" style="margin-top:2px;" disabled aria-label="${week ? "Not asked again this week" : "Not scheduled today"}: ${title}">`}
+                ${asked ? `<button class="task-check-ring ${doneToday ? "done" : ""}${milestonePing ? " milestone-ping" : ""}" style="${doneToday ? `background:${hex};` : ""}margin-top:2px;" onclick="toggleHabitToday(${jsArg(h.id)})" aria-label="${doneToday ? "Reopen" : "Complete"} today's habit ${title}" aria-pressed="${doneToday}">` : `<button class="task-check-ring" style="margin-top:2px;" disabled aria-label="${week ? "Not asked again this week" : "Not scheduled today"}: ${title}">`}
                   ${SVG_CHECK}
                 </button>`}
                 <div class="queue-item-body" role="button" tabindex="0" aria-label="Open habit ${title}" onclick="openHabitDetailSheet(${jsArg(h.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openHabitDetailSheet(${jsArg(h.id)})}">
@@ -12727,7 +12783,9 @@ var HuntCore = (() => {
                       ${statusSlotHtml}
                       <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
                       ${week ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${week.met} / ${week.target} this week</span>` : ""}
-                      ${streak > 0 ? `<span style="${STAT_SLOT}color:var(--text-2);" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>` : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
+                      ${streak > 0 ? (milestone !== null
+                        ? `<span class="habit-milestone" style="${STAT_SLOT}" role="status" aria-label="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}" title="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}">${streak}d</span>`
+                        : `<span style="${STAT_SLOT}color:var(--text-2);" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>`) : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
                       ${successRate !== null ? `<span style="${STAT_SLOT}color:var(--muted);" aria-label="Success Rate ${successRate}" title="Success Rate: Met ${week ? "weeks" : "days"} out of Met and Missed ones since the habit began">${successRate}</span>` : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
                     </span>
                   </div>
@@ -12935,7 +12993,7 @@ var HuntCore = (() => {
 
       return `
         <div class="review-card" style="padding:16px 14px;">
-          ${todayLogs.length || hasLive ? "" : `<div class="timeline-empty">No focus sessions yet today<span>Start one from the Priority Queue and it shows up here.</span></div>`}
+          ${todayLogs.length || hasLive ? "" : `<div class="timeline-empty">No focus sessions yet today<span>Start one from the Queue and it shows up here.</span></div>`}
           <div style="position:relative;height:${(END_HR - START_HR) * HR_PX}px;">
             ${hours.map(hr => `
               <div style="position:absolute;left:0;right:0;top:${(hr - START_HR) * HR_PX}px;display:flex;align-items:flex-start;">

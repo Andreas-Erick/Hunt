@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen ground: Neon's p-0 token in hunt-mobile.html (the page's background), so
+         the splash hands over to the page without a colour jump. The system splash cannot know
+         the per-device look (ADR-0005), so it always uses Neon's. -->
+    <color name="launch_background">#FF08090C</color>
+</resources>

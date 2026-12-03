@@ -311,10 +311,10 @@ describe("AndroidManifest.xml and backup rules", () => {
     ]);
   });
 
-  it("is versionCode >= 28 (1.17.0) so it installs over the shipped 1.16.1 (27)", () => {
+  it("is versionCode >= 29 (1.18.0) so it installs over the shipped 1.17.0 (28)", () => {
     const code = Number(/android:versionCode="(\d+)"/.exec(manifest)?.[1]);
-    expect(code).toBeGreaterThanOrEqual(28);
-    expect(/android:versionName="([^"]+)"/.exec(manifest)?.[1]).toBe("1.17.0");
+    expect(code).toBeGreaterThanOrEqual(29);
+    expect(/android:versionName="([^"]+)"/.exec(manifest)?.[1]).toBe("1.18.0");
   });
 
   it("declares tablet screen support and multi-window resizeability", () => {
@@ -369,6 +369,32 @@ describe("AndroidManifest.xml and backup rules", () => {
       expect(body ?? "", section).not.toMatch(/<include\b/);
     }
     expect(xml).not.toMatch(STATE_EXCLUDE_RE);
+  });
+});
+
+describe("launch screen", () => {
+  const RES = path.join(MAIN, "res");
+  const theme = read(path.join(RES, "values", "themes.xml"));
+  const theme31 = read(path.join(RES, "values-v31", "themes.xml"));
+  const launch = read(path.join(RES, "values", "launch.xml"));
+  const item = (xml: string, name: string) => new RegExp(`<item name="${name}">([^<]+)</item>`).exec(xml)?.[1];
+
+  it("shows the Hunt mark on the page's Neon ground, never a blank window (pre-12 and 12+)", () => {
+    // the ground equals Neon's --p-0, which the page paints as its background
+    const p0 = /--p-0:\s*(\d+) (\d+) (\d+);/.exec(read(ASSET_PAGE_FILE));
+    const hex = p0 ? p0.slice(1).map((c) => Number(c).toString(16).padStart(2, "0").toUpperCase()).join("") : "";
+    expect(/<color name="launch_background">#([0-9A-F]{8})<\/color>/.exec(launch)?.[1]).toBe(`FF${hex}`);
+    // before Android 12 the window background is the layer-list: ground + the launcher's foreground
+    expect(item(theme, "android:windowBackground")).toBe("@drawable/launch_screen");
+    const layers = read(path.join(RES, "drawable", "launch_screen.xml"));
+    expect(layers).toContain('android:drawable="@color/launch_background"');
+    expect(layers).toContain('android:src="@mipmap/ic_launcher_foreground"');
+    // Android 12+ draws its own splash; it keeps every base item through the parent
+    expect(theme31).toMatch(/<style name="Theme\.HuntCompanion" parent="Base\.Theme\.HuntCompanion">/);
+    expect(item(theme31, "android:windowSplashScreenBackground")).toBe("@color/launch_background");
+    expect(item(theme31, "android:windowSplashScreenAnimatedIcon")).toBe("@mipmap/ic_launcher_foreground");
+    expect(item(theme, "android:windowSplashScreenBackground"), "API 31 attributes stay in values-v31").toBeUndefined();
+    expect(read(MANIFEST_FILE)).toContain('android:theme="@style/Theme.HuntCompanion"');
   });
 });
 

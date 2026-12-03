@@ -1,0 +1,11 @@
+<resources>
+    <!--
+        Android 12+ splash: the system draws it before the app runs, so it cannot read the
+        per-device look (ADR-0005) and uses Neon's base. The icon is the adaptive launcher
+        foreground, whose 72dp safe zone is the 2/3 circle the splash icon is masked to.
+    -->
+    <style name="Theme.HuntCompanion" parent="Base.Theme.HuntCompanion">
+        <item name="android:windowSplashScreenBackground">@color/launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

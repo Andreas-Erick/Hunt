@@ -384,6 +384,9 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new HuntChromeClient());
         webView.addJavascriptInterface(new AndroidNativeBridge(), BRIDGE_NAME);
         setContentView(container);
+        // The theme's launch screen (the Hunt mark) has done its job; a plain ground keeps it
+        // from being redrawn under the page every frame.
+        if (window != null) window.setBackgroundDrawableResource(R.color.launch_background);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && window != null) {
             WindowInsetsController controller = window.getInsetsController();
