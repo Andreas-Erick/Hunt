@@ -52,6 +52,8 @@ describe("Count Habits — desktop", () => {
   it("chooses the Habit Kind when the Habit is made: Check by default, or Count with a target and unit", async () => {
     render(<HabitsView />);
     await screen.findByText(/No habits yet/);
+    // The composer rests folded; focusing its title unfolds Kind, Frequency and Quest.
+    fireEvent.focus(screen.getByLabelText("Add a daily habit"));
     const kinds = screen.getByRole("radiogroup", { name: "Habit Kind" });
     expect(within(kinds).getByRole("radio", { name: "Check" })).toBeChecked();
 
@@ -70,6 +72,7 @@ describe("Count Habits — desktop", () => {
   it("will not make a Count Habit without a positive target", async () => {
     render(<HabitsView />);
     await screen.findByText(/No habits yet/);
+    fireEvent.focus(screen.getByLabelText("Add a daily habit")); // unfolds the composer
     fireEvent.click(screen.getByRole("radio", { name: "Count" }));
     fireEvent.change(screen.getByLabelText("Add a daily habit"), { target: { value: "Jog" } });
     fireEvent.change(screen.getByLabelText("Daily target"), { target: { value: "0" } });

@@ -21,6 +21,7 @@ export {
 export { completionDateKey, habitRowMode, habitTodayTally, summarizeHabitDays } from "../lib/habitDay";
 export { habitDayOutcome, habitStreakOf } from "../lib/habitOutcome";
 export { habitSuccessRate, habitSuccessRateLabel, habitWeekStrip } from "../lib/habitInsight";
+export { HABIT_STREAK_MILESTONES, habitMilestoneLabel, habitStreakMilestone } from "../lib/habitMilestone";
 export {
   countProgressLabel,
   countTargetOf,

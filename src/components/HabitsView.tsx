@@ -11,6 +11,7 @@ import * as Count from "./CountHabitControls";
 import * as Avoid from "./AvoidHabitControls";
 import { NewHabitQuestPicker } from "./HabitQuestPicker";
 import { computeHabitStreak } from "@/lib/dateUtils";
+import { habitStreakMilestone } from "@/lib/habitMilestone";
 import type { Habit, HabitFrequency, Quest } from "@/lib/domainTypes";
 import { habitRowMode, habitTodayTally, summarizeHabitDays } from "@/lib/habitDay";
 import { isEndedHabit } from "@/lib/habitEnd";
@@ -32,6 +33,7 @@ import { EndedHabitsSection } from "./EndedHabitsSection";
 import { HabitEditForm } from "./HabitEditForm";
 import { confirmDiscard } from "./useDiscardGuard";
 import { HabitReminderBadge } from "./HabitReminderTimes";
+import { RollingNumber } from "./RollingNumber";
 
 export { computeHabitStreak };
 
@@ -97,6 +99,21 @@ export function HabitsView() {
   const newFrequency = isFrequencyAllowedFor(newKind, newFrequencyChoice) ? newFrequencyChoice : EVERY_DAY;
   const [questChoice, setQuestChoice] = useState<string | null | undefined>(undefined);
   const addingRef = useRef(false);
+  // The composer rests as one line; the rest unfolds while it is in use: focused,
+  // holding text, or with a choice changed since the last Habit was added.
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [choicesTouched, setChoicesTouched] = useState(false);
+  const pointerInComposer = useRef(false);
+  const composerOpen =
+    composerFocused || newTitle !== "" || newNotes !== "" || newKind.kind !== "check" || choicesTouched;
+  const chooseFrequency = (frequency: HabitFrequency) => {
+    setChoicesTouched(true);
+    setNewFrequency(frequency);
+  };
+  const chooseQuest = (questId: string | null | undefined) => {
+    setChoicesTouched(true);
+    setQuestChoice(questId);
+  };
 
   // Inline Edit drawer (one habit at a time), and whether it holds unsaved edits.
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
@@ -170,8 +187,10 @@ export function HabitsView() {
       });
     } finally {
       addingRef.current = false;
-      if (created) newKind.reset();
-      else {
+      if (created) {
+        newKind.reset();
+        setChoicesTouched(false);
+      } else {
         setNewTitle((cur) => (cur === "" ? title : cur));
         setNewNotes((cur) => (cur === "" ? notes : cur));
       }
@@ -238,8 +257,8 @@ export function HabitsView() {
 
         {habits !== undefined && current.length > 0 && (
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-2xl font-medium tracking-tight text-white">
-              {todayTally.done} / {todayTally.asked}
+            <span className="display-figure text-2xl font-medium tracking-tight text-white">
+              <RollingNumber value={`${todayTally.done} / ${todayTally.asked}`} />
             </span>
             <span className="text-sm text-hud-muted">done today</span>
           </div>
@@ -249,6 +268,27 @@ export function HabitsView() {
       {/* Dashed Quick-Add Habit Box */}
       <form
         onSubmit={handleAdd}
+        data-testid="habit-composer"
+        data-open={composerOpen}
+        onFocus={() => setComposerFocused(true)}
+        // A press inside (a chip that does not take focus, as in Safari) is not leaving.
+        onPointerDown={() => {
+          pointerInComposer.current = true;
+          setComposerFocused(true);
+          window.addEventListener("pointerup", () => (pointerInComposer.current = false), { once: true });
+        }}
+        onBlur={(e) => {
+          const next = e.relatedTarget;
+          if (next instanceof Node && e.currentTarget.contains(next)) return;
+          if (next === null && pointerInComposer.current) return;
+          setComposerFocused(false);
+        }}
+        onKeyDown={(e) => {
+          // Escape folds an untouched composer; a draft stays open (and is never cleared).
+          if (e.key === "Escape" && !e.defaultPrevented && composerFocused && newTitle === "" && newNotes === "") {
+            setComposerFocused(false);
+          }
+        }}
         className="mb-8 rounded-2xl border border-dashed border-white/[0.15] bg-surface/60 p-4 transition-colors focus-within:border-white/40"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -278,35 +318,37 @@ export function HabitsView() {
           </p>
         )}
 
-        <div className="mt-2 border-t border-white/[0.05] pt-2">
-          <input
-            type="text"
-            maxLength={MAX_LONG_TEXT_LENGTH}
-            value={newNotes}
-            onChange={(e) => setNewNotes(e.target.value)}
-            placeholder="Add description (optional)..."
-            aria-label="Habit description (optional)"
-            className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-xs text-neutral-200 placeholder:text-hud-muted focus:outline-none"
+        <HeightReveal show={composerOpen}>
+          <div className="mt-2 border-t border-white/[0.05] pt-2">
+            <input
+              type="text"
+              maxLength={MAX_LONG_TEXT_LENGTH}
+              value={newNotes}
+              onChange={(e) => setNewNotes(e.target.value)}
+              placeholder="Add description (optional)..."
+              aria-label="Habit description (optional)"
+              className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-xs text-neutral-200 placeholder:text-hud-muted focus:outline-none"
+            />
+          </div>
+
+          {newKind.picker}
+
+          <div className="mt-3 border-t border-white/[0.06] pt-3">
+            <HabitFrequencyPicker
+              label="Frequency for new habit"
+              value={newFrequency}
+              onChange={chooseFrequency}
+              allowPerWeek={habitKindRules(newKind).allowsPerWeek}
+            />
+          </div>
+
+          <NewHabitQuestPicker
+            quests={activeQuests}
+            selectedQuestId={selectedQuestId}
+            otherSelected={otherSelected}
+            onSelect={chooseQuest}
           />
-        </div>
-
-        {newKind.picker}
-
-        <div className="mt-3 border-t border-white/[0.06] pt-3">
-          <HabitFrequencyPicker
-            label="Frequency for new habit"
-            value={newFrequency}
-            onChange={setNewFrequency}
-            allowPerWeek={habitKindRules(newKind).allowsPerWeek}
-          />
-        </div>
-
-        <NewHabitQuestPicker
-          quests={activeQuests}
-          selectedQuestId={selectedQuestId}
-          otherSelected={otherSelected}
-          onSelect={setQuestChoice}
-        />
+        </HeightReveal>
       </form>
 
       {/* Habits List */}
@@ -352,6 +394,8 @@ export function HabitsView() {
             const kind = habitKindOf(habit);
             const countSlot = kind === "count" && (isCount || skippedToday);
             const avoidSlot = kind === "avoid" && (isAvoid || skippedToday);
+            // Undefined until the day Tasks load, so a Streak filling in on load is not "reached".
+            const milestone = habitTasks === undefined ? undefined : habitStreakMilestone(summary);
 
             return (
               <div
@@ -381,6 +425,7 @@ export function HabitsView() {
                           doneToday={doneToday}
                           accentBg={style.bg}
                           onToggle={() => void handleToggleToday(habit)}
+                          milestone={milestone}
                         />
                       )}
 
@@ -389,7 +434,7 @@ export function HabitsView() {
                           type="button"
                           onClick={() => setDetailHabitId(habit.id)}
                           aria-label={`Open habit: ${habit.title}`}
-                          className={`-my-1 min-h-8 max-w-full rounded-md py-1 text-left break-words [overflow-wrap:anywhere] [text-wrap:pretty] text-base font-medium leading-snug transition-colors duration-150 ease-out hover:text-accent coarse:min-h-11 ${
+                          className={`-my-1 min-h-8 max-w-full rounded-md py-1 text-left break-words [overflow-wrap:anywhere] [text-wrap:pretty] text-base font-medium leading-snug transition-[color,opacity] duration-150 ease-out hover:text-accent active:opacity-80 coarse:min-h-11 ${
                             doneToday
                               ? "text-hud-muted line-through"
                               : skippedToday
@@ -486,9 +531,10 @@ export function HabitsView() {
                         focusRunning={todayTask?.status === "active"}
                       />
                       <HabitCardStats
-                        summary={habitDays.summaryFor(habit.id)}
+                        summary={summary}
                         todayKey={todayKey}
                         metClass={style.bg}
+                        milestone={milestone}
                       />
                     </div>
                   </div>
