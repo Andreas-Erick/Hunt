@@ -3,7 +3,6 @@
 import React, { useId, useRef, useState } from "react";
 import {
   ArrowRight,
-  BookOpen,
   Check,
   Compass,
   FlaskConical,
@@ -14,6 +13,7 @@ import {
 import { accentStyle } from "@/lib/questAccents";
 import { useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
+import { APP_VERSION } from "@/lib/version";
 import {
   GUIDE_TABS,
   QUEST_PRINCIPLES,
@@ -34,65 +34,64 @@ function TabIcon({ id }: { id: GuideTabId }) {
   return <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />;
 }
 
+/** One flat principle: rule, plain explanation with its source, how it applies
+ *  in Hunt, then an avoid / aim-for pair. A divider separates principles; no
+ *  nested boxes. `cq-card` keeps the @container query for the two-column pair. */
 function PrincipleCard({ principle }: { principle: SciencePrinciple }) {
   const style = accentStyle(principle.accent);
   return (
     <article
       data-testid={`principle-${principle.id}`}
-      className="cq-card flex min-w-0 flex-col justify-between rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
+      className="cq-card min-w-0 border-t border-white/[0.08] pt-6"
     >
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-2 text-xs text-hud-muted">
-            <span className={`h-2 w-2 rounded-full ${style.bg}`} aria-hidden="true" />
-            <span>Principle {principle.number}</span>
-          </span>
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-hud-muted">
-            {principle.citation}
-          </span>
-        </div>
+      <h2 className="flex items-baseline gap-2.5 text-lg font-medium tracking-tight text-white">
+        <span className={`h-2 w-2 shrink-0 -translate-y-0.5 rounded-full ${style.bg}`} aria-hidden="true" />
+        <span>{principle.title}</span>
+      </h2>
 
-        <h2 className="mt-3 text-lg font-medium tracking-tight text-white">
-          {principle.title}
-        </h2>
+      <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-neutral-300">
+        {principle.science}
+      </p>
+      <p className="mt-1.5 text-xs text-hud-muted">Source: {principle.source}</p>
 
-        <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-neutral-300">
-          {principle.science}
-        </p>
+      <p className="mt-4 max-w-[68ch] text-sm leading-relaxed text-neutral-200">
+        <span className="font-medium text-hud-cyan">In Hunt: </span>
+        {principle.inHunt}
+      </p>
 
-        <div className="mt-4 rounded-xl border border-white/[0.06] bg-base px-4 py-3">
-          <div className="text-[11px] font-medium text-hud-cyan">
-            In Hunt
-          </div>
-          <p className="mt-1 max-w-[68ch] text-xs leading-relaxed text-neutral-200">
-            {principle.inHunt}
-          </p>
-        </div>
-      </div>
-
-      {/* Side-by-side Avoid vs. Aim For (adapts via @container query on PrincipleCard) */}
-      <div className="cq-two-col mt-5">
-        <div className="rounded-xl border border-hud-crimson/20 bg-hud-crimson/[0.04] p-3.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-hud-crimson">
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Avoid</span>
-          </div>
-          <p className="mt-1.5 break-words text-xs leading-relaxed text-neutral-300">
+      <div className="cq-two-col mt-4">
+        <p className="flex min-w-0 items-start gap-2 break-words text-xs leading-relaxed text-neutral-300">
+          <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hud-crimson" aria-hidden="true" />
+          <span>
+            <span className="sr-only">Avoid: </span>
             {principle.avoid}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-hud-emerald/25 bg-hud-emerald/[0.05] p-3.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-hud-emerald">
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Aim for</span>
-          </div>
-          <p className="mt-1.5 break-words text-xs leading-relaxed text-neutral-200">
+          </span>
+        </p>
+        <p className="flex min-w-0 items-start gap-2 break-words text-xs leading-relaxed text-neutral-200">
+          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hud-emerald" aria-hidden="true" />
+          <span>
+            <span className="sr-only">Aim for: </span>
             {principle.aimFor}
-          </p>
-        </div>
+          </span>
+        </p>
       </div>
     </article>
+  );
+}
+
+/** Plain text link to the next Guide tab, in place of a call-to-action banner. */
+function NextTabLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        onClick={onClick}
+        className={`inline-flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-neutral-300 hover:text-white ${PRESSABLE}`}
+      >
+        <span>{label}</span>
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -133,40 +132,21 @@ export function GuideView() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
       {/* Page Heading */}
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-hud-cyan/25 bg-hud-cyan/[0.06] px-3 py-1 text-xs text-hud-cyan">
-            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Behavioral &amp; Cognitive Science</span>
-          </div>
-          <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
-            Quest &amp; Task Guide
-          </h1>
-          <p className="mt-2 max-w-[68ch] text-sm text-hud-muted">
-            Learn how to set focused Quests and friction-free tasks grounded in goal-setting,
-            attention, and motivation research — then test your own drafts live.
-          </p>
-        </div>
-
-        {/* Hidden in place (not unmounted) on the Workshop tab, so the tablist
-            below never jumps under the finger that just tapped it. */}
-        <button
-          type="button"
-          onClick={() => selectTab("workshop")}
-          aria-hidden={activeTab === "workshop" || undefined}
-          tabIndex={activeTab === "workshop" ? -1 : undefined}
-          className={`inline-flex shrink-0 items-center gap-2 rounded-xl bg-hud-cyan px-4 py-2.5 text-xs font-semibold text-black hover:bg-white ${PRESSABLE} ${activeTab === "workshop" ? "invisible" : ""}`}
-        >
-          <FlaskConical className="h-4 w-4" aria-hidden="true" />
-          <span>Open Workshop &amp; Audit</span>
-        </button>
+      <div className="mb-8">
+        <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
+          Quest &amp; Task Guide
+        </h1>
+        <p className="mt-2 max-w-[68ch] text-sm text-hud-muted">
+          How to choose a few Quests and write tasks you can start right away. The Workshop
+          checks your own drafts and your current setup.
+        </p>
       </div>
 
       {/* Accessible Chapter Tabs */}
       <div
         role="tablist"
         aria-label="Guide sections"
-        className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-2.5 sm:grid-cols-4"
+        className="mb-8 flex flex-wrap gap-2"
       >
         {GUIDE_TABS.map((tab, index) => {
           const selected = activeTab === tab.id;
@@ -184,19 +164,16 @@ export function GuideView() {
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(tab.id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`flex flex-col items-start rounded-2xl border px-4 py-3.5 text-left ${PRESSABLE} ${
+              className={`inline-flex min-h-9 coarse:min-h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium ${PRESSABLE} ${
                 selected
                   ? "border-hud-cyan/40 bg-white/[0.08] text-white"
-                  : "border-white/[0.07] bg-surface text-neutral-300 hover:border-white/20 hover:text-white"
+                  : "border-white/[0.07] text-neutral-300 hover:border-white/20 hover:text-white"
               }`}
             >
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <span className={selected ? "text-hud-cyan" : "text-hud-muted"}>
-                  <TabIcon id={tab.id} />
-                </span>
-                <span>{tab.label}</span>
-              </div>
-              <span className="mt-1 text-xs text-hud-muted">{tab.shortDesc}</span>
+              <span className={selected ? "text-hud-cyan" : "text-hud-muted"}>
+                <TabIcon id={tab.id} />
+              </span>
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -210,113 +187,51 @@ export function GuideView() {
       >
         {activeTab === "quests" && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
               {QUEST_PRINCIPLES.map((principle) => (
                 <PrincipleCard key={principle.id} principle={principle} />
               ))}
             </div>
 
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-surface p-6 sm:flex-row sm:items-center">
-              <div>
-                <h3 className="text-base font-medium text-white">
-                  Ready to turn Quests into friction-free daily steps?
-                </h3>
-                <p className="mt-1 text-xs text-hud-muted">
-                  Next, learn why concrete verbs and single-sitting sizing eliminate procrastination.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => selectTab("tasks")}
-                  className={`inline-flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-neutral-200 hover:border-white/25 hover:text-white ${PRESSABLE}`}
-                >
-                  <span>Next: Crafting Tasks</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    hudAudio.playClick();
-                    setActiveView("quests");
-                  }}
-                  className={`min-h-8 coarse:min-h-11 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-neutral-200 hover:border-white/25 hover:text-white ${PRESSABLE}`}
-                >
-                  Go to Quests
-                </button>
-              </div>
-            </div>
+            <NextTabLink label="Next: Tasks" onClick={() => selectTab("tasks")} />
           </div>
         )}
 
         {activeTab === "tasks" && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
               {TASK_PRINCIPLES.map((principle) => (
                 <PrincipleCard key={principle.id} principle={principle} />
               ))}
             </div>
 
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-surface p-6 sm:flex-row sm:items-center">
-              <div>
-                <h3 className="text-base font-medium text-white">
-                  Put your own tasks through the science check
-                </h3>
-                <p className="mt-1 text-xs text-hud-muted">
-                  Test a task draft or audit your live Hunt queue in the Workshop.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => selectTab("workshop")}
-                  className={`inline-flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-neutral-200 hover:border-white/25 hover:text-white ${PRESSABLE}`}
-                >
-                  <span>Try the Workshop</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectTab("system")}
-                  className={`min-h-8 coarse:min-h-11 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-neutral-200 hover:border-white/25 hover:text-white ${PRESSABLE}`}
-                >
-                  See Weekly System
-                </button>
-              </div>
-            </div>
+            <NextTabLink label="Next: Weekly System" onClick={() => selectTab("system")} />
           </div>
         )}
 
         {activeTab === "system" && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2">
               {RHYTHM_STEPS.map((item) => {
                 const style = accentStyle(item.accent);
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-surface p-6"
+                    className="flex min-w-0 flex-col justify-between border-t border-white/[0.08] pt-6"
                   >
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className={`text-xs font-medium ${style.text}`}>
-                          {item.step}
-                        </span>
-                        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-hud-muted">
-                          {item.citation}
-                        </span>
-                      </div>
-                      <h2 className="mt-3 text-lg font-medium text-white">{item.title}</h2>
+                      <span className={`text-xs font-medium ${style.text}`}>{item.step}</span>
+                      <h2 className="mt-2 text-lg font-medium text-white">{item.title}</h2>
                       <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-neutral-300">
                         {item.summary}
                       </p>
-                      <p className="mt-3 rounded-xl border border-white/[0.06] bg-base px-3.5 py-2.5 text-xs leading-relaxed text-neutral-200">
-                        <strong className="font-medium text-white">Practice: </strong>
+                      <p className="mt-3 max-w-[68ch] text-sm leading-relaxed text-neutral-200">
+                        <span className="font-medium text-white">Practice: </span>
                         {item.practice}
                       </p>
                     </div>
 
-                    <div className="mt-5">
+                    <div className="mt-4">
                       <button
                         type="button"
                         onClick={() => {
@@ -335,11 +250,11 @@ export function GuideView() {
             </div>
 
             {/* Quick Pre-Flight Checklist */}
-            <section className="rounded-2xl border border-white/[0.08] bg-surface p-6">
+            <section className="border-t border-white/[0.08] pt-6">
               <h3 className="text-base font-medium text-white">
                 30-second pre-flight checklist
               </h3>
-              <ul className="mt-4 grid grid-cols-1 gap-3 text-xs text-neutral-300 sm:grid-cols-2">
+              <ul className="mt-3 grid grid-cols-1 gap-x-10 gap-y-2.5 text-sm text-neutral-300 sm:grid-cols-2">
                 {[
                   "Do I have 1 to 3 active Quests (not 6+)?",
                   "Is my combined weekly target realistic (roughly 12–25 h/wk)?",
@@ -348,7 +263,7 @@ export function GuideView() {
                 ].map((q) => (
                   <li
                     key={q}
-                    className="flex items-start gap-2.5 rounded-xl border border-white/[0.06] bg-base px-3.5 py-3"
+                    className="flex items-start gap-2.5"
                   >
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hud-emerald" aria-hidden="true" />
                     <span>{q}</span>
@@ -361,6 +276,14 @@ export function GuideView() {
 
         {activeTab === "workshop" && <GuideLabSection />}
       </div>
+
+      {/* The app version, kept out of the header: a quiet footer line under every tab. */}
+      <p
+        data-testid="app-version"
+        className="mt-12 border-t border-white/[0.06] pt-4 font-mono text-xs tabular-nums text-hud-muted"
+      >
+        Hunt v{APP_VERSION}
+      </p>
     </div>
   );
 }
