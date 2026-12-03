@@ -1,6 +1,6 @@
 // Tasks, habits and quests accept an optional description when they are created.
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { db } from "@/lib/db";
 import { useCommandStore } from "@/store/useCommandStore";
 import { CommandCenterView } from "@/components/CommandCenterView";
@@ -26,6 +26,8 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
     });
 
     const titleInput = screen.getByPlaceholderText("Add quest work...") as HTMLInputElement;
+    // The composer rests as one line; focusing the title reveals the description.
+    act(() => titleInput.focus());
     const descInput = screen.getByLabelText("Task description (optional)") as HTMLInputElement;
 
     fireEvent.change(titleInput, { target: { value: "Write architecture spec" } });
@@ -128,6 +130,7 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
     });
 
     const habitTitle = screen.getByLabelText("Add a daily habit");
+    fireEvent.focus(habitTitle); // the composer unfolds its description on focus
     const habitDesc = screen.getByLabelText("Habit description (optional)");
 
     fireEvent.change(habitTitle, { target: { value: "Evening Mobility" } });

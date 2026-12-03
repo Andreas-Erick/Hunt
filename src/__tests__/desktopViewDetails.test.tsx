@@ -272,7 +272,7 @@ describe("Home (CommandCenterView)", () => {
         makeTask("tsk-o", "Chore", null, 2000),
         makeTask("tsk-d", "Done chore", null, 3000, {
           status: "completed",
-          completedAt: T0,
+          completedAt: Date.now(), // Home lists today's completions only
         }),
       ],
     });

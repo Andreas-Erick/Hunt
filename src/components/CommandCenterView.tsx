@@ -6,7 +6,7 @@ import { reads } from "@/lib/reads";
 import { useShallow } from "zustand/react/shallow";
 import { accentColor, accentStyle } from "@/lib/questAccents";
 import { dateFromKey, isTaskVisibleToday, toLocalDateKey } from "@/lib/dateUtils";
-import type { Quest } from "@/lib/domainTypes";
+import type { Quest, Task } from "@/lib/domainTypes";
 import { formatTelemetryDuration } from "@/lib/reviewAnalytics";
 import { useCommandStore } from "@/store/useCommandStore";
 import { compareRank } from "@/lib/syncTypes";
@@ -22,7 +22,10 @@ import { DayTimeline } from "./DayTimeline";
 import { TaskComposer } from "./TaskComposer";
 import { CompletionToast } from "./CompletionToast";
 import { TaskRow } from "./TaskRow";
+import { NextUpCard } from "./NextUpCard";
+import { RollingNumber } from "./RollingNumber";
 import { useQueueReorder } from "./useQueueReorder";
+import { useReorderFocusCarry } from "./useReorderFocusCarry";
 import { useTransientHighlight } from "./useTransientHighlight";
 import { useQuestWeekLogs } from "./useQuestWeekLogs";
 import { computeQuestWeekProgress } from "@/lib/questProgress";
@@ -163,13 +166,19 @@ export function CommandCenterView() {
     [pendingTasks]
   );
 
-  // Completed tasks (most recent 4)
+  // Completed today, newest first. Home is headed with today's date and its
+  // totals are today's, so an earlier day's completion would read as a
+  // duplicate (a daily Habit) or contradict "0.0h today"; Plan shows past days.
   const completedTasks = React.useMemo(() => {
     return (allTasks ?? [])
-      .filter((t) => t.status === "completed")
-      .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
-      .slice(0, 4);
-  }, [allTasks]);
+      .filter(
+        (t) =>
+          t.status === "completed" &&
+          t.completedAt != null &&
+          toLocalDateKey(t.completedAt) === todayKey
+      )
+      .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  }, [allTasks, todayKey]);
 
   // Today's & Weekly Quest Hours
   const activeTaskObj = React.useMemo(
@@ -198,6 +207,7 @@ export function CommandCenterView() {
   const weekQuestSeconds = questWeek.weekSeconds;
   const totalWeeklyTargetHours = questWeek.targetHours;
   const weeklyProgressPct = questWeek.pct;
+  const weekHoursLabel = formatTelemetryDuration(weekQuestSeconds, { zeroAs: "0.0h" });
 
   // '–' instead of a misleading 0.0h until the logs and targets have loaded.
   const kpisLoading = weekLogs === undefined || quests === undefined;
@@ -257,7 +267,34 @@ export function CommandCenterView() {
     return playTwoBeatTaskCompletion(taskFlowRef.current, scene);
   }, [completedTasks]);
 
-  const { dragOverTaskId, rowHandlers, moveBy } = useQueueReorder(allTasks, questQueue);
+  const { dragOverTaskId, rowHandlers: reorderRowHandlers, moveBy } =
+    useQueueReorder(allTasks, questQueue);
+
+  const rowHandlers = useReorderFocusCarry(questQueue, taskFlowRef, reorderRowHandlers);
+
+  /** What the Next up card and the queue rows below it share. */
+  const queueRowProps = (task: Task) => {
+    const isExpanded = expandedTaskId === task.id;
+    return {
+      task,
+      quest: task.questId ? questMap.get(task.questId) : undefined,
+      hideQuestPill: effectiveFilterQuestId !== "ALL",
+      isCurrentlyActive: activeTaskId === task.id,
+      liveSeconds: liveDelta,
+      isCompleting: justCompletedId === task.id,
+      isExpanded,
+      isDragOver: dragOverTaskId === task.id,
+      activeQuests,
+      expandedToggleRef,
+      reorderHandlers: rowHandlers(task.id),
+      onComplete: handleCompleteTask,
+      onToggleExpanded: () => setExpandedTaskId(isExpanded ? null : task.id),
+      onCloseDrawer: () => {
+        setExpandedTaskId(null);
+        expandedToggleRef.current?.focus();
+      },
+    };
+  };
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
@@ -275,10 +312,10 @@ export function CommandCenterView() {
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-medium tracking-tight text-white tabular-nums">
-              {kpisLoading
-                ? "–"
-                : formatTelemetryDuration(todayQuestSeconds, { zeroAs: "0.0h" })}
+            <span className="display-figure text-2xl sm:text-3xl font-medium tracking-tight text-white tabular-nums">
+              {kpisLoading ? "–" : (
+                <RollingNumber value={formatTelemetryDuration(todayQuestSeconds, { zeroAs: "0.0h" })} />
+              )}
             </span>
             <span className="text-sm text-hud-muted">today</span>
           </div>
@@ -294,10 +331,15 @@ export function CommandCenterView() {
               />
             </div>
             <div className="mt-1.5 text-right text-xs text-hud-muted tabular-nums">
-              {kpisLoading
-                ? "–"
-                : `${formatTelemetryDuration(weekQuestSeconds, { zeroAs: "0.0h" })} / ${totalWeeklyTargetHours}h`}{" "}
-              this week
+              {kpisLoading ? "– this week" : (
+                <>
+                  {/* One sentence for assistive tech; the rolling figure is decoration. */}
+                  <span className="sr-only">{`${weekHoursLabel} / ${totalWeeklyTargetHours}h this week`}</span>
+                  <span aria-hidden="true">
+                    <RollingNumber value={weekHoursLabel} visualOnly /> / {totalWeeklyTargetHours}h this week
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -351,8 +393,10 @@ export function CommandCenterView() {
                     }`}
                   >
                     <span className={`h-2 w-2 shrink-0 rounded-full ${st.bg}`} />
+                    {/* The name shows at every width: a bare dot would leave
+                        colour as the only way to tell Quests apart on a phone. */}
                     <span
-                      className="hidden sm:inline max-w-[10rem] truncate"
+                      className="max-w-[7rem] truncate sm:max-w-[10rem]"
                       title={q.title}
                     >
                       {q.title}
@@ -430,36 +474,32 @@ export function CommandCenterView() {
                 </div>
               )
             ) : (
-              questQueue.map((task, idx) => {
-                const isExpanded = expandedTaskId === task.id;
-                return (
+              <>
+                {/* The first task is the hero: the view's one filled primary. */}
+                <NextUpCard
+                  key={questQueue[0].id}
+                  {...queueRowProps(questQueue[0])}
+                  onMoveDown={moveBy(questQueue[0].id, 1)}
+                />
+                {questQueue.length > 1 && (
+                  <div
+                    data-flow-key="up-next-header"
+                    className="pt-3 text-sm font-semibold tabular-nums text-hud-muted"
+                  >
+                    Up next ({questQueue.length - 1})
+                  </div>
+                )}
+                {questQueue.slice(1).map((task) => (
                   <TaskRow
                     key={task.id}
                     variant="queue"
-                    task={task}
-                    quest={task.questId ? questMap.get(task.questId) : undefined}
-                    isTopTask={idx === 0}
-                    isCurrentlyActive={activeTaskId === task.id}
-                    liveSeconds={liveDelta}
-                    isCompleting={justCompletedId === task.id}
-                    isExpanded={isExpanded}
-                    isDragOver={dragOverTaskId === task.id}
-                    activeQuests={activeQuests}
-                    expandedToggleRef={expandedToggleRef}
-                    reorderHandlers={rowHandlers(task.id)}
+                    {...queueRowProps(task)}
+                    isTopTask={false}
                     onMoveUp={moveBy(task.id, -1)}
                     onMoveDown={moveBy(task.id, 1)}
-                    onComplete={handleCompleteTask}
-                    onToggleExpanded={() =>
-                      setExpandedTaskId(isExpanded ? null : task.id)
-                    }
-                    onCloseDrawer={() => {
-                      setExpandedTaskId(null);
-                      expandedToggleRef.current?.focus();
-                    }}
                   />
-                );
-              })
+                ))}
+              </>
             )}
             {questQueue.length > 1 && (
               <div
