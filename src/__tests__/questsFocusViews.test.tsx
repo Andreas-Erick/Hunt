@@ -643,6 +643,32 @@ describe("FocusHudView", () => {
       expect(pill.previousElementSibling).toHaveClass(QUEST_ACCENT_STYLES.slate.bg);
     });
 
+    it("shows the session's place in the hour to both looks, from one source, through pause", async () => {
+      await seed({
+        quests: [makeQuest("quest-0", "Launch", 0)],
+        tasks: [makeTask("tsk-a", "Alpha", "quest-0", 1000, { accumulatedSeconds: 45 * 60 })],
+      });
+      await focusOn("tsk-a");
+      render(<FocusHudView />);
+      await heading("Alpha");
+
+      // 45 minutes in, plus the second or so the test may take.
+      const AT_45_MIN = /^translateX\(75(\.\d+)?%\)$/;
+      // Dawn's sun arc and Neon's track both render; globals.css shows one per look.
+      expect(screen.getByRole("img", { name: "Minute 45 of hour 1 on this task" })).toBeInTheDocument();
+      const track = screen.getByTestId("focus-neon-track");
+      expect(track).toHaveAttribute("aria-hidden", "true");
+      expect(track).toHaveAttribute("data-running", "true");
+      expect(screen.getByTestId("focus-neon-track-head").style.transform).toMatch(AT_45_MIN);
+
+      await act(() => useCommandStore.getState().suspendTimer());
+      await screen.findByText("Paused");
+      // Same node, same place: pausing neither remounts nor moves the track.
+      expect(screen.getByTestId("focus-neon-track")).toBe(track);
+      expect(track).toHaveAttribute("data-running", "false");
+      expect(screen.getByTestId("focus-neon-track-head").style.transform).toMatch(AT_45_MIN);
+    });
+
     it("wraps a 200-character unbroken title, truncates the quest pills and keeps the timer within the screen", async () => {
       const long = "W".repeat(200);
       const longQuest = "Q".repeat(200);

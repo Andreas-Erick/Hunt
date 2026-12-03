@@ -64,13 +64,28 @@ page never flashes the other look.
 
 - New UI uses token classes (`bg-surface`, `text-accent`).
   A hex literal in a component is a review finding.
-- Dawn-only details (serif titles, the Focus sun arc) hang
-  off `[data-theme="dawn"]` in CSS rather than branches in
-  components.
+- Look-only details (Dawn's serif titles and Focus sun
+  arc, Neon's Focus track) hang off `[data-theme]` in CSS
+  rather than branches in components. Both Focus pieces
+  render, and CSS shows the one for the look.
+- Each look has its own Focus progress (2026-12-04). The
+  Neon stage was a bare clock while Dawn's sun arc showed
+  the hour passing, so Neon gained a hairline track with
+  five-minute ticks and a glowing head in the accent. It
+  reads the same hour progress as the arc
+  (`focusHourProgress`: tasks have no planned duration, so
+  each hour is one pass and the next starts from the left).
+  Both are decoration (`aria-hidden` on the track) and give
+  way to the clock below 560px of height.
+- Large display figures take `.display-figure`. In Neon it
+  sets them in the numeric face, because Space Grotesk's 1
+  is a narrow flagged stem and the bundled font has no
+  plain-one feature (its `tnum` one keeps the flag and adds
+  a foot). Dawn keeps its faces.
 - Section labels are sentence case in both looks
   (2026-11-25). Tracked capitals read as template chrome
   rather than Neon's character, which lives in the palette,
-  the glows and the mono clock. The phone keeps the
+  the glows, the Focus track and the mono figures. The phone keeps the
   `--label-case` and `--label-track` tokens, now `none` and
   `0` in both looks.
 - Two devices can show different looks. That is intended.
