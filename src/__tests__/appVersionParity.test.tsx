@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { APP_VERSION } from "@/lib/version";
 import { TopTelemetryBar } from "@/components/TopTelemetryBar";
+import { GuideView } from "@/components/GuideView";
 import { MobileSyncModal } from "@/components/MobileSyncModal";
 import { loadMobile, pageErrors } from "./helpers/loadMobile";
 import { ROOT, resetStoreAroundEachTest } from "./helpers/storeFixtures";
@@ -14,9 +15,9 @@ resetStoreAroundEachTest();
 // ---------------------------------------------------------------------------
 // 2. App Version Display & Cross-File Sync
 // ---------------------------------------------------------------------------
-describe("App version v1.17.0 display & cross-artifact parity", () => {
+describe("App version v1.18.0 display & cross-artifact parity", () => {
   it("keeps APP_VERSION synchronized across package.json, installer, AndroidManifest, and hunt-mobile.html", () => {
-    expect(APP_VERSION).toBe("1.17.0");
+    expect(APP_VERSION).toBe("1.18.0");
 
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
       version: string;
@@ -36,7 +37,7 @@ describe("App version v1.17.0 display & cross-artifact parity", () => {
     expect(mobileHtml).toMatch(new RegExp(`const\\s+APP_VERSION\\s*=\\s*['"]${APP_VERSION}['"]`));
   });
 
-  it("displays v1.17.0 in Desktop TopTelemetryBar, MobileSyncModal, and Mobile/Tablet header + Sync sheet", async () => {
+  it("displays v1.18.0 in the Desktop Guide (not the header), MobileSyncModal, and Mobile/Tablet header + Sync sheet", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -52,11 +53,17 @@ describe("App version v1.17.0 display & cross-artifact parity", () => {
     );
 
     const bar = render(<TopTelemetryBar />);
-    expect(screen.getByTestId("app-version").textContent).toBe(`v${APP_VERSION}`);
+    // The header keeps the logo; the version moved to the Guide's footer line.
+    expect(screen.queryByTestId("app-version")).toBeNull();
+    expect(screen.getByRole("banner").textContent).not.toContain(APP_VERSION);
     const logoSvg = screen.getByTestId("hunt-logo");
     expect(logoSvg.querySelector("circle")?.getAttribute("fill")).toBe("#e5aa50");
     expect(logoSvg.innerHTML).not.toContain("23.62,16.89");
     bar.unmount();
+
+    const guide = render(<GuideView />);
+    expect(screen.getByTestId("app-version").textContent).toBe(`Hunt v${APP_VERSION}`);
+    guide.unmount();
 
     const iconSvg = fs.readFileSync(path.join(ROOT, "src", "app", "icon.svg"), "utf8");
     expect(iconSvg).toContain('fill="url(#gold)"');
