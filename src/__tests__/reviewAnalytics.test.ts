@@ -373,3 +373,34 @@ describe("reviewAnalytics: Quest X deep-dive across Day, Week, Month, Quarter, Y
     }
   });
 });
+
+describe("reviewAnalytics: per-quest seconds in each bucket (the chart's stacked segments)", () => {
+  const quests = [makeQuest("q-a", "Alpha", 0), makeQuest("q-b", "Beta", 1)];
+  const logs = [
+    makeLog("a1", "2026-03-30", "q-a", 3600),
+    makeLog("a2", "2026-03-30", "q-a", 1800),
+    makeLog("b1", "2026-03-30", "q-b", 900),
+    makeLog("o1", "2026-03-30", null, 600),
+    makeLog("b2", "2026-03-28", "q-b", 1200),
+  ];
+  const win = buildHorizonWindow("week", 0, "2026-03-30");
+  const report = (scope: string) =>
+    computePeriodReport({ window: win, logs, tasks: [], quests, scope, todayKey: "2026-03-30" });
+  const bucket = (scope: string, dateKey: string) =>
+    report(scope).buckets.find((b) => b.dateKey === dateKey)!;
+
+  it("splits a bucket's quest seconds by quest, with Other kept apart", () => {
+    const today = bucket("ALL", "2026-03-30");
+    expect(today.questSeconds).toEqual({ "q-a": 5400, "q-b": 900 });
+    expect(today.seconds).toBe(6300);
+    expect(today.otherSeconds).toBe(600);
+    expect(bucket("ALL", "2026-03-28").questSeconds).toEqual({ "q-b": 1200 });
+    expect(bucket("ALL", "2026-03-29").questSeconds).toEqual({});
+  });
+
+  it("holds only the scoped quest under a quest filter, and nothing under Other", () => {
+    expect(bucket("q-b", "2026-03-30").questSeconds).toEqual({ "q-b": 900 });
+    expect(bucket("OTHER", "2026-03-30").questSeconds).toEqual({});
+    expect(bucket("OTHER", "2026-03-30").seconds).toBe(600);
+  });
+});

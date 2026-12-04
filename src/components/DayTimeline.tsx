@@ -3,9 +3,25 @@
 import React from "react";
 import { accentColor, accentStyle } from "@/lib/questAccents";
 import type { Quest, Task, TimeLog } from "@/lib/domainTypes";
-import { layoutTimelineBlocks } from "@/lib/reviewAnalytics";
+import { buildTimelineScale, layoutTimelineBlocks } from "@/lib/reviewAnalytics";
 
 const HOUR_HEIGHT_PX = 52;
+/** A folded run of empty hours ("13:00–17:00"). */
+const GAP_HEIGHT_PX = 32;
+/** Shortest drawn block (px): a short session still shows its title. */
+const MIN_BLOCK_PX = 34;
+const MIN_LIVE_BLOCK_PX = 36;
+/** An hour label this close to the now line hides behind the now label. */
+const NOW_LABEL_CLEARANCE_PX = 14;
+
+/** "09:05" from a time. */
+function clock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+/** "09:00" from an hour of the day. */
+function hourLabel(hour: number): string {
+  return `${String(hour).padStart(2, "0")}:00`;
+}
 
 interface DayTimelineProps {
   /** Logs of the rolling quest week (undefined while loading); today's are drawn. */
@@ -25,6 +41,8 @@ interface DayTimelineProps {
 /**
  * Home's right column: today's logged sessions and the running one on an
  * hourly grid (default 08:00–22:00, widened for early or late sessions).
+ * Runs of three or more empty hours away from now fold into one short band,
+ * and the now line carries the current time.
  */
 export function DayTimeline({
   weekLogs,
@@ -58,18 +76,54 @@ export function DayTimeline({
     return layoutTimelineBlocks(items, 8, 22);
   }, [todayLogs, activeTask, isRunning, sessionStartedAt, liveSeconds]);
 
-  const timelineHours = timelineLayout.hours;
   const TIMELINE_START_HOUR = timelineLayout.windowStartHour;
   const TIMELINE_END_HOUR = timelineLayout.windowEndHour;
+
+  // Nothing logged and nothing running: below lg the timeline stacks under the
+  // task lists, where 15 empty hour rows would only add a screen of scrolling;
+  // the header's "0 sessions logged" says it all. On lg+ it is the side column.
+  const isEmptyDay =
+    weekLogs !== undefined &&
+    todayLogs.length === 0 &&
+    !(activeTask && isRunning && sessionStartedAt);
 
   const currentHourFloat = React.useMemo(() => {
     const d = new Date(nowMs);
     return d.getHours() + d.getMinutes() / 60;
   }, [nowMs]);
+  const nowLabel = clock(new Date(nowMs));
+
+  const hasLiveBlock = Boolean(activeTask && isRunning && sessionStartedAt);
+  const scale = React.useMemo(() => {
+    // Each block's drawn extent (it is at least MIN_BLOCK_PX tall) stays unfolded.
+    const minHours = MIN_LIVE_BLOCK_PX / HOUR_HEIGHT_PX;
+    const busy = Array.from(timelineLayout.placements.values()).map((p) => ({
+      startHour: p.startHour,
+      endHour: Math.max(
+        p.endHour,
+        p.startHour + minHours,
+        p.id === "__live_running__" ? p.startHour + liveSeconds / 3600 : 0
+      ),
+    }));
+    return buildTimelineScale({
+      windowStartHour: TIMELINE_START_HOUR,
+      windowEndHour: TIMELINE_END_HOUR,
+      busy,
+      nowHour: currentHourFloat,
+      hourPx: HOUR_HEIGHT_PX,
+      gapPx: GAP_HEIGHT_PX,
+    });
+  }, [timelineLayout, TIMELINE_START_HOUR, TIMELINE_END_HOUR, currentHourFloat, liveSeconds]);
+
+  const nowVisible =
+    currentHourFloat >= TIMELINE_START_HOUR && currentHourFloat <= TIMELINE_END_HOUR;
+  const nowPx = scale.toPx(currentHourFloat);
+  const nearNow = (px: number) =>
+    nowVisible && Math.abs(px - nowPx) < NOW_LABEL_CLEARANCE_PX;
 
   return (
     <div className="min-w-0 lg:col-span-5">
-      <div className="mb-6 flex min-h-8 coarse:min-h-11 items-center justify-between">
+      <div className={`flex min-h-8 coarse:min-h-11 items-center justify-between ${isEmptyDay ? "lg:mb-6" : "mb-6"}`}>
         <span className="text-sm font-semibold text-hud-muted">
           Today&apos;s timeline
         </span>
@@ -81,31 +135,65 @@ export function DayTimeline({
         </span>
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface p-5">
+      <div
+        data-testid="day-timeline-grid"
+        className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface p-5 ${isEmptyDay ? "hidden lg:block" : ""}`}
+      >
         <div
           className="relative"
-          style={{
-            height: `${
-              (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * HOUR_HEIGHT_PX
-            }px`,
-          }}
+          style={{ height: `${scale.heightPx}px` }}
         >
-          {/* Hourly Grid Lines */}
-          {timelineHours.map((hr) => {
-            const topPx = (hr - TIMELINE_START_HOUR) * HOUR_HEIGHT_PX;
-            return (
+          {/* Hour lines; a folded run of empty hours is one short band. */}
+          {scale.rows.map((row) =>
+            row.kind === "hour" ? (
               <div
-                key={hr}
-                style={{ top: `${topPx}px` }}
+                key={`h${row.hour}`}
+                data-testid="timeline-hour"
+                style={{ top: `${row.topPx}px` }}
                 className="absolute left-0 right-0 flex items-start"
               >
-                <span className="w-12 -translate-y-2 font-mono text-[11px] tabular-nums text-hud-muted">
-                  {String(hr).padStart(2, "0")}:00
+                <span
+                  className={`w-12 -translate-y-2 font-mono text-[11px] tabular-nums text-hud-muted ${
+                    nearNow(row.topPx) ? "invisible" : ""
+                  }`}
+                >
+                  {hourLabel(row.hour)}
                 </span>
                 <div className="flex-1 border-t border-white/[0.05]" />
               </div>
-            );
-          })}
+            ) : (
+              <div
+                key={`g${row.startHour}`}
+                data-testid="timeline-gap"
+                style={{ top: `${row.topPx}px`, height: `${row.heightPx}px` }}
+                className="absolute left-0 right-0 flex items-center"
+              >
+                <div className="absolute left-12 right-0 top-0 border-t border-white/[0.05]" />
+                <span className="font-mono text-[11px] tabular-nums text-hud-muted">
+                  <span className="sr-only">No sessions </span>
+                  {hourLabel(row.startHour)}–{hourLabel(row.endHour)}
+                </span>
+                <div className="ml-3 flex-1 border-t border-dashed border-white/[0.06]" />
+              </div>
+            )
+          )}
+          {/* The window's closing hour (a closing band already names it). */}
+          <div
+            style={{ top: `${scale.heightPx}px` }}
+            className="absolute left-0 right-0 flex items-start"
+          >
+            <span
+              className={`w-12 -translate-y-2 font-mono text-[11px] tabular-nums text-hud-muted ${
+                nearNow(scale.heightPx) ||
+                scale.rows[scale.rows.length - 1]?.kind === "gap"
+                  ? "invisible"
+                  : ""
+              }`}
+            >
+              {hourLabel(TIMELINE_END_HOUR)}
+            </span>
+            <div className="flex-1 border-t border-white/[0.05]" />
+          </div>
 
           {/* Logged Session Blocks (non-overlapping multi-lane layout) */}
           {todayLogs.map((log) => {
@@ -121,14 +209,10 @@ export function DayTimeline({
               TIMELINE_START_HOUR,
               Math.min(TIMELINE_END_HOUR - 0.4, startHr)
             );
-            const topPx =
-              (clampedStart - TIMELINE_START_HOUR) * HOUR_HEIGHT_PX;
+            const topPx = scale.toPx(clampedStart);
             const heightPx = Math.max(
-              34,
-              Math.min(
-                (TIMELINE_END_HOUR - clampedStart) * HOUR_HEIGHT_PX,
-                durationHr * HOUR_HEIGHT_PX
-              )
+              MIN_BLOCK_PX,
+              scale.toPx(Math.min(TIMELINE_END_HOUR, clampedStart + durationHr)) - topPx
             );
 
             const colIndex = placement?.colIndex ?? 0;
@@ -139,14 +223,8 @@ export function DayTimeline({
             }px)`;
 
             const style = accentStyle(log.accentColorSnapshot);
-            const startStr = `${String(startD.getHours()).padStart(
-              2,
-              "0"
-            )}:${String(startD.getMinutes()).padStart(2, "0")}`;
-            const endStr = `${String(endD.getHours()).padStart(
-              2,
-              "0"
-            )}:${String(endD.getMinutes()).padStart(2, "0")}`;
+            const startStr = clock(startD);
+            const endStr = clock(endD);
 
             return (
               <div
@@ -187,7 +265,7 @@ export function DayTimeline({
           })}
 
           {/* Currently Running Session Live Block */}
-          {activeTask && isRunning && sessionStartedAt && (
+          {activeTask && hasLiveBlock && sessionStartedAt && (
             (() => {
               const startD = new Date(sessionStartedAt);
               const placement =
@@ -199,11 +277,10 @@ export function DayTimeline({
                 TIMELINE_START_HOUR,
                 Math.min(TIMELINE_END_HOUR - 0.4, startHr)
               );
-              const topPx =
-                (clampedStart - TIMELINE_START_HOUR) * HOUR_HEIGHT_PX;
+              const topPx = scale.toPx(clampedStart);
               const heightPx = Math.max(
-                36,
-                (liveSeconds / 3600) * HOUR_HEIGHT_PX
+                MIN_LIVE_BLOCK_PX,
+                scale.toPx(Math.min(TIMELINE_END_HOUR, clampedStart + liveSeconds / 3600)) - topPx
               );
               const colIndex = placement?.colIndex ?? 0;
               const totalCols = placement?.totalCols ?? 1;
@@ -236,22 +313,21 @@ export function DayTimeline({
             })()
           )}
 
-          {/* Current Time Indicator Line */}
-          {currentHourFloat >= TIMELINE_START_HOUR &&
-            currentHourFloat <= TIMELINE_END_HOUR && (
-              <div
-                style={{
-                  top: `${
-                    (currentHourFloat - TIMELINE_START_HOUR) *
-                    HOUR_HEIGHT_PX
-                  }px`,
-                }}
-                className="pointer-events-none absolute left-12 right-0 flex items-center"
-              >
-                <span className="h-2.5 w-2.5 -translate-x-1 rounded-full bg-now shadow-dot-now" />
-                <div className="h-[1.5px] flex-1 bg-now/80" />
-              </div>
-            )}
+          {/* Now line, labelled with the current time */}
+          {nowVisible && (
+            <div
+              data-testid="timeline-now"
+              style={{ top: `${nowPx}px` }}
+              className="pointer-events-none absolute left-0 right-0 flex -translate-y-1/2 items-center"
+            >
+              <span className="w-12 font-mono text-[11px] font-semibold tabular-nums text-now">
+                <span className="sr-only">Now </span>
+                {nowLabel}
+              </span>
+              <span className="h-2.5 w-2.5 shrink-0 -translate-x-1 rounded-full bg-now shadow-dot-now" />
+              <div className="h-[1.5px] flex-1 bg-now/80" />
+            </div>
+          )}
         </div>
       </div>
     </div>

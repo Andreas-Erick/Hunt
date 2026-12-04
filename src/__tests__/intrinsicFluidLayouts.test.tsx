@@ -173,12 +173,12 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
     ).toHaveClass("max-w-[70ch]", "break-words");
     habits.unmount();
 
-    // 4. TelemetryDashboardView: viewport-safe Scope popover, Year scroll-shadow-x, & intrinsic KPI grids
+    // 4. TelemetryDashboardView: viewport-safe Scope popover, Year scroll-shadow-x, & the compact stat strip
     const review = render(<TelemetryDashboardView />);
+    // The supporting figures are one compact strip: two columns on phones, three from sm.
     const statTasks = await screen.findByTestId("stat-tasks-completed");
-    expect(statTasks.parentElement?.className).toContain(
-      "grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))]"
-    );
+    expect(statTasks).toHaveClass("min-w-0");
+    expect(statTasks.parentElement).toHaveClass("grid-cols-2", "sm:grid-cols-3");
 
     fireEvent.click(screen.getByRole("button", { name: /Filter review scope/i }));
     const listbox = screen.getByRole("listbox", { name: "Quest filter options" });

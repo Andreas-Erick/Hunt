@@ -91,6 +91,36 @@ describe("desktop Habit card", () => {
     expect(within(row).getByLabelText("Success Rate 75%")).toHaveTextContent("75%");
   });
 
+  it("says what the Streak and Success Rate measure, and marks today in the week strip", async () => {
+    await db.habits.put(HABIT);
+    await db.tasks.bulkPut([
+      dayTask("2026-05-05", { status: "completed" }),
+      dayTask("2026-05-07", { skipped: true }),
+      dayTask("2026-05-09", { status: "completed" }),
+      dayTask("2026-05-10", { status: "completed" }),
+      dayTask("2026-05-11"),
+    ]);
+    render(<HabitsView />);
+    const row = (await screen.findAllByTestId("habit-row"))[0];
+
+    // The bare figure carries its word ("75% met") and explains itself to touch, keyboard and screen readers.
+    const rate = within(row).getByLabelText("Success Rate 75%");
+    expect(rate).toHaveTextContent(/^75% met$/);
+    expect(rate).toHaveAttribute("title", expect.stringMatching(/since the habit began/));
+    expect(within(row).getByLabelText("Streak: 2 days in a row")).toHaveTextContent("2d streak");
+
+    // Today is marked for assistive tech and by its own letter chip, not only by position.
+    const strip = within(row).getByRole("list", { name: "Last 7 days" });
+    const days = within(strip).getAllByRole("listitem");
+    expect(days.map((d) => d.getAttribute("aria-current"))).toEqual([null, null, null, null, null, null, "date"]);
+    const letters = within(strip).getAllByTestId("strip-weekday");
+    expect(letters.map((l) => l.textContent)).toEqual(["T", "W", "T", "F", "S", "S", "M"]);
+    // Past days' letters use the AA-safe muted token; today's reads at full ink.
+    for (const letter of letters.slice(0, 6)) expect(letter).toHaveClass("text-hud-muted");
+    expect(letters[6]).toHaveClass("text-white", "font-semibold");
+    expect(letters[6]).not.toHaveClass("text-hud-muted");
+  });
+
   it("shows no Success Rate before any day was Met or Missed", async () => {
     await db.habits.put({ ...HABIT, createdAt: NOW, frequencyHistory: undefined });
     render(<HabitsView />);

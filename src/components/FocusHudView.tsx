@@ -11,6 +11,7 @@ import { accentStyle } from "@/lib/questAccents";
 import { pickNextFocusTask, useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
 import { DesktopWindowControls } from "./DesktopWindowControls";
+import { FocusNeonTrack } from "./FocusNeonTrack";
 import { FocusSunArc } from "./FocusSunArc";
 import { TaskNotesField } from "./TaskNotesField";
 import { TaskChecklistEditor } from "./TaskChecklist";
@@ -239,19 +240,23 @@ export function FocusHudView() {
               {topQueuedTask.title}
             </h2>
 
-            {/* The clock at rest: the running stage's clock, dimmed, showing
-                what this task has logged so far. Starting the session wakes it. */}
+            {/* The clock at rest: the running stage's clock in the muted text
+                colour (readable, still quieter than the white running clock),
+                showing what this task has logged so far. Starting the session
+                wakes it. The caption says so, so it never reads as a countdown. */}
             <div
               data-testid="focus-idle-clock"
               aria-hidden="true"
-              className="focus-fluid-chrono my-6 sm:my-8 max-w-full select-none font-chrono text-7xl font-medium leading-none tracking-tight text-white/20 tabular-nums sm:text-[8.5rem] md:text-[9.5rem]"
+              className="focus-fluid-chrono mt-6 sm:mt-8 max-w-full select-none font-chrono text-7xl font-medium leading-none tracking-tight text-hud-muted tabular-nums sm:text-[8.5rem] md:text-[9.5rem]"
             >
               {formatChronoMMSS(topQueuedTask.accumulatedSeconds || 0).formatted}
             </div>
-            <span className="sr-only">
-              {formatChronoMMSS(topQueuedTask.accumulatedSeconds || 0).formatted}{" "}
+            <p className="mb-6 mt-3 text-sm text-hud-muted sm:mb-8">
+              <span className="sr-only">
+                {formatChronoMMSS(topQueuedTask.accumulatedSeconds || 0).formatted}{" "}
+              </span>
               logged so far
-            </span>
+            </p>
 
             <button
               type="button"
@@ -348,7 +353,12 @@ export function FocusHudView() {
           {activeTask.title}
         </h1>
 
+        {/* One per look, from the same hour progress; CSS shows one. */}
         <FocusSunArc elapsedSeconds={totalElapsedSeconds} />
+        <FocusNeonTrack
+          elapsedSeconds={totalElapsedSeconds}
+          running={isRunning}
+        />
 
         {/* Giant Tabular-Nums Timer */}
         <div

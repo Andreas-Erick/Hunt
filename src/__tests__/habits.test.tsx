@@ -635,4 +635,52 @@ describe("Daily Habits — Mobile Parity (hunt-mobile.html)", () => {
     expect(s3.tasks.find((t) => t.id === s2.tasks[0].id)?.status).toBe("completed");
     expect(s3.deletedTaskIds ?? []).not.toContain(s2.tasks[0].id);
   });
+
+  it("ticking the seventh day in a row marks the Streak milestone in place, rings once, and undoing clears it", () => {
+    const habit: Habit = { id: "hab-read", title: "Read", notes: "", questId: null, rank: 1000, createdAt: Date.now() - 8 * 86_400_000 };
+    const dayRow = (offset: number, done: boolean): Task => {
+      const dk = dateKeyFromOffset(toLocalDateKey(), offset);
+      return {
+        id: habitTaskId(habit.id, dk),
+        title: habit.title,
+        notes: "",
+        questId: null,
+        habitId: habit.id,
+        status: done ? "completed" : "queued",
+        rank: 1000,
+        accumulatedSeconds: 0,
+        scheduledDate: dk,
+        createdAt: habit.createdAt,
+        updatedAt: habit.createdAt,
+        ...(done ? { completedAt: new Date(`${dk}T12:00:00`).getTime() } : {}),
+      };
+    };
+    w = loadMobile({
+      seedState: {
+        quests: [],
+        tasks: [-6, -5, -4, -3, -2, -1].map((o) => dayRow(o, true)).concat(dayRow(0, false)),
+        timeLogs: [],
+        habits: [habit],
+      },
+    });
+    const p = w as MobileWindow & { switchView(v: string): void; toggleHabitToday(id: string): void };
+    const card = () => p.document.querySelector(`[data-habit-id="${habit.id}"]`) as HTMLElement;
+    p.switchView("habits");
+    expect(card().querySelector(".habit-milestone")).toBeNull();
+
+    p.toggleHabitToday(habit.id);
+    const mark = card().querySelector(".habit-milestone");
+    expect(mark?.getAttribute("aria-label")).toBe("7-day streak");
+    expect(mark?.textContent).toBe("7d");
+    expect(card().querySelector(".task-check-ring.milestone-ping")).not.toBeNull();
+
+    // Any later render keeps the gold figure but never replays the ring.
+    p.switchView("habits");
+    expect(card().querySelector(".habit-milestone")).not.toBeNull();
+    expect(card().querySelector(".milestone-ping")).toBeNull();
+
+    p.toggleHabitToday(habit.id);
+    expect(card().querySelector(".habit-milestone")).toBeNull();
+    expect(card().textContent).toContain("6d");
+  });
 });

@@ -15,17 +15,38 @@ export function sunPosition(fraction: number): { x: number; y: number } {
 }
 
 /**
+ * Where a Focus session stands in its current hour. Both looks' Focus stage
+ * decoration reads this one source: Dawn's sun arc and Neon's track
+ * (`FocusNeonTrack`). Tasks carry no planned duration, so the hour is the
+ * span: `fraction` runs 0 to 1 across it and starts again at 0 for the next
+ * hour, with `hour` counting the full hours already logged.
+ */
+export function focusHourProgress(elapsedSeconds: number): {
+  hour: number;
+  fraction: number;
+  minutes: number;
+} {
+  const total = Number.isFinite(elapsedSeconds)
+    ? Math.max(0, Math.floor(elapsedSeconds))
+    : 0;
+  const intoHour = total % 3600;
+  return {
+    hour: Math.floor(total / 3600),
+    fraction: intoHour / 3600,
+    minutes: Math.floor(intoHour / 60),
+  };
+}
+
+/**
  * Dawn's Focus progress (ADR-0005): the sun makes one pass across the sky per
  * hour on this task, rising at :00, highest at :30, setting at :60, then rises
- * again for the next hour. Hidden in the Neon look by `.focus-sun-arc` CSS.
+ * again for the next hour. Hidden in the Neon look by `.focus-sun-arc` CSS;
+ * Neon shows `FocusNeonTrack` in its place.
  */
 export function FocusSunArc({ elapsedSeconds }: { elapsedSeconds: number }) {
-  const total = Math.max(0, Math.floor(elapsedSeconds));
-  const hour = Math.floor(total / 3600);
-  const fraction = (total % 3600) / 3600;
+  const { hour, fraction, minutes } = focusHourProgress(elapsedSeconds);
   const start = sunPosition(0);
   const sun = sunPosition(fraction);
-  const minutes = Math.floor((total % 3600) / 60);
 
   return (
     <svg

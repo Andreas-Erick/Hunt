@@ -1,7 +1,15 @@
 <resources>
-    <style name="Theme.HuntCompanion" parent="android:Theme.DeviceDefault.NoActionBar">
+    <!--
+        Launch: the window shows @drawable/launch_screen (the Hunt mark centred on Neon's base
+        colour) from the tap until the page's first frame, never a blank or white flash.
+        Android 12+ draws its own splash from the windowSplashScreen* attributes in values-v31.
+        MainActivity drops the mark once its content view is up (it is never seen behind the page).
+    -->
+    <style name="Base.Theme.HuntCompanion" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:statusBarColor">#0B0C0E</item>
         <item name="android:navigationBarColor">#0E1015</item>
-        <item name="android:windowBackground">#0B0C0E</item>
+        <item name="android:windowBackground">@drawable/launch_screen</item>
     </style>
+
+    <style name="Theme.HuntCompanion" parent="Base.Theme.HuntCompanion" />
 </resources>

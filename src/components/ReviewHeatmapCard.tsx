@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronLeft, ChevronRight, Flame, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { QuestAccent } from "@/lib/domainTypes";
 import {
   formatTelemetryDuration,
@@ -151,27 +151,15 @@ export function ReviewHeatmapCard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-neutral-200 tabular-nums">
-            <Flame className="h-3.5 w-3.5 text-now" />
-            <span>
-              Streak: <strong>{loading ? "–" : `${heatmap.currentStreak}d`}</strong>
-            </span>
-            <span className="text-hud-muted">
-              · Best {loading ? "–" : `${heatmap.longestStreak}d`}
-            </span>
-          </div>
-
-          {!loading && heatmap.bestWeekday && (
-            <div className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-neutral-300 tabular-nums">
-              <Sparkles className="h-3.5 w-3.5 text-accent" />
-              <span>
-                Peak rhythm: <strong>{heatmap.bestWeekday.label}</strong> (
-                {heatmap.bestWeekday.avgHours}h avg)
-              </span>
-            </div>
-          )}
-        </div>
+        {/* The current and best streak live in the Active streak tile above. */}
+        {!loading && heatmap.bestWeekday && (
+          <p className="shrink-0 text-xs text-hud-muted tabular-nums">
+            Strongest weekday:{" "}
+            <span className="font-medium text-neutral-200">{heatmap.bestWeekday.label}</span>
+            {" · "}
+            {heatmap.bestWeekday.avgHours}h avg
+          </p>
+        )}
       </div>
 
       {/* Scrollable Grid Container */}

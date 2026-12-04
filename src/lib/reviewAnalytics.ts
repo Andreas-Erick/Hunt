@@ -42,6 +42,8 @@ export interface PeriodBucket {
   seconds: number;
   otherHours: number;
   otherSeconds: number;
+  /** In-scope seconds per quest id: the bar's quest segments (Other work is otherSeconds). */
+  questSeconds: Record<string, number>;
   completedTasks: number;
   sessions: number;
   isCurrent: boolean;
@@ -292,7 +294,10 @@ interface RawBucketAcc {
   completedTasks: number;
   sessions: number;
   isCurrent: boolean;
+  byQuest?: Record<string, number>;
 }
+
+const EMPTY_TALLY = { scopeSec: 0, otherSec: 0, completedTasks: 0, sessions: 0 } as const;
 
 function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
   if (window.horizon === "day") {
@@ -310,10 +315,7 @@ function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
       label: short,
       compactLabel: short,
       detailLabel: detail,
-      scopeSec: 0,
-      otherSec: 0,
-      completedTasks: 0,
-      sessions: 0,
+      ...EMPTY_TALLY,
       isCurrent: window.startKey === todayKey && Math.floor(nowHour / 4) === idx,
     }));
   }
@@ -330,10 +332,7 @@ function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
         label: weekday,
         compactLabel: weekday,
         detailLabel: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        scopeSec: 0,
-        otherSec: 0,
-        completedTasks: 0,
-        sessions: 0,
+        ...EMPTY_TALLY,
         isCurrent: dk === todayKey,
       });
     }
@@ -355,10 +354,7 @@ function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
         label,
         compactLabel: `W${wk}`,
         detailLabel: `Days ${label}`,
-        scopeSec: 0,
-        otherSec: 0,
-        completedTasks: 0,
-        sessions: 0,
+        ...EMPTY_TALLY,
         isCurrent: todayKey >= sKey && todayKey <= eKey,
       });
       startDay += 7;
@@ -379,10 +375,7 @@ function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
         label: shortM,
         compactLabel: shortM,
         detailLabel: d.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-        scopeSec: 0,
-        otherSec: 0,
-        completedTasks: 0,
-        sessions: 0,
+        ...EMPTY_TALLY,
         isCurrent: todayKey.startsWith(ym),
       });
     }
@@ -400,10 +393,7 @@ function initBuckets(window: HorizonWindow, todayKey: string): RawBucketAcc[] {
       label: shortM,
       compactLabel: shortM.slice(0, 1),
       detailLabel: `${shortM} ${year}`,
-      scopeSec: 0,
-      otherSec: 0,
-      completedTasks: 0,
-      sessions: 0,
+      ...EMPTY_TALLY,
       isCurrent: todayKey.startsWith(ym),
     });
   }
@@ -492,6 +482,10 @@ export function computePeriodReport(params: {
       if (bucket && dur > 0) {
         bucket.scopeSec += dur;
         bucket.sessions += 1;
+        if (qId !== null) {
+          const byQuest = (bucket.byQuest ??= {});
+          byQuest[qId] = (byQuest[qId] ?? 0) + dur;
+        }
       }
     } else if (scope === "ALL" && qId === null && bucket) {
       bucket.otherSec += dur;
@@ -547,6 +541,7 @@ export function computePeriodReport(params: {
     seconds: b.scopeSec,
     otherHours: Number((b.otherSec / 3600).toFixed(1)),
     otherSeconds: b.otherSec,
+    questSeconds: b.byQuest ?? {},
     completedTasks: b.completedTasks,
     sessions: b.sessions,
     isCurrent: b.isCurrent,

@@ -102,7 +102,7 @@ export function AvoidRowSlip({ title, onSlip }: { title: string; onSlip: () => v
           onSlip();
         }}
         aria-label={`Log a Slip on ${title}`}
-        className="-my-1 flex min-h-8 coarse:min-h-11 items-center rounded-full px-2.5 py-1 text-xs text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
+        className="-my-1 flex min-h-8 shrink-0 coarse:min-h-11 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
       >
         Log a Slip
       </button>

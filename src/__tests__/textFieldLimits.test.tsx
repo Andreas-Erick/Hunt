@@ -2,7 +2,7 @@
 // title or description is stopped while typing instead of cut silently on save.
 import React from "react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { db } from "@/lib/db";
 import type { Quest } from "@/lib/domainTypes";
 import {
@@ -61,6 +61,8 @@ describe("desktop text fields cap at the stored lengths", () => {
   it("Home: the task composer", () => {
     render(<TaskComposer questsLoaded activeQuests={[]} activeQuestMap={new Map()} />);
     expect(maxLengthOf(screen.getByRole("textbox", { name: "Add quest work" }))).toBe(MAX_TASK_TITLE_LENGTH);
+    // The description shows once the composer is in use.
+    act(() => screen.getByRole("textbox", { name: "Add quest work" }).focus());
     expect(maxLengthOf(screen.getByRole("textbox", { name: "Task description (optional)" }))).toBe(MAX_LONG_TEXT_LENGTH);
   });
 
@@ -68,6 +70,7 @@ describe("desktop text fields cap at the stored lengths", () => {
     await db.habits.put({ id: "h1", title: "Stretch", notes: "", questId: null, rank: 1000, createdAt: 1, updatedAt: 1 });
     render(<HabitsView />);
     expect(maxLengthOf(screen.getByRole("textbox", { name: "Add a daily habit" }))).toBe(MAX_HABIT_TITLE_LENGTH);
+    fireEvent.focus(screen.getByRole("textbox", { name: "Add a daily habit" })); // unfolds the composer
     expect(maxLengthOf(screen.getByRole("textbox", { name: "Habit description (optional)" }))).toBe(MAX_LONG_TEXT_LENGTH);
 
     const row = await screen.findByTestId("habit-row");

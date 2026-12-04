@@ -3,7 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
-import { AlignLeft, ArrowDown, ArrowUp, Check, Pause, Play, Repeat, Trash2 } from "lucide-react";
+import { AlignLeft, Check, Pause, Play, Repeat, Trash2 } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
 import { formatChronoMMSS } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
@@ -13,12 +13,12 @@ import {
   reopenDotBgClass,
 } from "@/lib/taskCompletionMotion";
 import { useCommandStore } from "@/store/useCommandStore";
-import { TaskNotesField } from "./TaskNotesField";
-import { ChecklistProgressBadge, TaskChecklistEditor } from "./TaskChecklist";
+import { ChecklistProgressBadge } from "./TaskChecklist";
 import { ConfirmDeleteButton, ROW_DELETE_CLASS } from "./ConfirmDeleteButton";
 import type { QueueRowReorderHandlers } from "./useQueueReorder";
 import { HeightReveal } from "./HeightReveal";
-import { ReminderBadge, TaskReminderField } from "./TaskReminderField";
+import { ReminderBadge } from "./TaskReminderField";
+import { QueueTaskDrawer, hasReminderSlot } from "./QueueTaskDrawer";
 import { AvoidRowSlip, useIsAvoidDay } from "./AvoidHabitControls";
 
 interface QueueTaskRowProps {
@@ -26,6 +26,9 @@ interface QueueTaskRowProps {
   task: Task;
   /** The task's quest, if it still exists. */
   quest: Quest | undefined;
+  /** Home is filtered to this task's quest, so the filter already names it:
+   *  the row keeps its accent bar and drops the quest pill. */
+  hideQuestPill?: boolean;
   /** First row of the queue (highlighted card). */
   isTopTask: boolean;
   /** This task owns the focus session (running or paused). */
@@ -73,7 +76,7 @@ export type TaskRowProps =
   | CompletedTaskRowProps;
 
 /** Small "Daily" badge of a task materialized from a habit. */
-function DailyHabitBadge() {
+export function DailyHabitBadge() {
   return (
     <span
       title="Daily habit"
@@ -83,11 +86,6 @@ function DailyHabitBadge() {
       <span>Daily</span>
     </span>
   );
-}
-
-/** A dated Task that is not a habit day can carry one reminder time (habit reminders live on the Habit). */
-function hasReminderSlot(task: Task): boolean {
-  return Boolean(task.scheduledDate) && !task.habitId;
 }
 
 /** Icon-only row delete (two-step) shared by Other work and Completed rows. */
@@ -192,11 +190,7 @@ function MaintenanceTaskRow({
             <Check className="h-3 w-3" />
           </button>}
 
-          <span className="flex items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-xs text-neutral-400">
-            <span className="h-2 w-2 rounded-full bg-neutral-500" />
-            <span>Other work</span>
-          </span>
-
+          {/* No "Other work" pill: the section heading above already says so. */}
           {avoidDay ? <AvoidRowSlip title={task.title} onSlip={() => onComplete(task.id)} /> : task.habitId && <DailyHabitBadge />}
           <ChecklistProgressBadge task={task} />
           {hasReminderSlot(task) && task.reminderTime && <ReminderBadge time={task.reminderTime} />}
@@ -223,6 +217,7 @@ function MaintenanceTaskRow({
 function QueueTaskRow({
   task,
   quest,
+  hideQuestPill = false,
   isTopTask,
   isCurrentlyActive,
   liveSeconds,
@@ -238,12 +233,11 @@ function QueueTaskRow({
   onToggleExpanded,
   onCloseDrawer,
 }: QueueTaskRowProps) {
-  const { startFocus, deleteThisTask } = useTaskRowActions(task.id);
-  const { isRunning, suspendTimer, updateTask } = useCommandStore(
+  const { startFocus } = useTaskRowActions(task.id);
+  const { isRunning, suspendTimer } = useCommandStore(
     useShallow((s) => ({
       isRunning: s.isRunning,
       suspendTimer: s.suspendTimer,
-      updateTask: s.updateTask,
     }))
   );
   const style = accentStyle(quest?.accentColor ?? "cyan");
@@ -312,7 +306,7 @@ function QueueTaskRow({
             </button>}
 
             {/* Rounded Quest Pill */}
-            {quest && (
+            {quest && !hideQuestPill && (
               <span className="flex min-w-0 max-w-full sm:max-w-[250px] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-neutral-300">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${style.bg}`} />
                 <span className="truncate" title={quest.title}>
@@ -377,100 +371,13 @@ function QueueTaskRow({
 
       {/* Inline Notes & Options Drawer */}
       <HeightReveal show={isExpanded}>
-        <div
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              onCloseDrawer();
-            }
-          }}
-          // cursor-auto: the row's grab cursor is inherited, and
-          // the notes field should keep its text cursor.
-          className="cursor-auto border-t border-white/[0.06] bg-sunken px-6 py-4 space-y-3"
-        >
-          <TaskNotesField
-            key={task.id}
-            taskId={task.id}
-            notes={task.notes}
-            rows={2}
-            placeholder="Add session notes..."
-            aria-label={`Notes for ${task.title}`}
-            className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-neutral-200 placeholder:text-hud-muted focus:border-accent/50 focus:outline-none"
-          />
-
-          <TaskChecklistEditor task={task} />
-          {/* Touch screens can't drag rows or press Alt+↑/↓. */}
-          {(onMoveUp || onMoveDown) && (
-            <div className="hidden items-center gap-2 text-xs hoverless:flex">
-              <button
-                type="button"
-                onClick={onMoveUp}
-                disabled={!onMoveUp}
-                className="flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-neutral-300 transition-colors duration-150 ease-out active:opacity-80 disabled:opacity-40"
-              >
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                Move up
-              </button>
-              <button
-                type="button"
-                onClick={onMoveDown}
-                disabled={!onMoveDown}
-                className="flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-neutral-300 transition-colors duration-150 ease-out active:opacity-80 disabled:opacity-40"
-              >
-                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                Move down
-              </button>
-            </div>
-          )}
-          {hasReminderSlot(task) && (
-            <TaskReminderField taskId={task.id} taskTitle={task.title} reminderTime={task.reminderTime} />
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {activeQuests.map((q) => {
-                const qStyle = accentStyle(q.accentColor);
-                const isCurrentQuest = task.questId === q.id;
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => updateTask(task.id, { questId: q.id })}
-                    aria-pressed={isCurrentQuest}
-                    className={`flex min-h-8 coarse:min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors duration-150 ease-out active:opacity-80 ${
-                      isCurrentQuest
-                        ? "border-white/25 bg-white/10 text-white"
-                        : "border-transparent text-hud-muted hover:text-neutral-300"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${qStyle.bg}`}
-                    />
-                    <span className="truncate" title={q.title}>
-                      {q.title}
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => updateTask(task.id, { questId: null })}
-                className="min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-hud-muted hover:text-neutral-300 transition-colors duration-150 ease-out active:opacity-80"
-              >
-                Move to Other
-              </button>
-            </div>
-
-            <ConfirmDeleteButton
-              label="Delete task"
-              onConfirm={deleteThisTask}
-              className="-my-1.5 -mr-2 flex min-h-8 coarse:min-h-11 items-center gap-1 rounded-lg px-2.5 py-1.5 text-hud-muted hover:bg-danger/10 hover:text-danger"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
-            </ConfirmDeleteButton>
-          </div>
-        </div>
+        <QueueTaskDrawer
+          task={task}
+          activeQuests={activeQuests}
+          onMoveUp={onMoveUp}
+          onMoveDown={onMoveDown}
+          onClose={onCloseDrawer}
+        />
       </HeightReveal>
     </div>
   );

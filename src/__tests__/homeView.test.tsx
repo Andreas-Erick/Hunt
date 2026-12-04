@@ -141,6 +141,9 @@ const updatedAtById = async () =>
   new Map((await db.tasks.toArray()).map((t) => [t.id, t.updatedAt]));
 const playButton = (title: string) =>
   screen.getByRole("button", { name: `Start focus: ${title}` });
+/** The composer rests as one line; focusing its title reveals the rest. */
+const openComposer = () =>
+  act(() => screen.getByPlaceholderText("Add quest work...").focus());
 
 /** Small seeded PRNG (mulberry32) for reproducible random action sequences. */
 function mulberry32(seedValue: number): () => number {
@@ -319,8 +322,10 @@ describe("CommandCenterView (Home)", () => {
       await seed({ quests: [makeQuest("quest-0", "Launch", 0)] });
     });
 
-    const loaded = () =>
-      screen.findByRole("button", { name: "Launch", pressed: true });
+    const loaded = async () => {
+      openComposer();
+      return screen.findByRole("button", { name: "Launch", pressed: true });
+    };
 
     const countTitled = (title: string) =>
       db.tasks.filter((t) => t.title === title).count();
@@ -721,7 +726,7 @@ describe("CommandCenterView (Home)", () => {
           makeTask("tsk-o", "Other chore", null, 2000),
           makeTask("tsk-done", "Finished thing", "quest-1", 3000, {
             status: "completed",
-            completedAt: T0,
+            completedAt: Date.now(), // Home lists today's completions only
             accumulatedSeconds: 120,
           }),
         ],
@@ -810,6 +815,7 @@ describe("CommandCenterView (Home)", () => {
     it("quest pills expose aria-pressed and follow the selection", async () => {
       render(<CommandCenterView />);
       await screen.findByRole("button", { name: "Alpha" });
+      openComposer();
       const group = screen.getByRole("group", { name: "Quest for new task" });
       // (quests load in their own live query, so they can render after the tasks)
       const launch = await within(group).findByRole("button", { name: "Launch my idea" });
@@ -855,10 +861,17 @@ describe("CommandCenterView (Home)", () => {
     });
 
     it("the notes toggle reports aria-expanded false, true, false and is revealed on focus", async () => {
+      await db.tasks.add(makeTask("tsk-a2", "Alpha two", "quest-0", 1100));
       render(<CommandCenterView />);
-      await screen.findByRole("button", { name: "Alpha" });
+      await screen.findByRole("button", { name: "Alpha two" });
+      // A queue row reveals its toggle on hover or focus; the Next up card
+      // (tsk-a, first) always shows it.
+      expect(within(row("tsk-a2")).getByTitle("Task notes & options")).toHaveClass(
+        "opacity-0",
+        "focus-visible:opacity-100"
+      );
       const toggle = within(row("tsk-a")).getByTitle("Task notes & options");
-      expect(toggle).toHaveClass("opacity-0", "focus-visible:opacity-100");
+      expect(toggle).not.toHaveClass("opacity-0");
 
       expect(toggle).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(toggle);
@@ -918,7 +931,7 @@ describe("CommandCenterView (Home)", () => {
           makeTask("tsk-long", longTask, "quest-long", 1000),
           makeTask("tsk-done", longDone, "quest-long", 2000, {
             status: "completed",
-            completedAt: T0,
+            completedAt: Date.now(), // Home lists today's completions only
           }),
         ],
       });
@@ -948,6 +961,7 @@ describe("CommandCenterView (Home)", () => {
       const play = playButton(longTask);
       expect(play.parentElement).toHaveClass("min-w-0");
 
+      openComposer();
       const selector = within(
         screen.getByRole("group", { name: "Quest for new task" })
       ).getByTitle(longQuest);
@@ -1041,6 +1055,39 @@ describe("CommandCenterView (Home)", () => {
       expect(screen.queryByTestId("completed-task-row")).toBeNull();
     });
 
+    it("lists only today's completions under Completed, newest first, with no cap", async () => {
+      // Midday, so "today" and "yesterday" never straddle a midnight mid-test.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 5, 10, 12, 0, 0));
+      const now = Date.now();
+      const yesterday = now - 24 * 60 * 60 * 1000;
+      await seed({
+        quests: [makeQuest("quest-0", "Launch", 0)],
+        tasks: [
+          makeTask("tsk-a", "Alpha", "quest-0", 1000),
+          // A daily Habit ticked yesterday and today: only today's day Task shows.
+          makeTask("tsk-y", "Morning pages (yesterday)", "quest-0", 2000, {
+            status: "completed",
+            completedAt: yesterday,
+          }),
+          ...[1, 2, 3, 4, 5].map((n) =>
+            makeTask(`tsk-t${n}`, `Today ${n}`, "quest-0", 3000 + n, {
+              status: "completed",
+              completedAt: now - n * 1000,
+            })
+          ),
+        ],
+      });
+      render(<CommandCenterView />);
+      await screen.findByRole("button", { name: "Alpha" });
+      const section = screen.getByTestId("completed-tasks-section");
+      const titles = within(section)
+        .getAllByTestId("completed-task-row")
+        .map((r) => r.querySelector(".line-through")?.textContent);
+      expect(titles).toEqual(["Today 1", "Today 2", "Today 3", "Today 4", "Today 5"]);
+      expect(within(section).queryByText("Morning pages (yesterday)")).toBeNull();
+    });
+
     // An empty database has no active quest, so the empty card points to
     // Quests (quick-add would file new work under Other work).
     it("shows the empty-queue copy once an empty database has loaded", async () => {
@@ -1105,6 +1152,21 @@ describe("CommandCenterView (Home)", () => {
       // Positive control: the spy does see direct whole-table reads.
       await db.timeLogs.toArray();
       expect(wholeTableRead).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops the empty hour grid below lg on a day with no sessions, and keeps it once one is logged", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 2, 30, 12, 0, 0));
+      await seed({ quests: [makeQuest("quest-0", "Launch", 0, 10)] });
+      render(<CommandCenterView />);
+      expect(await screen.findByText(/0 sessions\s+logged/)).toBeInTheDocument();
+      expect(screen.getByTestId("day-timeline-grid")).toHaveClass("hidden", "lg:block");
+
+      await act(async () => {
+        await db.timeLogs.add(makeLog("log-today", "2026-03-30", "quest-0", 1800));
+      });
+      expect(await screen.findByText(/1 session\s+logged/)).toBeInTheDocument();
+      expect(screen.getByTestId("day-timeline-grid")).not.toHaveClass("hidden");
     });
 
     it("moves the window at midnight", async () => {
@@ -1300,6 +1362,7 @@ describe("CommandCenterView (Home)", () => {
       expect(await within(filters).findByRole("button", { name: "Active Quest" })).toBeInTheDocument();
       expect(within(filters).queryByRole("button", { name: "Retired Quest" })).toBeNull();
 
+      openComposer();
       const newTaskQuests = screen.getByRole("group", { name: "Quest for new task" });
       expect(
         within(newTaskQuests).getByRole("button", { name: "Active Quest" })
@@ -1309,7 +1372,8 @@ describe("CommandCenterView (Home)", () => {
       ).toBeNull();
 
       // Weekly target denominator sums active quests only (8h, not 20h)
-      expect(screen.getByText(/\/ 8h this week/)).toBeInTheDocument();
+      // (the full sentence; the rolling figure beside it is aria-hidden decoration)
+      expect(screen.getByText(/^\S+ \/ 8h this week$/)).toBeInTheDocument();
 
       // Completed task still displays its retired quest badge
       const completedRow = screen.getByTestId("completed-task-row");

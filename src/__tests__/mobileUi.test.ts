@@ -1758,3 +1758,139 @@ describe("tablet full-width layout, 5-column Plan board & 1-tap QR app pairing",
     expect(pageErrors(apk)).toEqual([]);
   });
 });
+
+describe("Today: FAB clearance, plain tab names and display figures", () => {
+  /** CSS outside every @media block (the base rules). */
+  function topLevel(css: string): string {
+    let out = "";
+    let i = 0;
+    while (i < css.length) {
+      const at = css.indexOf("@media", i);
+      if (at < 0) return out + css.slice(i);
+      out += css.slice(i, at);
+      let depth = 0;
+      let j = css.indexOf("{", at);
+      for (; j < css.length; j++) {
+        if (css[j] === "{") depth++;
+        else if (css[j] === "}" && --depth === 0) break;
+      }
+      i = j + 1;
+    }
+    return out;
+  }
+  /** Declarations of the rule whose selector is exactly `selector`, in `css` (no nested blocks). */
+  function rules(css: string, selector: string): string[] {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    return [...plain.matchAll(new RegExp(`(?:^|[}\\n])\\s*${esc}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]);
+  }
+  /** The last value of `prop` for `selector` across `layers` (later layers win, like the cascade). */
+  function cascaded(layers: string[], selector: string, prop: string): string | null {
+    let value: string | null = null;
+    for (const css of layers) {
+      for (const body of rules(css, selector)) {
+        for (const m of body.matchAll(new RegExp(`(?:^|;)\\s*${prop.replace(/-/g, "\\-")}\\s*:\\s*([^;]+)`, "g"))) value = m[1].trim();
+      }
+    }
+    return value;
+  }
+  /** Leading px of a length (`calc(84px + var(--safe-bottom))` -> 84), resolving var(--touch-min). */
+  function lead(value: string | null, touchMin: number): number {
+    if (value === null) throw new Error("missing value");
+    if (/^var\(--touch-min\)$/.test(value)) return touchMin;
+    const m = /(-?[\d.]+)px/.exec(value);
+    if (!m) throw new Error("no px in " + value);
+    return Number(m[1]);
+  }
+  /** Bottom of a `padding` shorthand, splitting on spaces outside parentheses. */
+  function paddingBottom(value: string | null, touchMin: number): number {
+    if (value === null) throw new Error("missing padding");
+    const parts: string[] = [];
+    let depth = 0;
+    let cur = "";
+    for (const ch of value) {
+      if (ch === "(") depth++;
+      if (ch === ")") depth--;
+      if (ch === " " && depth === 0) {
+        if (cur) parts.push(cur);
+        cur = "";
+      } else cur += ch;
+    }
+    if (cur) parts.push(cur);
+    return lead(parts[parts.length >= 3 ? 2 : 0], touchMin);
+  }
+
+  it("in every layout the last row can scroll at least 8 px clear of the New Task button (and so of the nav)", () => {
+    const p = load({ seedState: baseState() });
+    const css = cssText(p);
+    const touchMin = declPx(css, ":root", "--touch-min");
+    const base = topLevel(css);
+    const short = block(css, "@media (max-height: 480px)");
+    const layouts: [string, string[]][] = [
+      ["phone portrait", [base]],
+      ["short (landscape phone, keyboard up)", [base, short]],
+      ["short and narrow", [base, short, block(css, "@media (max-height: 480px) and (max-width: 520px)")]],
+      ["tablet", [base, block(css, "@media (min-width: 768px)")]],
+      ["short tablet", [base, short, block(css, "@media (min-width: 768px)")]],
+    ];
+    for (const [name, layers] of layouts) {
+      const fabBottom = lead(cascaded(layers, ".fab-add", "bottom"), touchMin);
+      const fabHeight = lead(cascaded(layers, ".fab-add", "height"), touchMin);
+      const navHeight = lead(cascaded(layers, ".bottom-nav-bar", "height"), touchMin);
+      const screenPad = paddingBottom(cascaded(layers, ".screen-body", "padding"), touchMin);
+      const fabClear = lead(cascaded(layers, "body", "--fab-clear"), touchMin);
+      // body padding + .screen-body padding is the room under the last row; the FAB's top edge
+      // sits fabBottom + fabHeight above the viewport's bottom
+      expect(fabClear + screenPad, name).toBeGreaterThanOrEqual(fabBottom + fabHeight + 8);
+      expect(fabBottom, `${name}: the FAB floats above the nav`).toBeGreaterThanOrEqual(navHeight);
+    }
+    // The room covers the home-indicator inset the FAB rides on, and the toast lift it gains.
+    const padding = cascaded([base], "body", "padding-bottom");
+    expect(padding).toBe("calc(var(--fab-clear) + var(--toast-lift, 0px) + var(--safe-bottom))");
+    expect(cascaded([base], ".fab-add", "bottom")).toContain("var(--safe-bottom)");
+    expect(cascaded([base], "body.has-toast", "--toast-lift")).toBe("var(--toast-stack, 48px)");
+    expect(cascaded([base], "body.has-toast .fab-add", "transform")).toContain("var(--toast-stack, 48px)");
+    // no layout overrides the body padding with a fixed number
+    for (const [name, layers] of layouts) expect(cascaded(layers, "body", "padding-bottom"), name).toBe(padding);
+  });
+
+  it("a toast lifts the FAB and grows the page's bottom room by the same live stack height", () => {
+    const p = load({ seedState: baseState() });
+    expect(p.document.body.classList.contains("has-toast")).toBe(false);
+    p.showToast("Saved");
+    expect(p.document.body.classList.contains("has-toast")).toBe(true);
+    // jsdom has no layout, so a toast counts as its 40 px fallback plus the 8 px gap
+    expect(p.document.body.style.getPropertyValue("--toast-stack")).toBe("48px");
+    p.showToast("Saved again");
+    expect(p.document.body.style.getPropertyValue("--toast-stack")).toBe("96px");
+  });
+
+  it("the Today switcher reads Queue (n) / Timeline (n) and its pressed state follows the tap", () => {
+    const p = load({ seedState: baseState() });
+    const tabs = () => Array.from(p.document.querySelectorAll(".today-sub-tabs .seg-option"));
+    expect(tabs().map((b) => b.textContent?.trim())).toEqual(["Queue (1)", "Timeline (3)"]);
+    expect(p.document.querySelector(".today-sub-tabs")?.textContent).not.toMatch(/Priority|Day Timeline/);
+    click(p, tabs()[1]);
+    expect(tabs().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+  });
+
+  it("large figures use the look's figure face: Neon's numeral face, Dawn's Hanken", () => {
+    const p = load({ seedState: baseState() });
+    const css = cssText(p);
+    expect(block(css, ".display-figure")).toContain("font-family: var(--font-figure)");
+    const neon = block(css, ":root");
+    const dawn = block(css, ':root[data-theme="dawn"]');
+    expect(neon).toMatch(/--font-figure: var\(--font-mono\);/);
+    expect(neon).toMatch(/--font-mono: "JetBrains Mono"/);
+    expect(dawn).toMatch(/--font-figure: var\(--font-display\);/);
+    expect(dawn).toMatch(/--font-display: "Hanken Grotesk"/);
+
+    const figure = one(p, ".hero-stats-pill .display-figure");
+    expect(figure.textContent).toMatch(/h$/);
+    expect(figure.getAttribute("style")).not.toContain("font-family");
+    p.switchView("telemetry");
+    const kpis = Array.from(p.document.querySelectorAll(".review-kpi-grid .display-figure"));
+    expect(kpis.length).toBe(5);
+    for (const k of kpis) expect(k.getAttribute("style")).not.toContain("font-family");
+  });
+});

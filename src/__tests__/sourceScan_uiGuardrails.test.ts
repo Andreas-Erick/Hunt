@@ -27,6 +27,7 @@ function sourceFiles(): string[] {
 
 interface ButtonClass {
   file: string;
+  tag: string;
   line: number;
   /** Literal class text (template expressions dropped, identifiers kept as `{Name}`). */
   classes: string;
@@ -66,6 +67,7 @@ function buttonClasses(): ButtonClass[] {
           if (attr?.initializer) {
             out.push({
               file,
+              tag,
               line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1,
               classes: classText(attr.initializer),
             });
@@ -139,6 +141,30 @@ describe("UI guardrails (source scan)", () => {
       offenders,
       "add relative before:absolute before:-inset-3 (h-5) / before:-inset-2.5 (h-4) before:content-['']"
     ).toEqual([]);
+  });
+
+  it("gives every button a pressed state", () => {
+    // Touch has no hover, so `active:` is the only feedback a tap gets. A class held in a
+    // constant or prop (`{PRESSABLE}`, `{className}`) is checked where it is defined;
+    // ConfirmDeleteButton adds its own in BASE_CLASS.
+    const offenders = buttons
+      .filter((b) => b.tag !== "ConfirmDeleteButton")
+      .filter((b) => !has(b.classes, /\sactive:/) && !has(b.classes, /\{\w+\}/))
+      .map(where);
+    expect(offenders, "add active:opacity-80 (or active:scale-90 on a tick)").toEqual([]);
+  });
+
+  it("drops smooth scrolling under reduced motion", () => {
+    // The global prefers-reduced-motion rule stops CSS scroll-behavior, not a scroll
+    // started from script with behavior: "smooth".
+    const scan = (file: string) =>
+      readFileSync(path.join(ROOT, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) =>
+          /behavior:\s*["']smooth["']/.test(line) && !/reduce/i.test(line) ? [`${file}:${i + 1}`] : []
+        );
+    const offenders = [...sourceFiles().flatMap(scan), ...scan(MOBILE_HTML)];
+    expect(offenders, 'use behavior: prefersReducedMotion() ? "auto" : "smooth"').toEqual([]);
   });
 
   it("keeps text-xs chip buttons at least 32px tall", () => {

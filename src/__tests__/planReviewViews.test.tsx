@@ -932,8 +932,8 @@ describe("empty and loading states", () => {
     render(<TelemetryDashboardView />);
     // Synchronously after the first render nothing has loaded yet.
     expect(within(kpiCard("Quest hours")).getByText("–")).toBeInTheDocument();
-    expect(within(kpiCard("Daily average")).getByText("–")).toBeInTheDocument();
-    expect(within(kpiCard("Quest work vs Other")).getByText("–")).toBeInTheDocument();
+    expect(within(kpiCard("Average per focus day")).getByText("–")).toBeInTheDocument();
+    expect(within(kpiCard("Quest share")).getByText("–")).toBeInTheDocument();
     expect(screen.queryByText("0.0h")).toBeNull();
     expect(screen.queryByText("No quests yet. Create one in Quests.")).toBeNull();
 
@@ -941,7 +941,7 @@ describe("empty and loading states", () => {
       await screen.findByText("No quests yet. Create one in Quests.")
     ).toHaveClass("text-hud-muted");
     expect(within(kpiCard("Quest hours")).getByText("0.0h")).toBeInTheDocument();
-    expect(within(kpiCard("Quest work vs Other")).getByText("0")).toBeInTheDocument();
+    expect(within(kpiCard("Quest share")).getByText("0%")).toBeInTheDocument();
 
     const toggle = screen.getByRole("button", {
       name: "Session log (0 sessions this week)",
@@ -1028,7 +1028,7 @@ describe("Review reads only the shown week", () => {
     render(<TelemetryDashboardView />);
 
     expect(await within(kpiCard("Quest hours")).findByText("1.5h")).toBeInTheDocument();
-    expect(within(kpiCard("Daily average")).getByText("0.8h")).toBeInTheDocument();
+    expect(within(kpiCard("Average per focus day")).getByText("0.8h")).toBeInTheDocument();
     expect(screen.getByText("15% of target")).toHaveClass("text-hud-muted");
     fireEvent.click(
       screen.getByRole("button", { name: "Session log (3 sessions this week)" })
@@ -1127,7 +1127,9 @@ describe("corrupted accents", () => {
     cleanup();
 
     render(<TelemetryDashboardView />);
-    expect(await screen.findByText("Violet quest")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Inspect quest Violet quest" })
+    ).toBeInTheDocument();
     fireEvent.click(
       await screen.findByRole("button", { name: /Session log \(2 sessions/ })
     );
@@ -1442,7 +1444,9 @@ describe("Review multi-horizon analytics, Quest X drill-down, and Activity Heatm
 
     // Toggle bar chart to Tasks metric
     fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
-    expect(screen.getByText(/Completed tasks by time block/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Completed tasks by time block" })
+    ).toBeInTheDocument();
 
     // Inspect March 10 cell on the 26-week Activity Heatmap
     const mar10Cell = screen

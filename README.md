@@ -25,7 +25,7 @@
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0B0C0E?style=flat-square" />
 </p>
 
-![Hunt desktop: today's queue and done-list](docs/screenshots/desktop-home.png)
+![Hunt desktop: Home with the Next up task, the queue and today's timeline](docs/screenshots/desktop-home.png)
 
 <p align="center">
   <img src="docs/screenshots/mobile-today.png"
@@ -34,12 +34,12 @@
     alt="Android: habits" width="48%" />
 </p>
 
-![Hunt desktop: weekly review](docs/screenshots/desktop-review.png)
+![Hunt desktop: weekly review, hours against target and hours per day by quest](docs/screenshots/desktop-review.png)
 
 <details>
 <summary><b>More screenshots</b></summary>
 
-![Focus mode](docs/screenshots/desktop-focus.png)
+![Focus mode in Neon, with the hour track](docs/screenshots/desktop-focus.png)
 ![Habits](docs/screenshots/desktop-habits.png)
 
 <img src="docs/screenshots/mobile-review.png"
@@ -54,10 +54,19 @@ queue **tasks** and daily **habits** under them, work on one
 task at a time in **Focus**, and see where the hours went in
 **Review** (day to year, plus an activity heatmap).
 
+Home puts the first task of the queue in a **Next up** card
+with one Start focus button, and today's timeline beside it.
+Review leads with the period's quest hours against target,
+then the hours per day stacked by quest. On the desktop,
+**Ctrl+K** (⌘K on a Mac) opens a command palette: go to a
+view, start focus on any open task, add a task, or switch
+the look and sound.
+
 Habits come in three kinds: done-or-not, **counted**
 (glasses of water, toward a daily number), or things to
 **avoid**, where a Slip is logged instead of a tick. Each
-habit has a Habit Score and a Success Rate. Tasks and
+habit has a Habit Score and a Success Rate, and a streak
+reaching 7, 30, 100 or 365 days is marked once. Tasks and
 habits can carry **reminders** that fire on both the
 desktop and the phone; on the phone, a notification's
 Done, +1 and Snooze work without opening Hunt.
@@ -75,11 +84,13 @@ it runs. The **Stats Widget** shows each quest's hours over
 the last seven days against its target, today's focus time
 and habit streaks. Both follow the device's look.
 
-Two looks ship with it: **Neon** (the original) and **Dawn**
-(blue-hour colours, a serif clock and a sun that crosses the
-Focus screen once an hour). Each device remembers its own
-choice. On the desktop the switch is in the top bar; on the
-phone it is in the Laptop sync sheet.
+Two looks ship with it: **Neon** (the original, with a
+cyan track that runs across the Focus screen once an hour)
+and **Dawn** (blue-hour colours, a serif clock and a sun that
+crosses the Focus screen once an hour). Each device remembers
+its own choice. On the desktop the switch is in the top bar;
+on the phone it is in the Laptop sync sheet. The desktop
+shows its version at the foot of the Guide.
 
 ![Hunt desktop in the Dawn look](docs/screenshots/desktop-home-dawn.png)
 
@@ -224,7 +235,7 @@ npm run test:web-demo  # browser demo smoke test
 runs the geometry suite and builds the APK with a
 throwaway key, each as its own job, and a separate
 workflow builds and smoke-tests the browser demo on every
-push. The 1,900+ Vitest
+push. The 2,100+ Vitest
 tests are hermetic: virtual clocks, seeded random inputs,
 `fake-indexeddb`, and temp directories.
 

@@ -182,7 +182,7 @@ export function HabitStatistics({ score, ...props }: StatsProps & { score: numbe
           <div className="mt-1 text-base font-medium text-neutral-300">No score yet</div>
         ) : (
           <div className="mt-1 flex items-baseline gap-1">
-            <span className="font-display text-5xl font-semibold leading-none tabular-nums text-white">{score}</span>
+            <span className="display-figure font-display text-5xl font-semibold leading-none tabular-nums text-white">{score}</span>
             <span className="text-sm text-hud-muted">/ 100</span>
           </div>
         )}

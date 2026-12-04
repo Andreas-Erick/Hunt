@@ -90,6 +90,9 @@
   --font-heading: var(--font-space-grotesk), "Segoe UI", system-ui, sans-serif;
   --font-numeric: var(--font-jetbrains-mono), "Cascadia Code", Consolas, ui-monospace, monospace;
   --font-chrono: ui-sans-serif, system-ui, sans-serif;
+
+  /* `.display-figure` in Neon: JetBrains Mono's spacing drawn in for large sizes */
+  --display-figure-tracking: -0.04em;
 }
 
 :root[data-theme="dawn"] {
@@ -217,13 +220,43 @@ body {
   background-color: rgb(var(--q) / 0.14);
 }
 
-/* Dawn's Focus sun arc; Neon keeps the plain stage. */
+/* Focus stage progress, one per look from the same hour (ADR-0005): Dawn's
+   sun arc, Neon's tick track. */
 .focus-sun-arc {
   display: none;
 }
 
 :root[data-theme="dawn"] .focus-sun-arc {
   display: block;
+}
+
+.focus-neon-track {
+  display: block;
+}
+
+:root[data-theme="dawn"] .focus-neon-track {
+  display: none;
+}
+
+/*
+ * Large display figures ("41", "1.8h", "12.8h"). Neon's Space Grotesk draws
+ * its 1 as a narrow stem with a long flag, and the bundled font has no
+ * feature for a plain one (its GSUB holds only ccmp, dnom, frac, liga, locl,
+ * numr, pnum and tnum; tnum's one.tf keeps the flag and adds a foot slab).
+ * So in Neon these figures take the numeric face, JetBrains Mono, with its
+ * loose mono spacing drawn in. Dawn keeps its own faces: the rule is scoped
+ * to every look but Dawn (no attribute means Neon).
+ */
+:root:not([data-theme="dawn"]) .display-figure {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: var(--display-figure-tracking);
+}
+
+/* A mono point or colon keeps a full digit's cell; draw it in so "2.6h" does
+   not read "2 . 6h". RollingNumber marks those cells with data-fig-sep. */
+:root:not([data-theme="dawn"]) .display-figure [data-fig-sep] {
+  margin-inline: -0.18em;
 }
 
 :where(button, a, input, textarea, select, [tabindex]):focus-visible {
@@ -364,8 +397,9 @@ body {
     margin-top: 1rem;
   }
 
-  /* The sun arc gives way to the clock on short screens. */
-  :root[data-theme="dawn"] .focus-sun-arc {
+  /* The sun arc and the Neon track give way to the clock on short screens. */
+  :root[data-theme="dawn"] .focus-sun-arc,
+  .focus-neon-track {
     display: none;
   }
 }

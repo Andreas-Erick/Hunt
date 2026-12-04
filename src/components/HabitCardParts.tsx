@@ -1,8 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Check } from "lucide-react";
+
+/**
+ * Whether a Streak milestone was reached while this card was on screen: true
+ * once `milestone` goes from none to a number after the first known value, so
+ * a reload, or a card mounting on a milestone day, never replays it. Undefined
+ * means "not known yet" (Habit days still loading) and is never a change.
+ * Undoing the tick (milestone back to null) ends it.
+ */
+export function useMilestoneJustReached(milestone: number | null | undefined): boolean {
+  const known = useRef<number | null | undefined>(milestone);
+  const [reached, setReached] = useState(false);
+  useEffect(() => {
+    if (milestone === undefined) return;
+    const before = known.current;
+    known.current = milestone;
+    if (milestone === null) setReached(false);
+    else if (before === null) setReached(true);
+  }, [milestone]);
+  return reached;
+}
 
 /**
  * A Habit card's tick for today. Disabled on a day the Habit's Frequency does
@@ -16,6 +36,7 @@ export function HabitTodayCheck({
   doneToday,
   accentBg,
   onToggle,
+  milestone,
 }: {
   title: string;
   askedToday: boolean;
@@ -25,7 +46,13 @@ export function HabitTodayCheck({
   /** The Quest accent's background class, for a ticked ring. */
   accentBg: string;
   onToggle: () => void;
+  /**
+   * The Streak milestone reached today (habitStreakMilestone), or undefined
+   * while unknown. Reaching one with this tick plays one ring around it.
+   */
+  milestone?: number | null;
 }) {
+  const celebrate = useMilestoneJustReached(milestone);
   return (
     <button
       type="button"
@@ -47,6 +74,15 @@ export function HabitTodayCheck({
           : "border-white/40 text-transparent hover:border-success hover:text-success"
       }`}
     >
+      {/* One ring spreading from the tick, once; under reduced motion it is
+          not drawn (the line by the Streak says the same, still). */}
+      {celebrate && doneToday && (
+        <span
+          aria-hidden="true"
+          data-testid="milestone-ring"
+          className={`pointer-events-none absolute inset-0 rounded-full ${accentBg} animate-[ping_900ms_cubic-bezier(0,0,0.2,1)_1_forwards] motion-reduce:hidden`}
+        />
+      )}
       {doneToday ? (
         <svg
           viewBox="0 0 24 24"
@@ -56,7 +92,7 @@ export function HabitTodayCheck({
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="h-3 w-3"
+          className="relative h-3 w-3"
         >
           <motion.path
             d="M20 6 9 17l-5-5"
