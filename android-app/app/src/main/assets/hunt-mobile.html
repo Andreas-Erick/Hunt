@@ -1378,13 +1378,20 @@
     .checklist-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 2px;
       min-width: 0;
     }
+    /* wide enough for up/down/delete inline: the "⋯" toggle is not needed */
+    .checklist-more-btn { display: none; }
     @media (max-width: 420px) {
-      /* four 48px buttons leave a 320-360px phone ~3-7 characters of item text: buttons wrap under it */
+      /* four 48px buttons would leave a 320-360px phone ~3-7 characters of item text, so an item is
+         one line (tick, text, "⋯") and "⋯" opens up/down/delete in a strip under that row */
+      .checklist-more-btn { display: inline-flex; }
       .checklist-row { flex-wrap: wrap; justify-content: flex-end; }
-      .checklist-row .checklist-text { flex: 1 1 calc(100% - 56px); }
+      .checklist-row .checklist-text { flex: 1 1 calc(100% - 100px); }
+      .checklist-row:not(.expanded) .checklist-tool { display: none; }
+      .checklist-row.expanded .checklist-more-btn { color: var(--white); background: var(--surface-2); }
+      .checklist-row.expanded { padding-bottom: 4px; }
     }
     .checklist-tick,
     .checklist-icon-btn {
@@ -1467,7 +1474,7 @@
       border-radius: 16px;
       border: 1px solid var(--border);
       background: var(--surface);
-      padding: 10px 12px 12px;
+      padding: 6px 8px 10px;
       margin-bottom: 10px;
       min-width: 0;
     }
@@ -1476,10 +1483,34 @@
       align-items: center;
       gap: 6px;
       min-width: 0;
-      margin-bottom: 4px;
     }
     .list-title-input {
+      font-size: 17px;
       font-weight: 600;
+    }
+    /* how far through the List: a hairline under the title, emerald when every item is ticked */
+    .list-meter {
+      height: 3px;
+      margin: 0 8px 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .list-meter > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--cyan);
+    }
+    .list-meter.complete > span {
+      background: var(--emerald);
+    }
+    /* items read as one list: hairlines between them, not floating rows */
+    .list-card .checklist-row + .checklist-row {
+      border-top: 1px solid var(--border);
+    }
+    .list-card .checklist-items {
+      margin-bottom: 6px;
     }
     .list-progress {
       flex-shrink: 0;
@@ -1490,21 +1521,24 @@
       color: var(--dim);
     }
     .list-card .checklist-add-row {
-      margin-bottom: 8px;
+      margin: 0 4px 4px;
     }
     .list-actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between; /* Clear ticked deletes: the far edge from Untick all */
       gap: 8px;
+      margin: 0 4px;
     }
+    .list-actions[hidden] { display: none; } /* an empty List has nothing to untick or clear */
+    /* secondary to the items: text buttons, no outline (still 44px tall) */
     .list-action-btn {
       min-height: var(--touch-min);
-      padding: 0 14px;
+      padding: 0 12px;
       border-radius: 12px;
-      border: 1px solid var(--border-strong);
+      border: none;
       background: transparent;
-      color: var(--white);
+      color: var(--muted);
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
@@ -1514,7 +1548,7 @@
       background: var(--surface-2);
     }
     .list-action-btn:disabled {
-      opacity: 0.35;
+      opacity: 0.4;
       cursor: default;
     }
     .list-create-row {
@@ -8661,16 +8695,34 @@ var HuntCore = (() => {
 
     // Checklist item rows, shared by a Task's Checklist (owner "task") and a standalone List (owner
     // "list"): every control calls editChecklistRow. Ticked items stay in place, struck through.
+    // On a phone (<= 420px) the up/down/delete buttons sit behind the row's "⋯" toggle, so an item
+    // is one line; expandedChecklistItemId keeps the open row open across re-renders (repeat moves).
+    let expandedChecklistItemId = null;
+    function toggleChecklistRowTools(btn, itemId) {
+      const row = btn.closest(".checklist-row");
+      const open = !row.classList.contains("expanded");
+      const host = row.parentElement;
+      if (host) host.querySelectorAll(".checklist-row.expanded").forEach(r => {
+        r.classList.remove("expanded");
+        const t = r.querySelector(".checklist-more-btn");
+        if (t) t.setAttribute("aria-expanded", "false");
+      });
+      row.classList.toggle("expanded", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      expandedChecklistItemId = open ? itemId : null;
+    }
     function checklistRowsHtml(items, owner, ownerId) {
       return items.map((it, i) => {
         const text = escapeHtml(it.text);
+        const open = it.id === expandedChecklistItemId;
         return `
-          <div class="checklist-row${it.done ? " done" : ""}">
+          <div class="checklist-row${it.done ? " done" : ""}${open ? " expanded" : ""}">
             <button class="checklist-tick" role="checkbox" aria-checked="${it.done ? "true" : "false"}" aria-label="${text}" onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'toggle', ${jsArg(it.id)})"><span class="checklist-tick-box">${SVG_CHECK}</span></button>
             <input class="checklist-text" value="${text}" maxlength="${HuntCore.MAX_CHECKLIST_TEXT_LENGTH}" aria-label="Rename ${text}" onkeydown="if(isSubmitKey(event)) this.blur()" onchange="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'rename', ${jsArg(it.id)}, this.value)" />
-            <button class="checklist-icon-btn" aria-label="Move ${text} up" ${i === 0 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i - 1)})">↑</button>
-            <button class="checklist-icon-btn" aria-label="Move ${text} down" ${i === items.length - 1 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i + 1)})">↓</button>
-            <button class="checklist-icon-btn" aria-label="Delete ${text}" onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'remove', ${jsArg(it.id)})">✕</button>
+            <button class="checklist-icon-btn checklist-more-btn" aria-label="More for ${text}" aria-expanded="${open ? "true" : "false"}" onclick="toggleChecklistRowTools(this, ${jsArg(it.id)})">${SVG_MORE}</button>
+            <button class="checklist-icon-btn checklist-tool" aria-label="Move ${text} up" ${i === 0 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i - 1)})">↑</button>
+            <button class="checklist-icon-btn checklist-tool" aria-label="Move ${text} down" ${i === items.length - 1 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i + 1)})">↓</button>
+            <button class="checklist-icon-btn checklist-tool" aria-label="Delete ${text}" onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'remove', ${jsArg(it.id)})">✕</button>
           </div>`;
       }).join("");
     }
@@ -8698,15 +8750,16 @@ var HuntCore = (() => {
           <section class="list-card" aria-label="${title}">
             <div class="list-card-head">
               <input class="checklist-text list-title-input" value="${title}" maxlength="${HuntCore.MAX_LIST_TITLE_LENGTH}" aria-label="Rename ${title}" onkeydown="if(isSubmitKey(event)) this.blur()" onchange="renameListById(${jsArg(l.id)}, this.value)" />
-              <span class="list-progress" aria-label="${p.done} of ${p.total} ticked"><span aria-hidden="true">${p.done}/${p.total}</span></span>
+              ${p.total > 0 ? `<span class="list-progress" aria-label="${p.done} of ${p.total} ticked"><span aria-hidden="true">${p.done}/${p.total}</span></span>` : ""}
               <button class="checklist-icon-btn" aria-label="Delete List ${title}" onclick="deleteListById(${jsArg(l.id)})">${SVG_TRASH}</button>
             </div>
+            ${p.total > 0 ? `<div class="list-meter${p.done === p.total ? " complete" : ""}" aria-hidden="true"><span style="width:${Math.round((p.done / p.total) * 100)}%"></span></div>` : ""}
             <div class="checklist-items">${checklistRowsHtml(listItemsOf(l), "list", l.id)}</div>
             <div class="checklist-add-row">
               <input id="listNew-${escapeHtml(l.id)}" class="sheet-input" maxlength="${HuntCore.MAX_CHECKLIST_TEXT_LENGTH}" placeholder="Add an item..." aria-label="New item" onkeydown="if(isSubmitKey(event)) addItemToList(${jsArg(l.id)})" />
               <button class="checklist-icon-btn" aria-label="Add item" onclick="addItemToList(${jsArg(l.id)})">+</button>
             </div>
-            <div class="list-actions">
+            <div class="list-actions"${p.total === 0 ? " hidden" : ""}>
               <button class="list-action-btn" aria-label="Untick all" ${p.done === 0 ? "disabled" : ""} onclick="editListItems(${jsArg(l.id)}, 'untickAll')">Untick all</button>
               <button class="list-action-btn" aria-label="Clear ticked" ${p.done === 0 ? "disabled" : ""} onclick="editListItems(${jsArg(l.id)}, 'clearTicked')">Clear ticked</button>
             </div>

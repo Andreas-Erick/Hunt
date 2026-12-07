@@ -139,7 +139,12 @@ async function checkChecklistEditor(
   const problems = await editor.evaluate((root, min) => {
     const box = root.getBoundingClientRect();
     const out: string[] = [];
+    // A phone row keeps up/down/delete behind its "⋯" toggle: open every row's tools so they are
+    // measured too (the closed rows are the one-line layout, already covered by the page check).
+    const closed = Array.from(root.querySelectorAll<HTMLElement>(".checklist-row:not(.expanded)"));
+    closed.forEach((row) => row.classList.add("expanded"));
     for (const el of Array.from(root.querySelectorAll<HTMLElement>("button, input"))) {
+      if (el.getClientRects().length === 0) continue; // not rendered at this width (the "⋯" toggle on a wide screen)
       const r = el.getBoundingClientRect();
       const name = el.getAttribute("aria-label") || el.tagName.toLowerCase();
       if (r.right > box.right + 1 || r.left < box.left - 1) {
@@ -149,6 +154,7 @@ async function checkChecklistEditor(
         out.push(`"${name.slice(0, 40)}" is ${Math.round(r.width)}x${Math.round(r.height)}px (< ${min}px)`);
       }
     }
+    closed.forEach((row) => row.classList.remove("expanded"));
     return out;
   }, minTarget);
   for (const p of problems) failures.push(`${where} ${what}: ${p}`);
