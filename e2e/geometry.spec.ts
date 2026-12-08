@@ -554,15 +554,15 @@ test.describe(`phone app geometry (${look})`, () => {
       await openMobileView(page, MOBILE_VIEWS.find((v) => v.bodyView === "lists")!);
       await checkChecklistEditor(page, page.locator("#mainContainer section.list-card").first(), 48, `${label(vp)} phone-app Lists`, failures);
 
-      // Task Options of the long Task: its Checklist editor (48px Android targets).
+      // The Edit Task sheet of the long Task: its Checklist editor (48px Android targets).
       await openMobileView(page, MOBILE_VIEWS[0]);
       await expect(page.getByLabel("Checklist: 1 of 3 done").first()).toBeVisible();
       await page.evaluate(() => {
         (window as unknown as { openTaskInspectorSheet: (id: string) => void }).openTaskInspectorSheet("task-long");
       });
       const sheetEditor = page.locator("#sheetContainer").getByRole("group", { name: "Checklist" });
-      await checkChecklistEditor(page, sheetEditor, 48, `${label(vp)} phone-app Task Options`, failures);
-      await expectNoHorizontalOverflow(page, failures, `${label(vp)} phone-app Task Options`);
+      await checkChecklistEditor(page, sheetEditor, 48, `${label(vp)} phone-app Edit Task sheet`, failures);
+      await expectNoHorizontalOverflow(page, failures, `${label(vp)} phone-app Edit Task sheet`);
       await page.evaluate(() => (window as unknown as { closeSheet: () => void }).closeSheet());
 
       // The Habit detail sheet, Calendar tab, with a day chosen (48px Android targets; a day shares

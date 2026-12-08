@@ -263,7 +263,8 @@ export function TopTelemetryBar() {
                   size={36}
                   className="transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-105"
                 />
-                <span className="hidden sm:inline text-lg font-semibold tracking-tight text-white">
+                {/* From lg up: between sm and lg the eight tabs need the room to show whole. */}
+                <span className="hidden lg:inline font-display text-lg font-semibold tracking-tight text-white">
                   Hunt
                 </span>
               </button>
@@ -286,7 +287,7 @@ export function TopTelemetryBar() {
                       hudAudio.playClick();
                       setActiveView(item.id);
                     }}
-                    className={`inline-flex min-h-[40px] coarse:min-h-11 shrink-0 items-center rounded-lg px-3 lg:px-3.5 text-xs lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
+                    className={`inline-flex min-h-10 coarse:min-h-11 shrink-0 items-center rounded-lg px-2 lg:px-3.5 text-xs lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
                       isActive
                         ? "bg-white/[0.09] font-medium text-white"
                         : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200"
@@ -331,8 +332,9 @@ export function TopTelemetryBar() {
             {/* Mobile & Cross-Device Sync Button */}
             <PhoneSyncButton onOpen={() => setSyncModalOpen(true)} />
 
-            {/* Below sm the nav needs the room; Look and sound stay one resize away. */}
-            <span className="hidden sm:inline-flex">
+            {/* The tabs come first: Look shows from md and sound from lg. Below
+                that both are in the command palette (the Search button). */}
+            <span className="hidden md:inline-flex">
               <LookSwitch look={look} onSetLook={handleSetLook} />
             </span>
 
@@ -341,7 +343,7 @@ export function TopTelemetryBar() {
               onClick={handleToggleMute}
               title={muted ? "Unmute interface audio" : "Mute interface audio"}
               aria-label={muted ? "Unmute interface audio" : "Mute interface audio"}
-              className="hidden sm:inline-flex items-center justify-center coarse:min-h-11 coarse:min-w-11 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2 sm:p-2.5 text-neutral-400 hover:border-white/15 hover:text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
+              className="hidden lg:inline-flex items-center justify-center coarse:min-h-11 coarse:min-w-11 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2 sm:p-2.5 text-neutral-400 hover:border-white/15 hover:text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
             >
               {muted ? (
                 <VolumeX className="h-4 w-4" />

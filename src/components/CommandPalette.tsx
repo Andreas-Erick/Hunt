@@ -80,7 +80,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 }
 
 const KBD_CLASS =
-  "inline-flex min-w-5 items-center justify-center rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] leading-none text-hud-muted";
+  "inline-flex min-w-5 items-center justify-center rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs leading-none text-hud-muted";
 
 /** A key chip, e.g. <Kbd>Enter</Kbd>. */
 export function Kbd({ children }: { children: React.ReactNode }) {
@@ -259,7 +259,7 @@ function CommandPaletteContent({
       className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 p-3 pt-[10vh] backdrop-blur-sm outline-none sm:p-4 sm:pt-[14vh]"
     >
       <div className="hunt-panel-enter relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.1] bg-surface shadow-2xl">
-        <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 sm:px-4">
+        <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 transition-colors duration-150 ease-out focus-within:border-accent/50 sm:px-4">
           <Search className="h-4 w-4 shrink-0 text-hud-muted" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -279,7 +279,10 @@ function CommandPaletteContent({
             placeholder="Search views and tasks, or type a new task"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-12 coarse:min-h-14 min-w-0 flex-1 bg-transparent py-3 text-sm coarse:text-base text-white placeholder:text-hud-muted outline-none"
+            // focus-visible:, not a bare outline-none: the global :focus-visible ring has the same
+            // specificity as a single class and comes later in the stylesheet, so it used to win and
+            // drew a square box inside the rounded field. The row below shows focus instead.
+            className="min-h-12 coarse:min-h-14 min-w-0 flex-1 bg-transparent py-3 text-sm coarse:text-base text-white placeholder:text-hud-muted focus-visible:outline-none"
           />
           <button
             type="button"

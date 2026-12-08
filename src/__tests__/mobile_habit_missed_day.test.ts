@@ -5,7 +5,7 @@
 // any list, count, picker or rank calculation. A copy whose focus session is running across
 // midnight ("active") stays visible until it is finished.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadMobile, pageErrors, readState, type MobileWindow, type PageRow } from "./helpers/loadMobile";
+import { click, loadMobile, pageErrors, readState, type MobileWindow, type PageRow } from "./helpers/loadMobile";
 
 const NOW = new Date("2026-11-18T10:00:00Z").getTime();
 const DAY = 86_400_000;
@@ -114,7 +114,7 @@ describe("phone: a missed daily habit never shows up twice the next day", () => 
     const p = load({ seedState: state([missedRow()]) });
     p.switchView("quests");
     expect(cardIds(p).filter((id) => id.includes(HABIT_ID))).toEqual([TODAY_TID]);
-    expect(p.document.body.textContent).toContain("Next steps (1)");
+    expect(p.document.body.textContent).toContain("Open Tasks (1)");
     expect(pageErrors(p)).toEqual([]);
   });
 
@@ -140,8 +140,11 @@ describe("phone: a missed daily habit never shows up twice the next day", () => 
   it("Plan: yesterday's column still lists its missed copy under its own day (history)", () => {
     const p = load({ seedState: state([missedRow()]) });
     p.switchView("plan");
+    // The strip starts at today; yesterday is the last day of the page before it.
+    click(p, p.document.querySelector('[aria-label="Earlier days"]'));
     const labels = Array.from(p.document.querySelectorAll(".plan-day-card")).map((el) => el.getAttribute("aria-label") ?? "");
-    expect(labels[1]).toMatch(/, 1 open$/); // the strip is day -2..+2: [1] is yesterday
+    expect(labels).toHaveLength(7);
+    expect(labels[6]).toMatch(/, 1 open$/);
     p.eval(`selectedPlanDateKey = ${JSON.stringify(YESTERDAY)}; renderApp();`);
     expect(cardIds(p).filter((id) => id.includes(HABIT_ID))).toEqual([YESTERDAY_TID]);
   });

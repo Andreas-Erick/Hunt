@@ -110,7 +110,7 @@ describe("Task drawer", () => {
     await db.tasks.put(task({ scheduledDate: undefined }));
     render(<CommandCenterView />);
     fireEvent.click(await screen.findByTitle("Task notes & options"));
-    await screen.findByPlaceholderText("Add session notes...");
+    await screen.findByPlaceholderText("Add notes...");
     expect(screen.queryByLabelText("Reminder time for Call the bank")).toBeNull();
   });
 });

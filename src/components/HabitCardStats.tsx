@@ -55,7 +55,7 @@ function StripDay({ day, isToday, metClass }: { day: HabitStripDay; isToday: boo
       <span
         aria-hidden="true"
         data-testid="strip-weekday"
-        className={`rounded px-1 text-[11px] leading-none ${
+        className={`rounded px-1 text-xs leading-none ${
           isToday ? "bg-white/[0.12] py-px font-semibold text-white" : "py-px text-hud-muted"
         }`}
       >
@@ -122,7 +122,7 @@ export function HabitCardStats({
           <span
             role="status"
             data-testid="streak-milestone"
-            className="pointer-events-none absolute right-0 top-full mt-1 whitespace-nowrap text-[11px] font-medium leading-none text-accent"
+            className="pointer-events-none absolute right-0 top-full mt-1 whitespace-nowrap text-xs font-medium leading-none text-accent"
           >
             {habitMilestoneLabel(milestone)}
           </span>

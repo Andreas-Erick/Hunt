@@ -270,7 +270,7 @@ export function CountHabitPlusButton({
       {...press}
       aria-label={`Add 1 to ${habit.title}`}
       title="Add 1 (hold to type a total)"
-      className={`relative mt-0.5 flex h-5 min-w-5 shrink-0 select-none items-center justify-center rounded-full border px-0.5 text-[10px] font-semibold leading-none tabular-nums before:absolute before:-inset-3 before:content-[''] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out [-webkit-touch-callout:none] active:scale-90 active:opacity-80 ${
+      className={`relative mt-0.5 flex h-5 min-w-5 shrink-0 select-none items-center justify-center rounded-full border px-0.5 text-xs font-semibold leading-none tabular-nums before:absolute before:-inset-3 before:content-[''] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out [-webkit-touch-callout:none] active:scale-90 active:opacity-80 ${
         met ? `${accentBg} border-transparent text-black` : "border-white/40 text-neutral-300 hover:border-success hover:text-success"
       }`}
     >

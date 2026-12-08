@@ -928,29 +928,29 @@ describe("QuestMatrixPanel", () => {
       render(<QuestMatrixPanel />);
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
 
-      const title = screen.getByLabelText("Quest Title");
+      const title = screen.getByLabelText("Quest name");
       expect(title).toHaveValue("Launch");
       fireEvent.change(title, { target: { value: "Launch v2" } });
 
       fireEvent.click(editToggle("Write"));
       expect(confirm).toHaveBeenCalledWith(DISCARD_PROMPT);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v2");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v2");
       expect(within(card("quest-0")).getByRole("form")).toBe(editForm("Launch"));
       expect(editToggle("Launch")).toHaveAttribute("aria-expanded", "true");
       expect(editToggle("Write")).toHaveAttribute("aria-expanded", "false");
 
       // Toggling the same drawer closed and Escape ask as well.
       fireEvent.click(editToggle("Launch"));
-      fireEvent.keyDown(screen.getByLabelText("Quest Title"), { key: "Escape" });
+      fireEvent.keyDown(screen.getByLabelText("Quest name"), { key: "Escape" });
       fireEvent.click(within(editForm("Launch")).getByRole("button", { name: "Cancel" }));
       expect(confirm).toHaveBeenCalledTimes(4);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v2");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v2");
 
       // Accepting discards the edits and opens the other quest.
       confirm.mockReturnValue(true);
       fireEvent.click(editToggle("Write"));
       // Launch's drawer collapses while Write's opens; wait for the single drawer.
-      await waitFor(() => expect(screen.getByLabelText("Quest Title")).toHaveValue("Write"));
+      await waitFor(() => expect(screen.getByLabelText("Quest name")).toHaveValue("Write"));
       expect(editToggle("Write")).toHaveAttribute("aria-expanded", "true");
 
       const row = await inAct(() => db.quests.get("quest-0"));
@@ -974,7 +974,7 @@ describe("QuestMatrixPanel", () => {
       await waitFor(() => expect(screen.getAllByRole("form")).toHaveLength(1));
 
       // Escape and Cancel close it and hand focus back to its toggle.
-      fireEvent.keyDown(screen.getByLabelText("Quest Title"), { key: "Escape" });
+      fireEvent.keyDown(screen.getByLabelText("Quest name"), { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
       expect(editToggle("Write")).toHaveFocus();
 
@@ -993,7 +993,7 @@ describe("QuestMatrixPanel", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
 
       const form = editForm("Launch");
-      fireEvent.change(within(form).getByLabelText("Quest Title"), {
+      fireEvent.change(within(form).getByLabelText("Quest name"), {
         target: { value: "Launch v2" },
       });
       fireEvent.change(within(form).getByLabelText("Description"), {
@@ -1007,7 +1007,7 @@ describe("QuestMatrixPanel", () => {
       fireEvent.change(targetInput(form), { target: { value: "12" } });
 
       const submitter = pressEnter(
-        within(form).getByLabelText("Quest Title") as HTMLInputElement
+        within(form).getByLabelText("Quest name") as HTMLInputElement
       );
       expect(submitter).toHaveAccessibleName("Save");
 
@@ -1063,7 +1063,7 @@ describe("QuestMatrixPanel", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
 
       const form = editForm("Launch");
-      const title = within(form).getByLabelText("Quest Title");
+      const title = within(form).getByLabelText("Quest name");
       fireEvent.change(title, { target: { value } });
       expect(title).toBeInvalid();
       fireEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -1096,7 +1096,7 @@ describe("QuestMatrixPanel", () => {
       render(<QuestMatrixPanel />);
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
       const form = editForm("Launch");
-      fireEvent.change(within(form).getByLabelText("Quest Title"), {
+      fireEvent.change(within(form).getByLabelText("Quest name"), {
         target: { value: typed },
       });
       fireEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -1115,14 +1115,14 @@ describe("QuestMatrixPanel", () => {
       render(<QuestMatrixPanel />);
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
       const form = editForm("Launch");
-      fireEvent.change(within(form).getByLabelText("Quest Title"), {
+      fireEvent.change(within(form).getByLabelText("Quest name"), {
         target: { value: "Launch v2" },
       });
       fireEvent.click(within(form).getByRole("button", { name: "Save" }));
 
       await settled(updateQuest);
       expect(updateQuest).toHaveBeenCalledTimes(1);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v2");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v2");
       expect(within(form).getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
@@ -1214,7 +1214,7 @@ describe("QuestMatrixPanel", () => {
       await screen.findByRole("button", { name: "Edit quest Launch" });
 
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      fireEvent.change(screen.getByLabelText("Quest Title"), {
+      fireEvent.change(screen.getByLabelText("Quest name"), {
         target: { value: "  Ship it  " },
       });
       const submit = screen.getByRole("button", { name: "Create Quest" });
@@ -1230,7 +1230,7 @@ describe("QuestMatrixPanel", () => {
         targetWeeklyHours: 10,
       });
       // Cleared while the write runs, so Create Quest is disabled meanwhile.
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("");
       expect(screen.getByRole("button", { name: "Create Quest" })).toBeDisabled();
 
       await settled(createQuest);
@@ -1242,7 +1242,7 @@ describe("QuestMatrixPanel", () => {
       ).toBe(1);
       // Reopened, the form starts empty.
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("");
     });
 
     it("an invalid weekly target blocks Create Quest", async () => {
@@ -1250,7 +1250,7 @@ describe("QuestMatrixPanel", () => {
       useCommandStore.setState({ createQuest });
       render(<QuestMatrixPanel />);
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      fireEvent.change(screen.getByLabelText("Quest Title"), {
+      fireEvent.change(screen.getByLabelText("Quest name"), {
         target: { value: "Ship it" },
       });
       const target = screen.getByRole("spinbutton", { name: "Weekly target hours" });
@@ -1259,7 +1259,7 @@ describe("QuestMatrixPanel", () => {
         fireEvent.click(screen.getByRole("button", { name: "Create Quest" }));
       }
       expect(createQuest).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Ship it");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Ship it");
     });
 
     it("10 Enters (and Plus clicks) in quick-add create one task", async () => {
@@ -1299,7 +1299,7 @@ describe("QuestMatrixPanel", () => {
       render(<QuestMatrixPanel />);
 
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      fireEvent.change(screen.getByLabelText("Quest Title"), {
+      fireEvent.change(screen.getByLabelText("Quest name"), {
         target: { value: "Ship it" },
       });
       fireEvent.change(screen.getByLabelText("Description"), {
@@ -1307,7 +1307,7 @@ describe("QuestMatrixPanel", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Create Quest" }));
       await settled(createQuest);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Ship it");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Ship it");
       expect(screen.getByLabelText("Description")).toHaveValue("Soon");
 
       const input = await screen.findByRole("textbox", {
@@ -1332,22 +1332,22 @@ describe("QuestMatrixPanel", () => {
       expect(confirm).not.toHaveBeenCalled();
 
       fireEvent.click(toggle);
-      fireEvent.change(screen.getByLabelText("Quest Title"), {
+      fireEvent.change(screen.getByLabelText("Quest name"), {
         target: { value: "Half typed" },
       });
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
       fireEvent.click(toggle);
-      fireEvent.keyDown(screen.getByLabelText("Quest Title"), { key: "Escape" });
+      fireEvent.keyDown(screen.getByLabelText("Quest name"), { key: "Escape" });
       expect(confirm).toHaveBeenCalledTimes(3);
       expect(confirm).toHaveBeenLastCalledWith(DISCARD_PROMPT);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("Half typed");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("Half typed");
 
       confirm.mockReturnValue(true);
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(screen.queryByLabelText("Quest Title")).toBeNull());
+      await waitFor(() => expect(screen.queryByLabelText("Quest name")).toBeNull());
       expect(toggle).toHaveFocus();
       fireEvent.click(toggle);
-      expect(screen.getByLabelText("Quest Title")).toHaveValue("");
+      expect(screen.getByLabelText("Quest name")).toHaveValue("");
     });
   });
 
@@ -1398,7 +1398,7 @@ describe("QuestMatrixPanel", () => {
       await screen.findByRole("button", { name: "Edit quest Launch" });
 
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      expect(screen.getByLabelText("Quest Title")).toHaveAttribute(
+      expect(screen.getByLabelText("Quest name")).toHaveAttribute(
         "placeholder",
         "e.g. Launch my idea"
       );
@@ -1410,12 +1410,12 @@ describe("QuestMatrixPanel", () => {
 
       fireEvent.click(editToggle("Launch"));
       // The cancelled create form collapses before it unmounts.
-      await waitFor(() => expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch"));
+      await waitFor(() => expect(screen.getByLabelText("Quest name")).toHaveValue("Launch"));
       expect(screen.getByLabelText("Description")).toHaveValue("Ship it");
 
       // Both open at once: two distinct ids.
       fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-      const titles = screen.getAllByLabelText("Quest Title");
+      const titles = screen.getAllByLabelText("Quest name");
       expect(titles).toHaveLength(2);
       expect(new Set(titles.map((t) => t.id)).size).toBe(2);
       expect(screen.getAllByLabelText("Description")).toHaveLength(2);
@@ -1509,7 +1509,7 @@ describe("QuestMatrixPanel", () => {
       expect(within(card("quest-v")).getByText("Violet task")).toBeInTheDocument();
       // No logs this week: once loaded, the hours read 0.0h (not the loading dash).
       expect(await within(card("quest-v")).findByText("0.0h")).toBeInTheDocument();
-      expect(within(card("quest-v")).getByText("Next steps (1)")).toBeInTheDocument();
+      expect(within(card("quest-v")).getByText("Open Tasks (1)")).toBeInTheDocument();
 
       // The drawer opens; no accent pill claims to be selected.
       fireEvent.click(editToggle("Violet quest"));
@@ -1533,7 +1533,8 @@ describe("QuestMatrixPanel", () => {
       expect(screen.getByText("D".repeat(300))).toHaveClass("break-words");
       expect(card("quest-long")).toHaveClass("min-w-0");
       const taskTitle = within(card("quest-long")).getByText("T".repeat(200));
-      expect(taskTitle).toHaveClass("truncate");
+      // Two lines at most, breaking anywhere; the tooltip carries the whole title.
+      expect(taskTitle).toHaveClass("min-w-0", "line-clamp-2", "break-words");
       expect(taskTitle).toHaveAttribute("title", "T".repeat(200));
     });
 

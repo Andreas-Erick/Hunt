@@ -20,7 +20,7 @@ export function HabitReminderBadge({ times }: { times?: readonly string[] }) {
     <span
       aria-label={label}
       title={label}
-      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-hud-muted"
+      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-0.5 font-mono text-xs tabular-nums text-hud-muted"
     >
       <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="truncate">{list.join(" · ")}</span>

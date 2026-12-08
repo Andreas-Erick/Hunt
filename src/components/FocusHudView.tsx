@@ -373,7 +373,8 @@ export function FocusHudView() {
           {isRunning ? "Running" : "Paused"}
         </div>
 
-        {/* Two Clean Outlined Controls: [ ⏸ Pause ]  [ ✓ Complete ] */}
+        {/* Pause / Resume is the companion; Complete is the stage's one filled
+            button, in the success colour, as on the phone. */}
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           {isRunning ? (
             <button
@@ -406,7 +407,7 @@ export function FocusHudView() {
             onClick={handleComplete}
             disabled={completing || !showsFocusedTask}
             aria-busy={completing || !showsFocusedTask}
-            className="flex min-w-[136px] sm:min-w-[148px] items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.03] px-5 sm:px-6 py-3 sm:py-3.5 text-sm font-medium text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out hover:border-success/50 hover:bg-success/10 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+            className="flex min-w-[136px] sm:min-w-[148px] items-center justify-center gap-2.5 rounded-xl bg-success px-5 sm:px-6 py-3 sm:py-3.5 text-sm font-semibold text-black transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out hover:bg-success-hi active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
           >
             <Check className="h-4 w-4" />
             <span>Complete</span>

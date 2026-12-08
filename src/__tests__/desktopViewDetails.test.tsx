@@ -201,9 +201,7 @@ describe("Home (CommandCenterView)", () => {
     await seed({ quests: [makeQuest("q-done", "Shipped", { archived: true })] });
     render(<CommandCenterView />);
     expect(
-      await screen.findByText(
-        "No active quests. Create a quest to give your most important work a home."
-      )
+      await screen.findByText("Create a Quest to give your most important work a home.")
     ).toBeInTheDocument();
     expect(screen.queryByText(/Add your most important work above/)).toBeNull();
 
@@ -215,9 +213,7 @@ describe("Home (CommandCenterView)", () => {
     await seed({ quests: [makeQuest("q-0", "Launch")] });
     render(<CommandCenterView />);
     expect(
-      await screen.findByText(
-        "No quest tasks queued. Add your most important work above."
-      )
+      await screen.findByText("Add your most important work above.")
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go to Quests" })).toBeNull();
   });
@@ -261,7 +257,8 @@ describe("Home (CommandCenterView)", () => {
     // cursor so the notes field keeps its text cursor.
     fireEvent.click(within(taskRow("tsk-a")).getByTitle("Task notes & options"));
     const notes = await screen.findByLabelText("Notes for Alpha");
-    expect(notes.parentElement).toHaveClass("cursor-auto");
+    expect(notes.closest(".cursor-auto")).not.toBeNull();
+    expect(taskRow("tsk-a")).not.toHaveClass("cursor-grab");
   });
 
   it("resting complete rings use the 3:1 border, the h1 has display leading and the week bar animates a transform", async () => {
@@ -402,9 +399,7 @@ describe("Plan the week (PlanWeekView)", () => {
 
     const selector = screen.getByRole("group", { name: "Quest for new tasks" });
     // 8px between quest chips so a near-miss does not switch quest.
-    // rounded-2xl at every width: the chips wrap to two rows, where a pill shape would cut the corner chips.
-    expect(selector).toHaveClass("gap-2", "p-1", "rounded-2xl");
-    expect(selector).not.toHaveClass("sm:rounded-full");
+    expect(selector).toHaveClass("gap-2", "flex-wrap");
     expect(selector).not.toHaveClass("gap-1", "gap-1.5");
 
     const card = taskRow("t-a");
@@ -474,14 +469,17 @@ describe("Quests (QuestMatrixPanel)", () => {
     expect(within(card("q-1")).queryByText("First")).toBeNull();
   });
 
-  it("Complete and Edit sit 8px apart, the hours bar animates a transform and the h1 has display leading", async () => {
+  it("Complete sits at the foot of the card away from Edit, the hours bar animates a transform and the h1 has display leading", async () => {
     await seed({ quests: [makeQuest("q-0", "Launch")] });
     render(<QuestMatrixPanel />);
     const complete = await screen.findByRole("button", {
       name: "Complete quest Launch",
     });
-    expect(complete.parentElement).toHaveClass("gap-2");
-    expect(complete.parentElement).not.toHaveClass("gap-1.5");
+    // Completing a quest is rare and weighty: it sits at the foot of the card, not beside Edit.
+    const edit = screen.getByRole("button", { name: "Edit quest Launch" });
+    expect(complete.parentElement).not.toBe(edit.parentElement);
+    expect(complete.parentElement).toHaveClass("mt-auto");
+    expect(complete).toHaveTextContent("Complete quest");
 
     const fill = screen.getByTestId("quest-progress-fill");
     expect(fill).toHaveClass("w-full", "transition-transform", "duration-300");

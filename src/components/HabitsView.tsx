@@ -33,6 +33,7 @@ import { EndedHabitsSection } from "./EndedHabitsSection";
 import { HabitEditForm } from "./HabitEditForm";
 import { confirmDiscard } from "./useDiscardGuard";
 import { HabitReminderBadge } from "./HabitReminderTimes";
+import { BTN_PRIMARY, EmptyState } from "./ui";
 import { RollingNumber } from "./RollingNumber";
 
 export { computeHabitStreak };
@@ -289,7 +290,7 @@ export function HabitsView() {
             setComposerFocused(false);
           }
         }}
-        className="mb-8 rounded-2xl border border-dashed border-white/[0.15] bg-surface/60 p-4 transition-colors focus-within:border-white/40"
+        className="mb-8 rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-2 transition-colors focus-within:border-white/40"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
@@ -299,13 +300,13 @@ export function HabitsView() {
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Add a daily habit..."
             aria-label="Add a daily habit"
-            className="min-h-8 coarse:min-h-11 flex-1 bg-transparent px-1 py-1 text-base text-white placeholder:text-hud-muted focus:outline-none"
+            className="min-h-8 coarse:min-h-11 flex-1 bg-transparent px-1 py-1 text-sm text-white placeholder:text-hud-muted focus:outline-none"
           />
 
           <button
             type="submit"
             disabled={!newTitle.trim() || !isHabitFrequencyValid(newFrequency) || !newKind.valid || atHabitCap}
-            className="flex min-h-8 coarse:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-black transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className={BTN_PRIMARY}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add Habit</span>
@@ -325,8 +326,8 @@ export function HabitsView() {
               maxLength={MAX_LONG_TEXT_LENGTH}
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
-              placeholder="Add description (optional)..."
-              aria-label="Habit description (optional)"
+              placeholder="Notes (optional)"
+              aria-label="Habit notes (optional)"
               className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-xs text-neutral-200 placeholder:text-hud-muted focus:outline-none"
             />
           </div>
@@ -369,11 +370,11 @@ export function HabitsView() {
           ))}
         </div>
       ) : current.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/[0.08] py-16 text-center text-sm text-hud-muted">
+        <EmptyState title={habits.length === 0 ? "No Habits yet" : "No current Habits"}>
           {habits.length === 0
-            ? "No habits yet. Add one above and it joins your Home queue on the days it asks for."
-            : "No current habits. Restart one from Ended below, or add one above."}
-        </div>
+            ? "Add one above and it joins your Home queue on the days it asks for."
+            : "Restart one from Ended below, or add one above."}
+        </EmptyState>
       ) : (
         <div className="space-y-3.5">
           {current.map((habit) => {
@@ -492,7 +493,7 @@ export function HabitsView() {
                   {/* Metadata Row: Frequency pill, Quest pill, week strip, Streak & Success Rate */}
                   <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 pl-8">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-0.5 text-[11px] text-hud-muted">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-0.5 text-xs text-hud-muted">
                         <Repeat className="h-3 w-3" aria-hidden="true" />
                         <span>{habitFrequencyLabel(habitFrequencyOn(habit, todayKey))}</span>
                       </span>
@@ -511,7 +512,7 @@ export function HabitsView() {
                         />
                       )}
 
-                      <span className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-neutral-300">
+                      <span className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-300">
                         <span
                           className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.bg}`}
                         />

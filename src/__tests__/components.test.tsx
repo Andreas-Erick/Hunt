@@ -8,8 +8,8 @@ import {
   waitFor,
   cleanup,
 } from "@testing-library/react";
-import { db, seedInitialDataIfNeeded } from "@/lib/db";
-import { syncDataExistsElsewhere } from "@/lib/syncEngine";
+import { db } from "@/lib/db";
+import { seedStarterData } from "./fixtures/starterData";
 import { useCommandStore } from "@/store/useCommandStore";
 import { TopTelemetryBar } from "@/components/TopTelemetryBar";
 import { CommandCenterView } from "@/components/CommandCenterView";
@@ -57,7 +57,7 @@ async function seedDemoData() {
     )
   );
   try {
-    await seedInitialDataIfNeeded(syncDataExistsElsewhere);
+    await seedStarterData();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -94,7 +94,7 @@ describe("UI Components & User Workflows", () => {
       render(<TopTelemetryBar />);
 
       // The wordmark shows from the sm breakpoint (there is no xs screen).
-      expect(screen.getByText("Hunt")).toHaveClass("hidden", "sm:inline");
+      expect(screen.getByText("Hunt")).toHaveClass("hidden", "lg:inline");
       expect(screen.getByText("Hunt").className).not.toContain("xs:");
       expect(screen.getByText("Home")).toBeInTheDocument();
       expect(screen.getByText("Plan")).toBeInTheDocument();
@@ -131,9 +131,9 @@ describe("UI Components & User Workflows", () => {
 
       expect(screen.getByText(/Today's timeline/i)).toBeInTheDocument();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       fireEvent.change(input, { target: { value: "Ship mobile PWA manifest" } });
-      fireEvent.click(screen.getByText("Top"));
+      fireEvent.click(screen.getByText("Add to top"));
 
       await waitFor(() => {
         expect(
@@ -143,12 +143,13 @@ describe("UI Components & User Workflows", () => {
     });
   });
 
-  describe("PlanWeekView (5-Column Weekly Board)", () => {
-    it("renders 'Plan the week' and 5 day columns with Today button", async () => {
+  describe("PlanWeekView (the week ahead)", () => {
+    it("renders 'Plan the week' and the week ahead with a Today button", async () => {
       render(<PlanWeekView />);
 
       expect(screen.getByText("Plan the week")).toBeInTheDocument();
-      expect(screen.getByText("Today")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Today" })).toBeInTheDocument();
+      expect(screen.getAllByTestId("day-column")).toHaveLength(7);
 
       await waitFor(() => {
         expect(
@@ -201,7 +202,7 @@ describe("UI Components & User Workflows", () => {
 
       expect(screen.getByText("Weekly review")).toBeInTheDocument();
       expect(
-        screen.getByText("How much of the week moved your quests forward.")
+        screen.getByText("Seven days of focus against your Quest targets.")
       ).toBeInTheDocument();
 
       await waitFor(() => {
@@ -495,7 +496,7 @@ describe("UI Components & User Workflows", () => {
 
       fireEvent.click(screen.getAllByTitle("Task notes & options")[0]);
       const ta = (await screen.findByPlaceholderText(
-        "Add session notes..."
+        "Add notes..."
       )) as HTMLTextAreaElement;
       const savedCount = () =>
         db.tasks.filter((t) => t.notes === "Typed without lag").count();
@@ -532,10 +533,10 @@ describe("UI Components & User Workflows", () => {
         expect(screen.getAllByText("Write every week").length).toBeGreaterThan(0);
       });
 
-      fireEvent.change(screen.getByPlaceholderText("Add quest work..."), {
+      fireEvent.change(screen.getByPlaceholderText("Add a task..."), {
         target: { value: "Task with a live quest" },
       });
-      fireEvent.click(screen.getByText("Top"));
+      fireEvent.click(screen.getByText("Add to top"));
 
       await waitFor(async () => {
         const created = await db.tasks
@@ -608,7 +609,7 @@ describe("UI Components & User Workflows", () => {
       expect(phoneButton()).toHaveAccessibleName(/Local sync server not reachable/);
     });
 
-    it("MobileSyncModal shows phone and local server status separately, with a real Sync Now result", async () => {
+    it("MobileSyncModal shows phone and local server status separately, with a real Sync now result", async () => {
       useCommandStore.setState({ phoneLastSeenAt: Date.now() - 5 * 60_000 - 1000 });
       render(<MobileSyncModal isOpen onClose={() => undefined} />);
 
@@ -621,7 +622,7 @@ describe("UI Components & User Workflows", () => {
       });
 
       const callsBefore = syncNow.mock.calls.length;
-      fireEvent.click(screen.getByText("Sync Now"));
+      fireEvent.click(screen.getByText("Sync now"));
       expect(await screen.findByText("Synced")).toBeInTheDocument();
       expect(syncNow.mock.calls.length).toBe(callsBefore + 1);
     });

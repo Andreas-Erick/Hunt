@@ -263,7 +263,7 @@ describe("unsaved quest edits and New Task drafts", () => {
     expect(colourPill(p, "amber").getAttribute("aria-pressed")).toBe("true");
     expect(colourPill(p, "cyan").getAttribute("aria-pressed")).toBe("false");
 
-    click(p, sheetButton(p, "Save Changes"));
+    click(p, sheetButton(p, "Save changes"));
     expect(readState(p).quests[0]).toEqual(
       expect.objectContaining({ title: "Launch v2", description: "Ship the beta", targetWeeklyHours: 7, accentColor: "amber" })
     );
@@ -301,11 +301,11 @@ describe("unsaved quest edits and New Task drafts", () => {
     expect(toastTexts(p)).toEqual(["Quest created · Learn Rust"]);
   });
 
-  it("Delete Quest closes a changed form without a 'discarded' toast (only its own Undo)", () => {
+  it("Delete closes a changed Quest form without a 'discarded' toast (only its own Undo)", () => {
     const p = load({ seedState: baseState() });
     p.openQuestEditorSheet("quest-1");
     field(p, "sheetQuestTitle").value = "Renamed";
-    click(p, sheetButton(p, "Delete Quest"));
+    click(p, sheetButton(p, "Delete"));
     expect(toastTexts(p)).toEqual([expect.stringContaining("Quest deleted")]);
     expect(sheetKind(p)).toBeNull();
   });
@@ -355,7 +355,7 @@ describe("unsaved quest edits and New Task drafts", () => {
     expect(field(p, "sheetTaskTitle").value).toBe("Call the bank");
     expect(field(p, "sheetTaskNotes").value).toBe("before 4pm");
     expect(p.localStorage.getItem(DRAFT_KEY)).toContain("Call the bank");
-    click(p, sheetButton(p, "↑ Add to Top (#1)"));
+    click(p, sheetButton(p, "Add to top"));
     expect(readState(p).tasks.some((t) => t.title === "Call the bank" && t.notes === "before 4pm")).toBe(true);
 
     p.openNewTaskSheet();
@@ -411,7 +411,7 @@ describe("unsaved quest edits and New Task drafts", () => {
         }
       } else if (action === 7 && editing) {
         saved = field(p, "sheetQuestTitle").value.trim() || saved; // a blank title keeps the old one
-        click(p, sheetButton(p, "Save Changes"));
+        click(p, sheetButton(p, "Save changes"));
         done.saves++;
       } else if (action === 8) vi.advanceTimersByTime(pick(1500));
       else if (action === 9) vi.advanceTimersByTime(pick(7000)); // toasts run out
@@ -557,17 +557,16 @@ describe("touch targets", () => {
     atLeast48(p.document.querySelector(".toast-action"), ".toast-action");
 
     p.openTaskInspectorSheet("tsk-1");
-    for (const label of ["▶ Start focus", "↑ Move to #1"]) atLeast48(sheetButton(p, label), label);
-    atLeast48(p.document.querySelector("#sheetContainer .text-action"), "Mark Completed");
-    atLeast48(p.document.querySelector("#sheetContainer .danger-outline-btn"), "Delete Task");
+    for (const label of ["Start focus", "Move to top", "Mark complete", "Delete"]) atLeast48(sheetButton(p, label), label);
     p.openNewTaskSheet();
-    for (const label of ["↑ Add to Top (#1)", "↓ Add to Bottom"]) atLeast48(sheetButton(p, label), label);
+    for (const label of ["Add to top", "Add to bottom"]) atLeast48(sheetButton(p, label), label);
     p.openNewQuestSheet();
     atLeast48(sheetButton(p, "Create Quest"), "Create Quest");
     p.openQuestEditorSheet("quest-1");
-    for (const label of ["Delete Quest", "Save Changes"]) atLeast48(sheetButton(p, label), label);
+    for (const label of ["Delete", "Complete Quest", "Save changes"]) atLeast48(sheetButton(p, label), label);
     p.openSyncSheet();
-    atLeast48(p.document.getElementById("syncNowBtn"), "Sync Now");
+    atLeast48(p.document.getElementById("syncNowBtn"), "Sync now");
+    atLeast48(p.document.getElementById("syncDetailsToggle"), "Connection details");
     p.initializeFocus("tsk-1");
     const focusButtons = Array.from(p.document.querySelectorAll(".focus-actions button"));
     expect(focusButtons.map((b) => b.textContent?.trim())).toEqual(["Pause", "Complete"]);
@@ -1099,7 +1098,7 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     p.openQuestEditorSheet("quest-1");
     expect(p.document.getElementById("sheetContainer")?.textContent).toContain("Complete Quest");
 
-    click(p, sheetButton(p, "✓ Complete Quest"));
+    click(p, sheetButton(p, "Complete Quest"));
     let s = readState(p);
     expect(s.quests.find((q) => q.id === "quest-1")?.archived).toBe(true);
     expect(s.tasks.find((t) => t.id === "tsk-open")?.questId).toBeNull();
@@ -1119,7 +1118,7 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
 
     // Complete again and reopen via Completed Quests Reopen button
     p.openQuestEditorSheet("quest-1");
-    click(p, sheetButton(p, "✓ Complete Quest"));
+    click(p, sheetButton(p, "Complete Quest"));
     expect(readState(p).quests.find((q) => q.id === "quest-1")?.archived).toBe(true);
     click(p, one(p, 'button[aria-label="Reopen quest Ship v1"]'));
     expect(readState(p).quests.find((q) => q.id === "quest-1")?.archived).toBe(false);
@@ -1187,14 +1186,14 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     // Submit while the OS keyboard is still at 320dp (beginning its dismiss slide):
     // blur clears keyboard-typing immediately so the toast pill stays anchored at the bottom bar!
     field(p, "sheetTaskTitle").value = "Ship smooth keyboard";
-    click(p, sheetButton(p, "↑ Add to Top (#1)"));
+    click(p, sheetButton(p, "Add to top"));
     expect(sheetKind(p)).toBeNull();
     expect(p.document.body.classList.contains("keyboard-typing")).toBe(false);
     expect(p.document.body.classList.contains("has-toast")).toBe(true);
 
     const [pill] = liveToasts(p);
     expect(pill.querySelector(".toast-icon")).not.toBeNull();
-    expect(pill.querySelector(".toast-msg")?.textContent).toBe("Task added · #1 Today");
+    expect(pill.querySelector(".toast-msg")?.textContent).toBe("Task added to the top of Today");
     expect(block(css, ".toast")).toContain("border-radius: 999px");
     expect(block(css, ".toast-host")).toContain("bottom: calc(78px + var(--safe-bottom))");
 
@@ -1356,7 +1355,7 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     // 3) Explicit Sync Now during an active delete Undo window settles the hold immediately and pushes the delete
     p.openNewTaskSheet();
     field(p, "sheetTaskTitle").value = "Quick check";
-    click(p, sheetButton(p, "↑ Add to Top (#1)"));
+    click(p, sheetButton(p, "Add to top"));
     const addedId = must(
       readState(p).tasks.find((t) => t.title === "Quick check")?.id,
       "added task id"
@@ -1468,7 +1467,7 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
       if (action === 0) {
         p.openNewTaskSheet();
         field(p, "sheetTaskTitle").value = "Task " + step;
-        click(p, sheetButton(p, pick(2) === 0 ? "↑ Add to Top (#1)" : "↓ Add to Bottom"));
+        click(p, sheetButton(p, pick(2) === 0 ? "Add to top" : "Add to bottom"));
       } else if (action === 1 && cur.tasks.length > 0) {
         const target = cur.tasks[pick(cur.tasks.length)];
         if (target.status === "completed") p.reopenTaskDirect(target.id);
@@ -1627,7 +1626,7 @@ describe("mobile Review analytics: multi-horizon, Quest X filter, Tasks metric &
     expect(p.document.getElementById("mainContainer")?.textContent).toContain("Deep Engine · hours");
     expect(p.document.getElementById("mainContainer")?.textContent).toContain("3.0h");
     expect(p.document.querySelector('[data-review-stat="tasks"]')?.textContent).toContain("2");
-    expect(p.document.querySelector('[data-review-stat="tasks"]')?.textContent).toContain("1 steps · 1 habits");
+    expect(p.document.querySelector('[data-review-stat="tasks"]')?.textContent).toContain("1 tasks · 1 habits");
 
     // Switch to Day horizon -> 2.0h and 1 completed task today for Deep Engine
     const dayBtn = Array.from(p.document.querySelectorAll(".review-horizon-btn")).find(
@@ -1707,7 +1706,7 @@ describe("tablet full-width layout, 5-column Plan board & 1-tap QR app pairing",
     expect(pageErrors(p)).toEqual([]);
   });
 
-  it("shows 1-tap Pair Android App banner on Android browser QR scan without exposing the secret in DOM HTML, and handles __huntNativePaired", async () => {
+  it("shows the 1-tap Pair the Android app banner on Android browser QR scan without exposing the secret in DOM HTML, and handles __huntNativePaired", async () => {
     const fakeKey = "k".repeat(48);
     const p = load({
       url: `http://192.168.1.5:3000/hunt-mobile.html?token=${fakeKey}`,
@@ -1723,7 +1722,7 @@ describe("tablet full-width layout, 5-column Plan board & 1-tap QR app pairing",
     expect(p.location.href).not.toContain(fakeKey);
     const banner = p.document.querySelector(".apk-pair-banner");
     expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain("Pair Android App");
+    expect(banner?.textContent).toContain("Pair the Android app");
     expect(p.document.documentElement.innerHTML).not.toContain(fakeKey);
 
     click(p, p.document.querySelector(".apk-pair-banner .sheet-close"));
@@ -1874,16 +1873,24 @@ describe("Today: FAB clearance, plain tab names and display figures", () => {
     expect(tabs().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
   });
 
-  it("large figures use the look's figure face: Neon's numeral face, Dawn's Hanken", () => {
+  it("large figures are set in the body face in both looks, tabular, never in the mono face", () => {
     const p = load({ seedState: baseState() });
     const css = cssText(p);
-    expect(block(css, ".display-figure")).toContain("font-family: var(--font-figure)");
+    const figureCss = block(css, ".display-figure");
+    expect(figureCss).toContain("font-family: var(--font-figure)");
+    expect(figureCss).toContain("font-variant-numeric: tabular-nums");
     const neon = block(css, ":root");
     const dawn = block(css, ':root[data-theme="dawn"]');
-    expect(neon).toMatch(/--font-figure: var\(--font-mono\);/);
+    for (const look of [neon, dawn]) {
+      expect(look).toMatch(/--font-sans: "Hanken Grotesk"/);
+      expect(look).toMatch(/--font-figure: var\(--font-sans\);/);
+    }
+    // The mono face stays for small clock times in Neon; the Focus clock is the body face there
+    // and Dawn's serif.
     expect(neon).toMatch(/--font-mono: "JetBrains Mono"/);
-    expect(dawn).toMatch(/--font-figure: var\(--font-display\);/);
-    expect(dawn).toMatch(/--font-display: "Hanken Grotesk"/);
+    expect(neon).toMatch(/--font-chrono: var\(--font-sans\);/);
+    expect(dawn).toMatch(/--font-chrono: var\(--font-heading\);/);
+    expect(css).toMatch(/\n\s*\.focus-chrono \{\s*font-family: var\(--font-chrono\);/);
 
     const figure = one(p, ".hero-stats-pill .display-figure");
     expect(figure.textContent).toMatch(/h$/);

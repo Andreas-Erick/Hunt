@@ -207,3 +207,18 @@ export function formatTacticalDuration(totalSeconds: number): string {
   }
   return `${s}s`;
 }
+
+/**
+ * Time already logged on a task, as a label: "50m", "1h 15m", "2h", "<1m".
+ * Never a clock ("50:00"), which reads as a countdown beside a Start button.
+ * Empty for nothing logged, so callers can hide the label.
+ */
+export function formatLoggedTime(totalSeconds: number): string {
+  const safe = toSafeWholeSeconds(totalSeconds);
+  if (safe === 0) return "";
+  if (safe < 60) return "<1m";
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}

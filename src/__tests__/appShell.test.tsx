@@ -16,8 +16,9 @@ import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 import QRCode from "qrcode";
 import tailwindConfig from "../../tailwind.config";
-import { db, seedInitialDataIfNeeded } from "@/lib/db";
-import { buildLocalSyncPayload, syncDataExistsElsewhere } from "@/lib/syncEngine";
+import { db } from "@/lib/db";
+import { seedStarterData } from "./fixtures/starterData";
+import { buildLocalSyncPayload } from "@/lib/syncEngine";
 import { validateSyncPayload } from "@/lib/syncTypes";
 import { useCommandStore } from "@/store/useCommandStore";
 import HomePage from "@/app/page";
@@ -86,7 +87,7 @@ async function seedDemoData() {
     )
   );
   try {
-    await seedInitialDataIfNeeded(syncDataExistsElsewhere);
+    await seedStarterData();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -300,10 +301,10 @@ describe("RegionErrorBoundary", () => {
 // App shell (page.tsx): view boundaries, DB-open error, action errors, auto-sync
 // ---------------------------------------------------------------------------
 describe("HomePage shell", () => {
-  it("boot moves a launcher ?token= key into storage and out of the URL before the seed check", async () => {
+  it("boot moves a launcher ?token= key into storage and out of the URL, and asks the server nothing itself", async () => {
     await db.quests.clear();
     await db.tasks.clear();
-    await db.timeLogs.clear(); // empty profile: the seed step asks the server
+    await db.timeLogs.clear(); // empty profile: nothing is seeded, so boot has nothing to ask the server
     window.history.replaceState(null, "", `/?token=${encodeURIComponent(KEY)}&view=plan#top`);
     const seedCheck = vi.fn(
       async (_url: string, _init?: RequestInit) =>
@@ -323,9 +324,10 @@ describe("HomePage shell", () => {
       expect(window.localStorage.getItem(TOKEN_KEY)).toBe(KEY);
       expect(window.location.search).toBe("?view=plan");
       expect(window.location.hash).toBe("#top");
-      expect(seedCheck).toHaveBeenCalledTimes(1);
-      const headers = seedCheck.mock.calls[0][1]?.headers as Record<string, string>;
-      expect(headers["X-Hunt-Token"]).toBe(KEY);
+      // No starter rows are written and no "is there data elsewhere?" request is made:
+      // the first request is the store's own sync (stubbed above), carrying the stored key.
+      expect(seedCheck).not.toHaveBeenCalled();
+      expect(await db.quests.count()).toBe(0);
     } finally {
       vi.unstubAllGlobals();
       window.history.replaceState(null, "", "/");
@@ -627,7 +629,7 @@ describe("globals.css", () => {
 
     expect(result.css).toMatch(/\.no-scrollbar\s*\{\s*scrollbar-width:\s*none;?\s*\}/);
     expect(result.css).toMatch(/\.no-scrollbar::-webkit-scrollbar\s*\{\s*display:\s*none;?\s*\}/);
-    expect(result.css).toContain(".sm\\:inline {");
+    expect(result.css).toContain(".lg\\:inline {");
     expect(result.css).not.toContain("xs\\:inline");
     expect(result.css).toContain(".text-hud-muted {");
     expect(result.css).toContain(".sm\\:items-center {");
@@ -778,7 +780,7 @@ describe("MobileSyncModal: phone layout", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveClass("fixed", "inset-0", "overflow-y-auto", "items-start", "sm:items-center");
     expect(dialog.firstElementChild).toHaveClass("my-auto");
-    const footerGroup = screen.getByRole("button", { name: /Export Snapshot/ }).parentElement;
+    const footerGroup = screen.getByRole("button", { name: /Export snapshot/ }).parentElement;
     expect(footerGroup).toHaveClass("flex-wrap");
   });
 
@@ -786,7 +788,7 @@ describe("MobileSyncModal: phone layout", () => {
     const onClose = vi.fn();
     await renderModal(onClose);
     const dialog = screen.getByRole("dialog");
-    const heading = screen.getByRole("heading", { name: /Phone & Cross-Device Sync/ });
+    const heading = screen.getByRole("heading", { name: /Phone & sync/ });
 
     fireEvent.mouseDown(heading);
     fireEvent.click(heading);
@@ -818,7 +820,7 @@ describe("MobileSyncModal: focus", () => {
     const first = stops[0];
     const last = stops[stops.length - 1];
     expect(first).toBe(close);
-    expect(last).toHaveTextContent("Merge Snapshot");
+    expect(last).toHaveTextContent("Merge snapshot");
     expect(stops.some((el) => el instanceof HTMLInputElement)).toBe(false);
 
     last.focus();
@@ -882,8 +884,8 @@ describe("MobileSyncModal: actions", () => {
   });
 
   const status = () => screen.getByRole("status");
-  const exportButton = () => screen.getByRole("button", { name: /Export Snapshot|Saved/ });
-  const mergeButton = () => screen.getByRole("button", { name: /Merge Snapshot/ });
+  const exportButton = () => screen.getByRole("button", { name: /Export snapshot|Saved/ });
+  const mergeButton = () => screen.getByRole("button", { name: /Merge snapshot/ });
 
   it("Export downloads a valid snapshot, shows 'Saved', and reverts after the timeout", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -903,7 +905,7 @@ describe("MobileSyncModal: actions", () => {
     expect(screen.getByText("Saved")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(screen.queryByText("Saved")).toBeNull();
-    expect(screen.getByText("Export Snapshot")).toBeInTheDocument();
+    expect(screen.getByText("Export snapshot")).toBeInTheDocument();
   });
 
   it("a failed export shows an error status, logs it, and leaves no unhandled rejection", async () => {
@@ -1031,7 +1033,7 @@ describe("MobileSyncModal: actions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     await screen.findByText("Copied");
-    expect(status()).toHaveTextContent("Away from home Wi-Fi? Sync via snapshot file:");
+    expect(status()).toHaveTextContent("Away from your Wi-Fi? Move your data with a snapshot file.");
   });
 
   it("with a pairing key, a failed copy points to the QR code (the visible address has no key)", async () => {
@@ -1166,7 +1168,7 @@ describe("MobileSyncModal: actions", () => {
     expect(input.value).toBe("");
 
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(status()).toHaveTextContent("Away from home Wi-Fi? Sync via snapshot file:");
+    expect(status()).toHaveTextContent("Away from your Wi-Fi? Move your data with a snapshot file.");
   });
 
   it("the footer status is a polite live region", async () => {

@@ -31,9 +31,12 @@ export function ReviewHero({
   scope,
   scopeStyle,
   loading,
+  window,
 }: {
   report: PeriodReport;
   scope: ReviewScope;
+  /** The period's length and how much of it has passed, to put the target in context. */
+  window: Pick<HorizonWindow, "elapsedDays" | "totalDays">;
   /** The selected quest's (or Other's) accent; null for all quests. */
   scopeStyle: QuestAccentStyle | null;
   loading: boolean;
@@ -42,10 +45,12 @@ export function ReviewHero({
   const hasTarget = !isOther && report.targetHours > 0;
   const hours = loading ? "–" : formatTelemetryDuration(report.focusSeconds);
   const fillPct = Math.min(100, Math.max(0, report.targetPct));
+  // A month seven days in is not behind at 15%: say where in the period this is.
+  const unfinished = window.elapsedDays < window.totalDays;
 
   return (
     <div data-testid="review-hero" className="min-w-0">
-      <div className="text-sm font-medium text-neutral-400">
+      <div className="text-sm font-medium text-hud-muted">
         {isOther ? "Other work hours" : "Quest hours"}
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
@@ -80,11 +85,17 @@ export function ReviewHero({
           </div>
           <p className="mt-2 text-sm text-hud-muted tabular-nums">
             {loading ? "– of target" : `${report.targetPct}% of target`}
+            {!loading && unfinished && (
+              <span data-testid="review-period-progress">
+                {" "}
+                · day {window.elapsedDays} of {window.totalDays}
+              </span>
+            )}
           </p>
         </>
       ) : (
         <p className="mt-3 text-sm text-hud-muted">
-          {isOther ? "Maintenance & unassigned sessions" : "No weekly target set"}
+          {isOther ? "Sessions on tasks outside any Quest" : "No weekly target set"}
         </p>
       )}
     </div>
@@ -104,7 +115,7 @@ function Stat({
 }) {
   return (
     <div data-testid={testId} className="min-w-0">
-      <dt className="text-xs font-medium text-neutral-400">{label}</dt>
+      <dt className="text-xs font-medium text-hud-muted">{label}</dt>
       <dd className="mt-1 truncate text-lg font-medium text-white tabular-nums">{value}</dd>
       <dd className="mt-0.5 text-xs text-hud-muted tabular-nums [overflow-wrap:anywhere]">{detail}</dd>
     </div>

@@ -12,6 +12,7 @@
 export {
   computeHabitStreak,
   dateKeyFromOffset,
+  formatLoggedTime,
   habitTaskId,
   isMissedHabitTask,
   isOpenTask,

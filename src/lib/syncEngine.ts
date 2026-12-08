@@ -6,10 +6,8 @@ import {
 } from "./diagnostics";
 import { asRecord } from "./jsonRecord";
 import { applyMergedPayloadToLocalDB, buildLocalSyncPayload } from "./applySnapshot";
-import { TOMBSTONE_KINDS, getLocalTombstones } from "./syncTombstones";
 import { getClientSyncToken } from "./syncToken";
 import {
-  syncPayloadHasContent,
   validateSyncPayload,
   type SyncPayload,
 } from "./syncTypes";
@@ -117,53 +115,6 @@ export function describeSyncError(code: string | null | undefined): string {
     HTTP_STATUS_TEXT[Number(m[1])] ??
     `Sync server hit an error. Restart Hunt from the desktop launcher (details in %TEMP%\\hunt-server.log, HTTP ${m[1]})`
   );
-}
-
-export const SEED_SERVER_CHECK_TIMEOUT_MS = 1500;
-
-/**
- * True when this browser or the local sync server already holds sync data, so
- * demo rows must NOT be seeded into an empty local DB (fresh browser profile,
- * cleared site data, another origin such as 127.0.0.1 or the LAN URL): seeding
- * then would push fake rows into the synced dataset and on to the phone.
- *
- * Local deletion tombstones count without asking the server. Otherwise returns
- * false (seed) ONLY after a successful 2xx whose sync payload holds no rows and
- * no tombstones. Everything else returns true (do NOT seed): rows or tombstones
- * on the server, an HTTP error (it exists but its data could not be read), and
- * also a timeout/abort, a network error or a body that is not a sync payload.
- * The desktop page is served by this same server, so a failed check means
- * "slow" (cold compile, resume, antivirus), not "no server".
- */
-export async function syncDataExistsElsewhere(): Promise<boolean> {
-  const local = getLocalTombstones();
-  if (TOMBSTONE_KINDS.some((kind) => local[kind].length > 0)) return true;
-  if (typeof fetch !== "function") return true;
-  const controller =
-    typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller
-    ? setTimeout(() => controller.abort(), SEED_SERVER_CHECK_TIMEOUT_MS)
-    : null;
-  try {
-    const headers: Record<string, string> = { "X-Hunt-Client": SYNC_CLIENT_ID };
-    const token = getClientSyncToken();
-    if (token) headers["X-Hunt-Token"] = token;
-    const res = await fetch("/api/sync", {
-      method: "GET",
-      headers,
-      cache: "no-store",
-      signal: controller?.signal,
-    });
-    if (!res.ok) return true;
-    const check = validateSyncPayload(asRecord(await res.json()).payload);
-    if (!check.valid) return true;
-    return syncPayloadHasContent(check.payload);
-  } catch {
-    // Abort (timeout), network error or unparsable body: unknown → do not seed.
-    return true;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }
 
 function mapHttpStatus(status: number): SyncErrorCode {

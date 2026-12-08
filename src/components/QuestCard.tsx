@@ -5,13 +5,15 @@ import { motion } from "framer-motion";
 import { Check, CheckCircle2, Play, Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { Quest, QuestAccent, Task } from "@/lib/domainTypes";
 import { accentStyle } from "@/lib/questAccents";
-import { formatChronoMMSS } from "@/lib/dateUtils";
 import { formatTelemetryDuration } from "@/lib/reviewAnalytics";
 import { hudAudio } from "@/lib/hudAudio";
 import { MAX_LONG_TEXT_LENGTH, MAX_TASK_TITLE_LENGTH } from "@/lib/syncTypes";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { HeightReveal } from "./HeightReveal";
 import { RowTick } from "./RowTick";
+import { LoggedTimeLabel } from "./TaskRow";
+import { TaskTitleField } from "./TaskTitleField";
+import { BTN_GHOST, BTN_ICON, CARD, SECTION_LABEL } from "./ui";
 
 /** Armed text of a quest's Complete: completing moves open tasks to Other work. */
 function completeQuestConfirmLabel(openTaskCount: number): string {
@@ -52,6 +54,62 @@ export interface QuestCardProps {
   onCompleteStep: (taskId: string, questId: string, accent: QuestAccent) => void;
   onStartFocus: (taskId: string) => void;
   createTask: CreateTaskFn;
+}
+
+/**
+ * One open task inside a quest card: tick it, rename it (press the title), or
+ * start focus on it (the play button, never the title).
+ */
+function QuestStepRow({
+  task,
+  onComplete,
+  onStartFocus,
+}: {
+  task: Task;
+  onComplete: () => void;
+  onStartFocus: () => void;
+}) {
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <div data-task-id={task.id} className="group flex items-center gap-3 py-1 text-sm">
+      <RowTick
+        task={task}
+        onComplete={onComplete}
+        className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/40 text-transparent before:absolute before:-inset-2.5 coarse:before:-inset-3.5 before:content-[''] hover:border-success hover:text-success transition-colors duration-150 ease-out active:opacity-80"
+      />
+      {renaming ? (
+        <TaskTitleField
+          taskId={task.id}
+          title={task.title}
+          autoFocus
+          aria-label={`Rename ${task.title}`}
+          onBlur={() => setRenaming(false)}
+          onDone={() => setRenaming(false)}
+          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 rounded-md border border-accent/60 bg-black/40 px-1.5 text-sm text-white focus:outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          data-task-title="true"
+          onClick={() => setRenaming(true)}
+          // The row shows two lines at most; the tooltip carries the whole title.
+          title={task.title}
+          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 cursor-text break-words py-1 text-left text-neutral-200 line-clamp-2 [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-white active:opacity-80"
+        >
+          {task.title}
+        </button>
+      )}
+      <LoggedTimeLabel seconds={task.accumulatedSeconds} />
+      <button
+        type="button"
+        onClick={onStartFocus}
+        aria-label={`Start focus: ${task.title}`}
+        className={`${BTN_ICON} -mr-1.5 text-neutral-300`}
+      >
+        <Play className="h-3.5 w-3.5 fill-current" />
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -114,181 +172,152 @@ export const QuestCard = memo(function QuestCard({
       transition={QUEST_CARD_LAYOUT_TRANSITION}
       data-testid="quest-card"
       data-quest-id={quest.id}
-      className="cq-card flex min-w-0 flex-col justify-between rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
+      className={`cq-card flex min-w-0 flex-col p-5 sm:p-6 ${CARD}`}
     >
-      <div>
-        {/* Top Row: Colored Dot + Quest Title + Complete & Edit Buttons.
-            flex-auto (basis = the title's own width): when the title and the
-            actions don't fit on one line the actions drop below, instead of the
-            title breaking after a word or two beside them. */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-auto items-start gap-3">
-            <span
-              className={`mt-2 h-3 w-3 shrink-0 rounded-full ${style.bg}`}
-            />
-            <h2 className="min-w-0 break-words [text-wrap:balance] text-xl font-medium leading-snug text-white">
-              {quest.title}
-            </h2>
-          </div>
-
-          {/* Not shrink-0: the armed label wraps inside the card instead of spilling past it. */}
-          <div className="flex min-w-0 max-w-full items-center gap-2">
-            <ConfirmDeleteButton
-              label={`Complete quest ${quest.title}`}
-              confirmLabel={completeQuestConfirmLabel(questTasks.length)}
-              armedClassName="text-hud-emerald font-medium"
-              onConfirm={() => onCompleteQuest(quest.id)}
-              className="flex min-h-8 coarse:min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-left text-xs text-neutral-300 hover:border-success/40 hover:bg-success/10 hover:text-success data-[state=armed]:border-success/45 data-[state=armed]:bg-success/15"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
-              <span>Complete</span>
-            </ConfirmDeleteButton>
-
-            <button
-              type="button"
-              onClick={(e) => onToggleEdit(quest, e.currentTarget)}
-              title="Edit or Delete Quest"
-              aria-label={`Edit quest ${quest.title}`}
-              aria-expanded={isEditing}
-              className="shrink-0 rounded-lg p-2 coarse:p-3.5 text-hud-muted hover:bg-white/[0.05] hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
-          </div>
+      {/* Title row: the quest's dot and name, and Edit in a fixed corner. */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-auto items-start gap-3">
+          <span className={`mt-2 h-3 w-3 shrink-0 rounded-full ${style.bg}`} />
+          <h2 className="min-w-0 break-words [text-wrap:balance] text-xl font-medium leading-snug text-white">
+            {quest.title}
+          </h2>
         </div>
-
-        {quest.description && (
-          <p className="mt-2.5 max-w-[65ch] break-words text-sm leading-relaxed text-neutral-400">
-            {quest.description}
-          </p>
-        )}
-
-        {/* Inline Edit & Delete Drawer */}
-        <HeightReveal show={isEditing}>{editDrawer}</HeightReveal>
-
-        {/* Weekly Quest Hours Progress */}
-        <div className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm font-medium text-hud-muted">
-              Last 7 days
-            </span>
-            <span className="text-sm text-neutral-400 tabular-nums">
-              <strong className="text-lg font-medium text-white">
-                {!weekLogsLoaded
-                  ? "–"
-                  : formatTelemetryDuration(weeklySeconds, {
-                      zeroAs: "0.0h",
-                    })}
-              </strong>{" "}
-              / {quest.targetWeeklyHours}h
-            </span>
-          </div>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
-            {/* Full-width fill slid in from the left (compositor-only);
-                the track's overflow-hidden clips it, keeping the rounded end. */}
-            <div
-              data-testid="quest-progress-fill"
-              className={`h-full w-full rounded-full ${style.bg} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-              style={{ transform: `translateX(${pct - 100}%)` }}
-            />
-          </div>
-        </div>
-
-        {/* Linked Open Tasks */}
-        <div
-          ref={(el) => {
-            flowRefs.current[quest.id] = el;
-          }}
-          className="relative mt-6 space-y-2.5"
+        <button
+          type="button"
+          onClick={(e) => onToggleEdit(quest, e.currentTarget)}
+          title="Edit or Delete Quest"
+          aria-label={`Edit quest ${quest.title}`}
+          aria-expanded={isEditing}
+          className={`${BTN_ICON} -mr-1.5 -mt-0.5`}
         >
-          <div className="text-xs font-medium text-hud-muted">
-            Next steps
-            {tasksLoaded ? ` (${questTasks.length})` : ""}
-          </div>
+          <SlidersHorizontal className="h-4 w-4" />
+        </button>
+      </div>
 
-          {questTasks.map((t) => (
-            <div
-              key={t.id}
-              data-task-id={t.id}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-raised px-4 py-3 text-sm"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <RowTick
-                  task={t}
-                  onComplete={() => onCompleteStep(t.id, quest.id, quest.accentColor)}
-                  className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/25 text-transparent before:absolute before:-inset-2.5 coarse:before:-inset-3.5 before:content-[''] hover:border-success hover:text-success transition-colors duration-150 ease-out active:opacity-80"
-                />
-                <span
-                  data-task-title="true"
-                  className="truncate text-neutral-200"
-                  title={t.title}
-                >
-                  {t.title}
-                </span>
-              </div>
+      {quest.description && (
+        <p className="mt-2 max-w-[65ch] break-words text-sm leading-relaxed text-hud-muted">
+          {quest.description}
+        </p>
+      )}
 
-              <button
-                type="button"
-                onClick={() => onStartFocus(t.id)}
-                aria-label={`Start focus: ${t.title}`}
-                className="-my-1.5 -mr-2 flex min-h-8 coarse:min-h-11 coarse:min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-              >
-                {t.accumulatedSeconds > 0 && (
-                  <span className="font-mono tabular-nums">
-                    {formatChronoMMSS(t.accumulatedSeconds).formatted}
-                  </span>
-                )}
-                <Play className="h-3.5 w-3.5 fill-current" />
-              </button>
-            </div>
-          ))}
+      {/* Inline Edit & Delete Drawer */}
+      <HeightReveal show={isEditing}>{editDrawer}</HeightReveal>
+
+      {/* Hours in the last 7 days against the weekly target */}
+      <div className="mt-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs font-medium text-hud-muted">Last 7 days</span>
+          <span className="text-sm text-hud-muted tabular-nums">
+            <strong className="text-base font-semibold text-white">
+              {!weekLogsLoaded
+                ? "–"
+                : formatTelemetryDuration(weeklySeconds, {
+                    zeroAs: "0.0h",
+                  })}
+            </strong>{" "}
+            / {quest.targetWeeklyHours}h
+          </span>
+        </div>
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          {/* Full-width fill slid in from the left (compositor-only);
+              the track's overflow-hidden clips it, keeping the rounded end. */}
+          <div
+            data-testid="quest-progress-fill"
+            className={`h-full w-full rounded-full ${style.bg} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+            style={{ transform: `translateX(${pct - 100}%)` }}
+          />
         </div>
       </div>
 
-      {/* Quick Add Task to this Quest */}
-      <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-black/20 px-3.5 py-1 transition-colors focus-within:border-white/40">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            maxLength={MAX_TASK_TITLE_LENGTH}
-            value={quickTask}
-            onChange={(e) => setQuickTask(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleQuickAdd();
-              }
-            }}
-            placeholder={`Add task to ${quest.title}...`}
-            aria-label={`Add quest work to ${quest.title}`}
-            className="min-h-8 coarse:min-h-11 min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-hud-muted focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => void handleQuickAdd()}
-            aria-label={`Add task to ${quest.title}`}
-            className="-my-1.5 -mr-2 rounded-lg p-2 coarse:p-3.5 text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
+      {/* Open tasks of this quest: plain rows on the card, separated by hairlines. */}
+      <div
+        ref={(el) => {
+          flowRefs.current[quest.id] = el;
+        }}
+        className="relative mt-6"
+      >
+        <h3 className={`${SECTION_LABEL} text-xs`}>
+          Open Tasks
+          {tasksLoaded ? ` (${questTasks.length})` : ""}
+        </h3>
+
+        <div className="mt-1 divide-y divide-white/[0.06]">
+          {questTasks.map((t) => (
+            <QuestStepRow
+              key={t.id}
+              task={t}
+              onComplete={() => onCompleteStep(t.id, quest.id, quest.accentColor)}
+              onStartFocus={() => onStartFocus(t.id)}
+            />
+          ))}
         </div>
-        <div className="mt-1.5 border-t border-white/[0.05] pt-1.5">
-          <input
-            type="text"
-            maxLength={MAX_LONG_TEXT_LENGTH}
-            value={quickNotes}
-            onChange={(e) => setQuickNotes(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleQuickAdd();
-              }
-            }}
-            placeholder="Description (optional)..."
-            aria-label={`Task description for ${quest.title} (optional)`}
-            className="min-h-8 coarse:min-h-11 w-full bg-transparent text-[11px] text-neutral-200 placeholder:text-hud-muted focus:outline-none"
-          />
+
+        {/* Add a task to this quest: one line; notes appear once a title is typed. */}
+        <div className={`border-white/[0.06] pt-1 ${questTasks.length > 0 ? "border-t" : ""}`}>
+          {/* The box around the field shows focus (the field itself has no outline). */}
+          <div className="-mx-2 rounded-lg border border-transparent px-2 transition-colors duration-150 ease-out focus-within:border-white/40">
+          <div className="flex items-center gap-2">
+            <Plus className="h-4 w-4 shrink-0 text-hud-muted" aria-hidden="true" />
+            <input
+              type="text"
+              maxLength={MAX_TASK_TITLE_LENGTH}
+              value={quickTask}
+              onChange={(e) => setQuickTask(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleQuickAdd();
+                }
+              }}
+              placeholder="Add a task..."
+              aria-label={`Add quest work to ${quest.title}`}
+              className="min-h-10 coarse:min-h-11 min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-hud-muted focus:outline-none"
+            />
+          </div>
+          <HeightReveal show={quickTask.trim() !== "" || quickNotes !== ""}>
+            <div className="flex items-center gap-2 pb-1 pl-6">
+              <input
+                type="text"
+                maxLength={MAX_LONG_TEXT_LENGTH}
+                value={quickNotes}
+                onChange={(e) => setQuickNotes(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleQuickAdd();
+                  }
+                }}
+                placeholder="Notes (optional)"
+                aria-label={`Task notes for ${quest.title} (optional)`}
+                className="min-h-8 coarse:min-h-11 min-w-0 flex-1 bg-transparent text-xs text-neutral-200 placeholder:text-hud-muted focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void handleQuickAdd()}
+                aria-label={`Add task to ${quest.title}`}
+                className="inline-flex min-h-8 coarse:min-h-11 shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors duration-150 ease-out hover:bg-white/[0.08] hover:text-white active:opacity-80"
+              >
+                Add
+              </button>
+            </div>
+          </HeightReveal>
+          </div>
         </div>
+      </div>
+
+      {/* Completing a quest is rare and weighty: a quiet, labelled action in a
+          fixed place at the foot of the card, away from Edit and the ticks. */}
+      <div className="mt-auto flex min-w-0 pt-5">
+        <ConfirmDeleteButton
+          label={`Complete quest ${quest.title}`}
+          confirmLabel={completeQuestConfirmLabel(questTasks.length)}
+          armedClassName="text-hud-emerald font-medium"
+          onConfirm={() => onCompleteQuest(quest.id)}
+          className={`${BTN_GHOST} -ml-3 min-w-0 max-w-full shrink whitespace-normal text-left hover:text-success data-[state=armed]:bg-success/10`}
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          <span>Complete quest</span>
+        </ConfirmDeleteButton>
       </div>
     </motion.div>
   );
@@ -335,7 +364,7 @@ export function CompletedQuestCard({
             </h3>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-[11px] font-medium text-success">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success">
             <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
             <span>Completed</span>
           </span>

@@ -2,7 +2,7 @@
 // Phone page + Android shell: no laptop address is built in. The routes are only the paired / pasted /
 // typed address, the route that answered last (syncMeta.lastUrl), (browser copy) the page's own
 // origin and the LAN / Tailscale addresses the laptop advertised. An unpaired phone sends nothing and
-// shows the "Not paired" state.
+// shows the "isn't paired" state.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +79,7 @@ describe("phone: no built-in laptop address", () => {
     expect(readFileSync(PUBLIC_COPY, "utf8")).toBe(readFileSync(MOBILE_ASSET_PATH, "utf8"));
   });
 
-  it("unpaired APK: no sync request is handed to native, the sheet shows Not paired with a generic hint", async () => {
+  it("unpaired APK: no sync request is handed to native, the sheet says the phone is not paired, with a generic hint and the details open", async () => {
     const b = apkBridge("");
     const p = load({ url: APK_PAGE, bridge: b.bridge });
     await vi.advanceTimersByTimeAsync(60_000);
@@ -89,7 +89,10 @@ describe("phone: no built-in laptop address", () => {
     expect(b.syncs).toEqual([]);
 
     p.openSyncSheet();
-    expect(p.document.getElementById("syncStatusCard")?.textContent).toContain("Not paired, or the key was rejected");
+    expect(p.document.getElementById("syncStatusCard")?.textContent).toContain("This phone isn't paired with the laptop");
+    // Sync needs attention, so the address field is in view: Connection details opens by itself.
+    expect(p.document.getElementById("syncDetails")?.hasAttribute("hidden")).toBe(false);
+    expect(p.document.getElementById("syncDetailsToggle")?.getAttribute("aria-expanded")).toBe("true");
     const input = p.document.getElementById("modalLaptopUrl");
     if (!(input instanceof p.HTMLInputElement)) throw new Error("no address field");
     expect(input.value).toBe("");

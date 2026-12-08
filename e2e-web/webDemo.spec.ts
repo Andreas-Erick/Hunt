@@ -79,7 +79,7 @@ test("Reset demo restores the seed after the visitor changes things", async ({ p
   await expect(frame.getByText(SEEDED_TASK).first()).toBeVisible();
 
   // A visible change: the visitor adds a task.
-  const composer = frame.getByRole("textbox", { name: "Add quest work" });
+  const composer = frame.getByRole("textbox", { name: "Add a task" });
   await composer.fill("A task the visitor added");
   await composer.press("Enter");
   await expect(frame.getByText("A task the visitor added")).toBeVisible();

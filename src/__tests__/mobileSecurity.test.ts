@@ -193,6 +193,8 @@ function sweepEverything(win: MobileWindow) {
     click(win, Array.from(win.document.querySelectorAll(".seg-option"))[1]);
   });
   sweep(win, snapshot, "Review session log", () => {
+    // An earlier click may have stepped Review to a period with nothing in it, which has no session log.
+    win.eval(`reviewWeekOffset = 0; reviewHorizon = "week"; reviewScope = "ALL";`);
     win.switchView("telemetry");
     click(win, Array.from(win.document.querySelectorAll("#mainContainer .text-action")).pop() ?? null);
   });
@@ -309,7 +311,7 @@ describe("inline handler arguments", () => {
 
     vi.advanceTimersByTime(500); // past the double-tap guard: a deliberate second completion
     p.openTaskInspectorSheet("tsk-1.a");
-    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent?.includes("Mark Completed")) ?? null);
+    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent?.includes("Mark complete")) ?? null);
     expect(readState(p).tasks.find((t) => t.id === "tsk-1.a")?.status).toBe("completed");
     expect(readState(p).tasks.find((t) => t.id === "tsk-1")?.status).toBe("queued");
     assertClean(p, "safe ids");

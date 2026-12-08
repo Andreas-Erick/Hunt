@@ -18,6 +18,7 @@ import { accentColor, accentStyle } from "@/lib/questAccents";
 import { isOpenTask } from "@/lib/dateUtils";
 import { useCommandStore } from "@/store/useCommandStore";
 import { compareRank } from "@/lib/syncTypes";
+import { EmptyState } from "./ui";
 import { hudAudio } from "@/lib/hudAudio";
 import {
   captureTaskCompletionScene,
@@ -421,9 +422,8 @@ export function QuestMatrixPanel() {
           <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
             Quests
           </h1>
-          <p className="mt-2 max-w-[65ch] text-sm text-neutral-400">
-            Connect your high-level ambitions to weekly input hours and daily
-            tasks.
+          <p className="mt-2 max-w-[65ch] text-sm text-hud-muted">
+            The few goals you give hours to every week, each with its own target.
           </p>
         </div>
 
@@ -474,7 +474,7 @@ export function QuestMatrixPanel() {
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-medium text-white">
-              Create New Quest
+              New Quest
             </h2>
             <button
               type="button"
@@ -521,10 +521,9 @@ export function QuestMatrixPanel() {
       {quests === undefined ? (
         <QuestCardSkeletons />
       ) : activeQuests.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/10 py-16 text-center text-sm text-hud-muted">
-          No active Quests. Click <strong>+ New Quest</strong> above to create
-          one.
-        </div>
+        <EmptyState title="No active Quests">
+          A Quest is a goal you give hours to every week: a project, a language, a race. Use New Quest above to create one.
+        </EmptyState>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-6 sm:gap-8">
           {activeQuests.map((quest) => {

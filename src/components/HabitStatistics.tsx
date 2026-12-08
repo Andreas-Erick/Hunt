@@ -72,7 +72,7 @@ function AmountChart({ habit, todayKey, amountOn, metClass }: StatsProps) {
       />
       <div className="relative mt-6 h-32 border-b border-white/[0.15]">
         <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/50" style={{ bottom: pct(target) }} aria-hidden="true">
-          <span className="absolute -top-4 right-0 text-[10px] tabular-nums text-hud-muted">target {formatCountTotal(target)}</span>
+          <span className="absolute -top-4 right-0 text-xs tabular-nums text-hud-muted">target {formatCountTotal(target)}</span>
         </div>
         <ol aria-label={`Daily amounts, ${monthName(month.monthKey, true)}`} className="flex h-full items-end gap-[2px]">
           {month.days.map((d) => {
@@ -89,11 +89,11 @@ function AmountChart({ habit, todayKey, amountOn, metClass }: StatsProps) {
           })}
         </ol>
       </div>
-      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-hud-muted" aria-hidden="true">
+      <div className="mt-1 flex justify-between text-xs tabular-nums text-hud-muted" aria-hidden="true">
         <span>1</span>
         <span>{month.days.length}</span>
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-hud-muted" aria-label="Legend">
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-hud-muted" aria-label="Legend">
         <li className="flex items-center gap-1.5">
           <span className={`h-3 w-3 rounded ${metClass}`} aria-hidden="true" />
           At or over target

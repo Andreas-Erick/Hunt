@@ -21,6 +21,7 @@ import { ReviewHeatmapCard } from "./ReviewHeatmapCard";
 import { describeReviewScope, ReviewScopePicker } from "./ReviewScopePicker";
 import { ReviewPeriodChart } from "./ReviewPeriodChart";
 import { ReviewHero, ReviewStatStrip } from "./ReviewSummary";
+import { CARD } from "./ui";
 import { SessionHistoryLog } from "./SessionHistoryLog";
 import { useTodayDateKey } from "./useTodayDateKey";
 
@@ -127,6 +128,14 @@ export function TelemetryDashboardView() {
     ...report.questBreakdown.map((item) => item.seconds)
   );
 
+  // Loaded, and neither a second of focus nor a completed task in the period and scope.
+  const periodIsEmpty =
+    !loading &&
+    completedTasks !== undefined &&
+    report.focusSeconds === 0 &&
+    report.grandTotalSeconds === 0 &&
+    report.completedTasksCount === 0;
+
   const handleHorizonChange = (next: ReviewHorizon) => {
     if (next === horizon) return;
     hudAudio.playClick();
@@ -154,7 +163,7 @@ export function TelemetryDashboardView() {
           <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
             {windowSpec.heading}
           </h1>
-          <p className="mt-2 max-w-[65ch] text-sm text-neutral-400">
+          <p className="mt-2 max-w-[65ch] text-sm text-hud-muted">
             {windowSpec.subtitle}
           </p>
         </div>
@@ -248,13 +257,14 @@ export function TelemetryDashboardView() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section
           aria-label="Period summary"
-          className="cq-card min-w-0 lg:col-span-7 flex flex-col rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
+          className={`cq-card min-w-0 lg:col-span-7 flex flex-col p-5 sm:p-7 ${CARD}`}
         >
           <ReviewHero
             report={report}
             scope={effectiveScope}
             scopeStyle={scopeStyle}
             loading={loading}
+            window={windowSpec}
           />
 
           <div className="mt-8 flex flex-1 flex-col">
@@ -265,9 +275,12 @@ export function TelemetryDashboardView() {
               quests={stackOrder}
               metric={chartMetric}
               onMetricChange={setChartMetric}
+              empty={periodIsEmpty}
             />
           </div>
 
+          {/* An empty period has no figures to support: the chart says so in one sentence. */}
+          {!periodIsEmpty && (
           <div className="mt-6 border-t border-white/[0.08] pt-5">
             <ReviewStatStrip
               report={report}
@@ -282,18 +295,19 @@ export function TelemetryDashboardView() {
               }
             />
           </div>
+          )}
         </section>
 
         {/* Right (5 cols): HOURS & TASKS BY QUEST. Quest share sits in the stat strip;
             a second split bar here repeated the same two numbers. */}
         <div className="min-w-0 lg:col-span-5 flex flex-col gap-6">
-          <div className="cq-card flex-1 rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7">
+          <div className={`cq-card flex-1 p-5 sm:p-7 ${CARD}`}>
             <div className="mb-6 flex items-center justify-between gap-2">
-              <div className="text-sm font-medium text-neutral-400">
+              <h2 className="text-sm font-medium text-hud-muted">
                 Hours and tasks by Quest
-              </div>
+              </h2>
               {report.questBreakdown.length > 0 && (
-                <span className="text-[11px] text-hud-muted">
+                <span className="text-xs text-hud-muted">
                   Select a Quest to filter
                 </span>
               )}
@@ -302,7 +316,7 @@ export function TelemetryDashboardView() {
             <div className="space-y-4">
               {quests !== undefined && report.questBreakdown.length === 0 && (
                 <p className="text-sm text-hud-muted">
-                  No quests yet. Create one in Quests.
+                  No Quests yet. Create one in Quests.
                 </p>
               )}
               {report.questBreakdown.map(({ quest, seconds: qSeconds, completedTasks: qTasks }) => {
@@ -337,7 +351,7 @@ export function TelemetryDashboardView() {
                           {quest.title}
                         </span>
                         {quest.archived && (
-                          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-hud-muted">
+                          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-xs text-hud-muted">
                             Completed
                           </span>
                         )}

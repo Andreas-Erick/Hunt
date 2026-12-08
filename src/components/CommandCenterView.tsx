@@ -28,6 +28,8 @@ import { useQueueReorder } from "./useQueueReorder";
 import { useReorderFocusCarry } from "./useReorderFocusCarry";
 import { useTransientHighlight } from "./useTransientHighlight";
 import { useQuestWeekLogs } from "./useQuestWeekLogs";
+import { HomeQueueEmptyState } from "./HomeQueueEmptyState";
+import { SECTION_LABEL } from "./ui";
 import { computeQuestWeekProgress } from "@/lib/questProgress";
 
 /** Clock tick while a timer runs (drives the live counters). */
@@ -209,6 +211,9 @@ export function CommandCenterView() {
   const weeklyProgressPct = questWeek.pct;
   const weekHoursLabel = formatTelemetryDuration(weekQuestSeconds, { zeroAs: "0.0h" });
 
+  // " of 19h"; nothing with no Quest target to measure against ("0.0h of 0h" says nothing).
+  const weekTargetPhrase = totalWeeklyTargetHours > 0 ? ` of ${totalWeeklyTargetHours}h` : "";
+
   // '–' instead of a misleading 0.0h until the logs and targets have loaded.
   const kpisLoading = weekLogs === undefined || quests === undefined;
 
@@ -267,26 +272,34 @@ export function CommandCenterView() {
     return playTwoBeatTaskCompletion(taskFlowRef.current, scene);
   }, [completedTasks]);
 
+  // Home's composer title, so the welcome's "New task" can put the caret there.
+  const composerTitleRef = useRef<HTMLInputElement | null>(null);
+  const noActiveQuests = quests !== undefined && activeQuests.length === 0;
+  // A brand-new Hunt: no Quest was ever made and no Task exists. (A finished Quest
+  // with nothing queued is not a first run: that points to Quests instead.)
+  const isFirstRun =
+    quests !== undefined && quests.length === 0 && allTasks !== undefined && allTasks.length === 0;
+  const goToQuests = () => {
+    hudAudio.playClick();
+    setActiveView("quests");
+  };
+
   const { dragOverTaskId, rowHandlers: reorderRowHandlers, moveBy } =
     useQueueReorder(allTasks, questQueue);
 
   const rowHandlers = useReorderFocusCarry(questQueue, taskFlowRef, reorderRowHandlers);
 
-  /** What the Next up card and the queue rows below it share. */
-  const queueRowProps = (task: Task) => {
+  /** What every open row shares: the Next up card, the queue rows and Other work. */
+  const openRowProps = (task: Task) => {
     const isExpanded = expandedTaskId === task.id;
     return {
       task,
-      quest: task.questId ? questMap.get(task.questId) : undefined,
-      hideQuestPill: effectiveFilterQuestId !== "ALL",
       isCurrentlyActive: activeTaskId === task.id,
       liveSeconds: liveDelta,
       isCompleting: justCompletedId === task.id,
       isExpanded,
-      isDragOver: dragOverTaskId === task.id,
       activeQuests,
       expandedToggleRef,
-      reorderHandlers: rowHandlers(task.id),
       onComplete: handleCompleteTask,
       onToggleExpanded: () => setExpandedTaskId(isExpanded ? null : task.id),
       onCloseDrawer: () => {
@@ -295,6 +308,15 @@ export function CommandCenterView() {
       },
     };
   };
+
+  /** A quest task's row: its quest, drag and Alt+↑/↓ reorder on top of the shared props. */
+  const queueRowProps = (task: Task) => ({
+    ...openRowProps(task),
+    quest: task.questId ? questMap.get(task.questId) : undefined,
+    hideQuestPill: effectiveFilterQuestId !== "ALL",
+    isDragOver: dragOverTaskId === task.id,
+    reorderHandlers: rowHandlers(task.id),
+  });
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
@@ -331,12 +353,13 @@ export function CommandCenterView() {
               />
             </div>
             <div className="mt-1.5 text-right text-xs text-hud-muted tabular-nums">
-              {kpisLoading ? "– this week" : (
+              {/* The quest window is the last 7 days (today and the 6 before it), and says so. */}
+              {kpisLoading ? "– in the last 7 days" : (
                 <>
                   {/* One sentence for assistive tech; the rolling figure is decoration. */}
-                  <span className="sr-only">{`${weekHoursLabel} / ${totalWeeklyTargetHours}h this week`}</span>
+                  <span className="sr-only">{`${weekHoursLabel}${weekTargetPhrase} in the last 7 days`}</span>
                   <span aria-hidden="true">
-                    <RollingNumber value={weekHoursLabel} visualOnly /> / {totalWeeklyTargetHours}h this week
+                    <RollingNumber value={weekHoursLabel} visualOnly />{weekTargetPhrase} · last 7 days
                   </span>
                 </>
               )}
@@ -353,9 +376,8 @@ export function CommandCenterView() {
         <div className="min-w-0 lg:col-span-7 space-y-6">
           {/* Section Header + Quest Filter */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-hud-muted">
-              Quest work
-            </span>
+            {/* h3, like the other section labels: h1 and h2 take the look's heading face. */}
+            <h3 className={SECTION_LABEL}>Quest work</h3>
 
             <div
               role="group"
@@ -409,6 +431,7 @@ export function CommandCenterView() {
 
           {/* Dashed Quick-Add Box (Quest.app style with ↑ Top & ↓ Bottom) */}
           <TaskComposer
+            titleInputRef={composerTitleRef}
             questsLoaded={quests !== undefined}
             activeQuests={activeQuests}
             activeQuestMap={activeQuestMap}
@@ -424,7 +447,7 @@ export function CommandCenterView() {
           {/* =============================================================== */}
           {/* QUEST WORK TASK CARDS                                           */}
           {/* =============================================================== */}
-          <div className="space-y-3.5">
+          <div className="space-y-2">
             {questQueue.length === 0 ? (
               // Skeleton while the tasks are still loading: the empty copy
               // would be wrong for a populated queue.
@@ -432,46 +455,23 @@ export function CommandCenterView() {
                 <div
                   aria-busy="true"
                   data-testid="home-loading-skeleton"
-                  className="space-y-3.5"
+                  className="space-y-2"
                 >
                   {[0, 1].map((slot) => (
                     <div
                       key={slot}
-                      className="rounded-2xl border border-white/[0.06] bg-surface/70 p-5 pl-6"
+                      className="flex h-12 items-center rounded-xl border border-white/[0.06] bg-surface/70 px-5"
                     >
-                      <div className="h-5 w-3/5 animate-pulse rounded-lg bg-white/[0.06]" />
-                      <div className="mt-3.5 h-4 w-1/3 animate-pulse rounded-lg bg-white/[0.04]" />
+                      <div className="h-4 w-3/5 animate-pulse rounded-lg bg-white/[0.06]" />
                     </div>
                   ))}
                 </div>
               ) : (
-                <div
-                  data-flow-key="empty-queue"
-                  className="rounded-2xl border border-dashed border-white/[0.08] px-4 py-14 text-center text-sm text-hud-muted"
-                >
-                  {quests !== undefined && activeQuests.length === 0 ? (
-                    // With no active quest, new tasks land in Other work, so
-                    // "add above" could never fill this queue.
-                    <>
-                      <p>
-                        No active quests. Create a quest to give your most
-                        important work a home.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hudAudio.playClick();
-                          setActiveView("quests");
-                        }}
-                        className="mt-4 min-h-8 coarse:min-h-11 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors duration-150 ease-out hover:bg-white/10 hover:text-white active:opacity-80"
-                      >
-                        Go to Quests
-                      </button>
-                    </>
-                  ) : (
-                    "No quest tasks queued. Add your most important work above."
-                  )}
-                </div>
+                <HomeQueueEmptyState
+                  kind={isFirstRun ? "first-run" : noActiveQuests ? "no-quests" : "nothing-queued"}
+                  onNewTask={() => composerTitleRef.current?.focus()}
+                  onGoToQuests={goToQuests}
+                />
               )
             ) : (
               <>
@@ -484,9 +484,14 @@ export function CommandCenterView() {
                 {questQueue.length > 1 && (
                   <div
                     data-flow-key="up-next-header"
-                    className="pt-3 text-sm font-semibold tabular-nums text-hud-muted"
+                    className="flex items-baseline justify-between gap-3 pt-4"
                   >
-                    Up next ({questQueue.length - 1})
+                    <h3 className={`${SECTION_LABEL} tabular-nums`}>
+                      Up next ({questQueue.length - 1})
+                    </h3>
+                    <span className="text-xs text-hud-muted hoverless:hidden">
+                      Drag, or Alt+↑/↓, to reorder
+                    </span>
                   </div>
                 )}
                 {questQueue.slice(1).map((task) => (
@@ -501,35 +506,22 @@ export function CommandCenterView() {
                 ))}
               </>
             )}
-            {questQueue.length > 1 && (
-              <div
-                data-flow-key="reorder-hint"
-                className="text-center text-xs text-hud-muted hoverless:hidden"
-              >
-                Alt+↑/↓ to reorder
-              </div>
-            )}
           </div>
 
           {/* =============================================================== */}
           {/* OTHER WORK / MAINTENANCE                                        */}
           {/* =============================================================== */}
           {maintenanceQueue.length > 0 && (
-            <div className="pt-6 space-y-3">
-              <div
-                data-flow-key="other-header"
-                className="text-sm font-semibold text-hud-muted"
-              >
+            <div className="space-y-2 pt-4">
+              <h3 data-flow-key="other-header" className={SECTION_LABEL}>
                 Other work
-              </div>
+              </h3>
 
               {maintenanceQueue.map((task) => (
                 <TaskRow
                   key={task.id}
                   variant="maintenance"
-                  task={task}
-                  isCompleting={justCompletedId === task.id}
-                  onComplete={handleCompleteTask}
+                  {...openRowProps(task)}
                 />
               ))}
             </div>
@@ -544,19 +536,16 @@ export function CommandCenterView() {
           {allTasks !== undefined && (
             <div
               data-testid="completed-tasks-section"
-              className="pt-6 space-y-3"
+              className="space-y-2 pt-4"
             >
-              <div
-                data-flow-key="completed-header"
-                className="text-sm font-semibold text-hud-muted"
-              >
+              <h3 data-flow-key="completed-header" className={SECTION_LABEL}>
                 Completed
-              </div>
+              </h3>
 
               {completedTasks.length === 0 && (
                 <div
                   data-flow-key="completed-empty"
-                  className="rounded-2xl border border-dashed border-white/[0.06] px-4 py-4 text-center text-xs text-hud-muted"
+                  className="rounded-xl border border-dashed border-white/[0.08] px-4 py-3 text-center text-xs text-hud-muted"
                 >
                   Completed tasks land here.
                 </div>

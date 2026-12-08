@@ -1,6 +1,5 @@
-import { seedInitialDataIfNeeded } from "./db";
 import { seedDemoIfEmpty } from "./demoStore";
-import { httpSyncTransport, syncDataExistsElsewhere, type SyncTransport } from "./syncEngine";
+import { httpSyncTransport, type SyncTransport } from "./syncEngine";
 import { IS_WEB_DEMO } from "./webDemo";
 
 /**
@@ -14,22 +13,20 @@ import { IS_WEB_DEMO } from "./webDemo";
 export interface HuntPlatform {
   id: "native" | "web-demo";
   /** Two-way sync with the laptop hub, or null when this build has no server to reach. */
-  sync: {
-    transport: SyncTransport;
-    /** The seed's "is there data elsewhere?" check (see syncDataExistsElsewhere). */
-    dataExistsElsewhere: () => Promise<boolean>;
-  } | null;
+  sync: { transport: SyncTransport } | null;
   /**
-   * Fills an empty local database on boot: the native starter template (only when no other
-   * device holds data), or the demo's sample data (demoSeed.ts). Never touches existing rows.
+   * Runs on boot against an empty local database. The native app writes nothing: it starts
+   * empty on every device and Home greets the user with a welcome (no sample goals that
+   * would then sync to the phone). The browser demo writes its sample data (demoSeed.ts).
+   * Never touches existing rows.
    */
   seedIfEmpty: () => Promise<void>;
 }
 
 export const nativePlatform: HuntPlatform = {
   id: "native",
-  sync: { transport: httpSyncTransport, dataExistsElsewhere: syncDataExistsElsewhere },
-  seedIfEmpty: () => seedInitialDataIfNeeded(syncDataExistsElsewhere),
+  sync: { transport: httpSyncTransport },
+  seedIfEmpty: async () => {},
 };
 
 /** No sync, no network: every request this build would make is answered by not making it. */

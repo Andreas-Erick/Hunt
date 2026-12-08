@@ -322,7 +322,7 @@ describe("GuideView interactive workflow", () => {
 
     // Clicking "Load in tester" loads the weak task and shows weak verdict
     fireEvent.click(screen.getByRole("button", { name: "Load in tester" }));
-    expect(screen.getByLabelText("Task title")).toHaveValue("Website");
+    expect(screen.getByLabelText("Task name")).toHaveValue("Website");
     expect(screen.getByTestId("lab-verdict")).toHaveTextContent(/Too vague/);
 
     // Strong preset updates verdict to Strong
@@ -331,12 +331,12 @@ describe("GuideView interactive workflow", () => {
 
     // XSS payload renders as inert text only
     const xss = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
-    fireEvent.change(screen.getByLabelText("Task title"), { target: { value: xss } });
+    fireEvent.change(screen.getByLabelText("Task name"), { target: { value: xss } });
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
 
     // Clearing and blurring triggers inline validation error
-    const titleInput = screen.getByLabelText("Task title");
+    const titleInput = screen.getByLabelText("Task name");
     fireEvent.change(titleInput, { target: { value: "   " } });
     fireEvent.blur(titleInput);
     expect(screen.getByRole("alert")).toHaveTextContent(/Enter a task title/);
@@ -350,7 +350,7 @@ describe("GuideView interactive workflow", () => {
     await screen.findByTestId("audit-quest-count");
 
     fireEvent.click(screen.getByRole("button", { name: "Strong: Building" }));
-    const submitBtn = screen.getByRole("button", { name: /Add to Today's Queue/ });
+    const submitBtn = screen.getByRole("button", { name: /Add to Today/ });
 
     for (let i = 0; i < 10; i++) {
       fireEvent.click(submitBtn);

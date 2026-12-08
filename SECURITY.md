@@ -23,4 +23,5 @@ can reach it over the LAN or Tailscale.
 Please report it privately through GitHub's
 **Security → Report a vulnerability** on this repository
 rather than in a public issue. Include the steps to
-reproduce it and the version shown in Hunt's top bar.
+reproduce it and the version shown at the foot of the Guide
+(desktop) or of the sync sheet (phone).

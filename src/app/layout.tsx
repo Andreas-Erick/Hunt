@@ -49,7 +49,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Hunt — Make time for what matters",
   description:
-    "Hunt — Calm single-task focus, weekly quest hours, and done-list telemetry.",
+    "Hunt — one task in focus at a time, weekly Quest hours and daily Habits.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

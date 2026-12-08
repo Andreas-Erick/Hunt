@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
-import { AlignLeft, Check, Pause, Play } from "lucide-react";
+import { Check, ChevronDown, Pause, Play } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
 import { formatChronoMMSS } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
@@ -13,7 +13,7 @@ import { HeightReveal } from "./HeightReveal";
 import { ReminderBadge } from "./TaskReminderField";
 import { StableSlot } from "./StableSlot";
 import { AvoidRowSlip, useIsAvoidDay } from "./AvoidHabitControls";
-import { DailyHabitBadge } from "./TaskRow";
+import { DailyHabitBadge, LoggedTimeLabel } from "./TaskRow";
 import { QueueTaskDrawer, hasReminderSlot } from "./QueueTaskDrawer";
 import type { QueueRowReorderHandlers } from "./useQueueReorder";
 
@@ -49,7 +49,10 @@ interface NextUpCardProps {
 /**
  * The first task of Home's quest queue, drawn larger: a "Next up" chip, the
  * quest, a big title and its description, and the view's one filled primary
- * (Start focus) beside a complete tick. It keeps the queue row's contract
+ * (Start focus) beside a complete tick. Pressing the title opens the drawer,
+ * like every row; only the button starts a session, and time already logged
+ * is a label beside it, never a clock inside it (a clock there reads as a
+ * countdown). It keeps the queue row's contract
  * (`data-testid="task-row"`, drag and Alt+↑/↓ reorder, the same drawer), so
  * completing it promotes the next row in its place through the usual
  * two-beat completion glide. Mirrors the phone's spotlight card.
@@ -103,9 +106,6 @@ export function NextUpCard({
     >
       <Play className="h-4 w-4 fill-current" aria-hidden="true" />
       <span>{label}</span>
-      {totalSec > 0 && (
-        <span className="font-mono text-xs tabular-nums opacity-80">· {timeLabel}</span>
-      )}
     </button>
   );
 
@@ -129,7 +129,7 @@ export function NextUpCard({
       <div className="p-5 pl-6 sm:p-6 sm:pl-7">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="shrink-0 whitespace-nowrap rounded-md bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-white">
+            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-hud-muted">
               Next up
             </span>
             {quest && !hideQuestPill && (
@@ -151,14 +151,15 @@ export function NextUpCard({
               ref={isExpanded ? expandedToggleRef : undefined}
               onClick={onToggleExpanded}
               title="Task notes & options"
+              aria-label={`Notes and options: ${task.title}`}
               aria-expanded={isExpanded}
-              className={`-m-1.5 rounded-lg p-2 coarse:p-3.5 transition-colors duration-150 ease-out active:opacity-80 ${
-                task.notes || isExpanded
-                  ? "text-neutral-300 hover:text-white"
-                  : "text-hud-muted hover:text-neutral-300"
+              className={`-m-1.5 flex h-8 w-8 coarse:h-11 coarse:w-11 items-center justify-center rounded-lg transition-[color,background-color,opacity] duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:opacity-80 ${
+                isExpanded ? "text-white" : "text-hud-muted"
               }`}
             >
-              <AlignLeft className="h-4 w-4" />
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-150 ease-out ${isExpanded ? "rotate-180" : ""}`}
+              />
             </button>
           </div>
         </div>
@@ -166,9 +167,10 @@ export function NextUpCard({
         <button
           type="button"
           data-task-title="true"
-          onClick={startFocus}
+          onClick={onToggleExpanded}
+          aria-expanded={isExpanded}
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          className="mt-3 block w-full min-w-0 cursor-pointer break-words text-left text-xl font-medium leading-snug tracking-tight text-white [overflow-wrap:anywhere] [text-wrap:pretty] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 sm:text-2xl"
+          className="mt-3 block w-full min-w-0 cursor-pointer break-words text-left font-display text-xl font-medium leading-snug tracking-tight text-white [overflow-wrap:anywhere] [text-wrap:pretty] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 sm:text-2xl"
         >
           {task.title}
         </button>
@@ -196,10 +198,8 @@ export function NextUpCard({
                     aria-label={`Pause focus: ${task.title}`}
                     className="flex min-h-10 coarse:min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-success/40 bg-success/10 px-5 py-2 text-sm font-semibold text-success transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-success/15 active:scale-[0.98]"
                   >
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-success animate-pulse" aria-hidden="true" />
-                    <span>Pause</span>
-                    <span className="font-mono text-xs tabular-nums opacity-80">· {timeLabel}</span>
                     <Pause className="h-4 w-4" aria-hidden="true" />
+                    <span>Pause</span>
                   </button>
                 ),
               }}
@@ -227,6 +227,22 @@ export function NextUpCard({
             >
               <Check className="h-4 w-4" />
             </button>
+          )}
+
+          {/* One slot for both readings, so Pause / Resume never shifts the row. */}
+          {totalSec > 0 && (
+            <StableSlot
+              active={running ? "live" : "logged"}
+              states={{
+                live: (
+                  <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-xs tabular-nums text-success">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-success animate-pulse" aria-hidden="true" />
+                    {timeLabel}
+                  </span>
+                ),
+                logged: <LoggedTimeLabel seconds={totalSec} />,
+              }}
+            />
           )}
         </div>
       </div>

@@ -143,7 +143,7 @@ const playButton = (title: string) =>
   screen.getByRole("button", { name: `Start focus: ${title}` });
 /** The composer rests as one line; focusing its title reveals the rest. */
 const openComposer = () =>
-  act(() => screen.getByPlaceholderText("Add quest work...").focus());
+  act(() => screen.getByPlaceholderText("Add a task...").focus());
 
 /** Small seeded PRNG (mulberry32) for reproducible random action sequences. */
 function mulberry32(seedValue: number): () => number {
@@ -236,7 +236,7 @@ describe("CommandCenterView (Home)", () => {
         within(row("tsk-violet")).getByTitle("Task notes & options")
       );
       expect(
-        await screen.findByPlaceholderText("Add session notes...")
+        await screen.findByPlaceholderText("Add notes...")
       ).toBeInTheDocument();
 
       // Unknown accents fall back to the neutral slate style.
@@ -290,20 +290,15 @@ describe("CommandCenterView (Home)", () => {
       );
     });
 
-    it("the hover-revealed Other-work trash stays visible while armed and deletes on the second click", async () => {
+    it("an Other-work row deletes from its drawer, on the second click", async () => {
       await seed({ tasks: [makeTask("tsk-o", "Other chore", null, 1000)] });
       render(<CommandCenterView />);
-      await screen.findByRole("button", { name: "Other chore" });
+      // Other work rows open the same drawer as quest rows (name, notes, quest, delete).
+      fireEvent.click(await screen.findByRole("button", { name: "Other chore" }));
 
-      const trash = within(row("tsk-o")).getByRole("button", {
+      const trash = await within(row("tsk-o")).findByRole("button", {
         name: "Delete task",
       });
-      expect(trash).toHaveClass(
-        "opacity-0",
-        "group-hover:opacity-100",
-        "focus-visible:opacity-100",
-        "data-[state=armed]:opacity-100"
-      );
 
       fireEvent.click(trash);
       expect(trash).toHaveAttribute("data-state", "armed");
@@ -336,9 +331,9 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await loaded();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       fireEvent.change(input, { target: { value: "  Ship it  " } });
-      const top = screen.getByText("Top").closest("button");
+      const top = screen.getByText("Add to top").closest("button");
       if (!top) throw new Error("Top button missing");
 
       // All ten clicks reach the handler before React re-renders.
@@ -373,7 +368,7 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await loaded();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       fireEvent.change(input, { target: { value: "Write the brief" } });
       act(() => {
         for (let i = 0; i < 10; i++) {
@@ -400,12 +395,12 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await loaded();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       for (const value of ["", "   "]) {
         fireEvent.change(input, { target: { value } });
         fireEvent.keyDown(input, { key: "Enter" });
-        expect(screen.getByText("Top").closest("button")).toBeDisabled();
-        expect(screen.getByText("Bottom").closest("button")).toBeDisabled();
+        expect(screen.getByText("Add to top").closest("button")).toBeDisabled();
+        expect(screen.getByText("Add to bottom").closest("button")).toBeDisabled();
       }
       expect(createTask).not.toHaveBeenCalled();
     });
@@ -424,9 +419,9 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await loaded();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       fireEvent.change(input, { target: { value: "Fragile" } });
-      fireEvent.click(screen.getByText("Top"));
+      fireEvent.click(screen.getByText("Add to top"));
       expect(input).toHaveValue("");
 
       await act(async () => {
@@ -441,7 +436,7 @@ describe("CommandCenterView (Home)", () => {
       expect(await countTitled("Fragile")).toBe(0);
 
       // The guard is released: the next add goes through and is written.
-      fireEvent.click(screen.getByText("Bottom"));
+      fireEvent.click(screen.getByText("Add to bottom"));
       expect(createTask).toHaveBeenCalledTimes(2);
       await act(async () => {
         expect(await createTask.mock.results[1].value).toBe(true);
@@ -463,9 +458,9 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await loaded();
 
-      const input = screen.getByPlaceholderText("Add quest work...");
+      const input = screen.getByPlaceholderText("Add a task...");
       fireEvent.change(input, { target: { value: "First" } });
-      fireEvent.click(screen.getByText("Top"));
+      fireEvent.click(screen.getByText("Add to top"));
       expect(input).toHaveValue("");
       fireEvent.change(input, { target: { value: "Second" } });
 
@@ -540,7 +535,7 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await screen.findByRole("button", { name: "Alpha" });
       expect(queueOrder()).toEqual(["tsk-a", "tsk-b", "tsk-c"]);
-      expect(screen.getByText("Alt+↑/↓ to reorder")).toHaveClass(
+      expect(screen.getByText("Drag, or Alt+↑/↓, to reorder")).toHaveClass(
         "text-hud-muted"
       );
       const before = await updatedAtById();
@@ -601,7 +596,7 @@ describe("CommandCenterView (Home)", () => {
       fireEvent.keyDown(play, { key: "ArrowDown", altKey: true, ctrlKey: true });
 
       fireEvent.click(within(row("tsk-a")).getByTitle("Task notes & options"));
-      const notes = await screen.findByPlaceholderText("Add session notes...");
+      const notes = await screen.findByPlaceholderText("Add notes...");
       expect(
         fireEvent.keyDown(notes, { key: "ArrowDown", altKey: true })
       ).toBe(true);
@@ -747,7 +742,7 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
       await screen.findByRole("button", { name: "Alpha" });
       fireEvent.click(within(row("tsk-a")).getByTitle("Task notes & options"));
-      await screen.findByPlaceholderText("Add session notes...");
+      await screen.findByPlaceholderText("Add notes...");
 
       const buttons = screen.getAllByRole("button");
       expect(buttons.length).toBeGreaterThan(15);
@@ -792,7 +787,7 @@ describe("CommandCenterView (Home)", () => {
       }
     });
 
-    it("task titles are native buttons that start focus", async () => {
+    it("task titles are native buttons that open the drawer; only the play button starts focus", async () => {
       const initializeFocus = vi.fn(async () => undefined);
       useCommandStore.setState({ initializeFocus });
       render(<CommandCenterView />);
@@ -803,13 +798,36 @@ describe("CommandCenterView (Home)", () => {
       title.focus();
       expect(title).toHaveFocus();
       // A focused native button activates on Enter/Space with a click event.
+      expect(title).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(title);
-      expect(initializeFocus).toHaveBeenLastCalledWith("tsk-a");
+      expect(initializeFocus).not.toHaveBeenCalled();
+      expect(title).toHaveAttribute("aria-expanded", "true");
+      expect(await within(row("tsk-a")).findByRole("textbox", { name: "Task name" })).toHaveValue("Alpha");
 
+      // An Other work row opens its drawer the same way (and closes the first: one at a time).
       fireEvent.click(screen.getByRole("button", { name: "Other chore" }));
-      expect(initializeFocus).toHaveBeenLastCalledWith("tsk-o");
+      expect(initializeFocus).not.toHaveBeenCalled();
+      expect(await within(row("tsk-o")).findByRole("textbox", { name: "Task name" })).toHaveValue("Other chore");
+
       fireEvent.click(playButton("Alpha"));
-      expect(initializeFocus).toHaveBeenCalledTimes(3);
+      expect(initializeFocus).toHaveBeenCalledTimes(1);
+      expect(initializeFocus).toHaveBeenLastCalledWith("tsk-a");
+    });
+
+    it("renames a task from its drawer on Enter; an empty name keeps the old one", async () => {
+      render(<CommandCenterView />);
+      fireEvent.click(await screen.findByRole("button", { name: "Alpha" }));
+      const name = await within(row("tsk-a")).findByRole("textbox", { name: "Task name" });
+
+      fireEvent.change(name, { target: { value: "  Alpha, renamed  " } });
+      fireEvent.keyDown(name, { key: "Enter" });
+      await waitFor(async () => expect((await db.tasks.get("tsk-a"))?.title).toBe("Alpha, renamed"));
+      expect(await screen.findByRole("button", { name: "Alpha, renamed" })).toBeInTheDocument();
+
+      fireEvent.change(name, { target: { value: "   " } });
+      fireEvent.blur(name);
+      await waitFor(() => expect(name).toHaveValue("Alpha, renamed"));
+      expect((await db.tasks.get("tsk-a"))?.title).toBe("Alpha, renamed");
     });
 
     it("quest pills expose aria-pressed and follow the selection", async () => {
@@ -860,16 +878,12 @@ describe("CommandCenterView (Home)", () => {
       expect(queueOrder()).toEqual(["tsk-a", "tsk-w"]);
     });
 
-    it("the notes toggle reports aria-expanded false, true, false and is revealed on focus", async () => {
+    it("the notes toggle reports aria-expanded false, true, false and is always visible", async () => {
       await db.tasks.add(makeTask("tsk-a2", "Alpha two", "quest-0", 1100));
       render(<CommandCenterView />);
       await screen.findByRole("button", { name: "Alpha two" });
-      // A queue row reveals its toggle on hover or focus; the Next up card
-      // (tsk-a, first) always shows it.
-      expect(within(row("tsk-a2")).getByTitle("Task notes & options")).toHaveClass(
-        "opacity-0",
-        "focus-visible:opacity-100"
-      );
+      // Every row shows its toggle (a touch screen has no hover to reveal it).
+      expect(within(row("tsk-a2")).getByTitle("Task notes & options")).not.toHaveClass("opacity-0");
       const toggle = within(row("tsk-a")).getByTitle("Task notes & options");
       expect(toggle).not.toHaveClass("opacity-0");
 
@@ -890,7 +904,7 @@ describe("CommandCenterView (Home)", () => {
       const { container } = render(<CommandCenterView />);
       await screen.findByRole("button", { name: "Alpha" });
       fireEvent.click(within(row("tsk-a")).getByTitle("Task notes & options"));
-      await screen.findByPlaceholderText("Add session notes...");
+      await screen.findByPlaceholderText("Add notes...");
 
       for (const el of Array.from(container.querySelectorAll("[class]"))) {
         const cls = el.getAttribute("class") ?? "";
@@ -902,7 +916,7 @@ describe("CommandCenterView (Home)", () => {
         }
       }
       expect(
-        screen.getByPlaceholderText("Add quest work...").closest(".border-dashed")
+        screen.getByPlaceholderText("Add a task...").closest('[data-testid="task-composer"]')
       ).toHaveClass("focus-within:border-white/40");
 
       const doneTitle = screen.getByText("Finished thing");
@@ -912,7 +926,7 @@ describe("CommandCenterView (Home)", () => {
         expect(el.className).not.toMatch(/(^|\s)opacity-\d+/);
         el = el.parentElement;
       }
-      const card = doneTitle.parentElement as HTMLElement;
+      const card = doneTitle.closest('[data-testid="completed-task-row"]') as HTMLElement;
       expect(
         within(card).getByRole("button", { name: "Reopen task" })
       ).toHaveClass("opacity-65");
@@ -969,7 +983,7 @@ describe("CommandCenterView (Home)", () => {
       expect(selector.parentElement).toHaveClass("min-w-0", "max-w-full");
 
       fireEvent.click(toggle);
-      await screen.findByPlaceholderText("Add session notes...");
+      await screen.findByPlaceholderText("Add notes...");
       const drawerPill = within(taskRow)
         .getAllByTitle(longQuest)
         .find((el) => el.closest("button[aria-pressed]"));
@@ -998,15 +1012,15 @@ describe("CommandCenterView (Home)", () => {
         tasks: [makeTask("tsk-a", "Alpha", "quest-0", 1000)],
       });
       render(<CommandCenterView />);
-      expect(screen.queryByText(/No quest tasks queued/)).toBeNull();
-      expect(screen.queryByText(/No active quests/)).toBeNull();
+      expect(screen.queryByText(/No Quest tasks queued/)).toBeNull();
+      expect(screen.queryByText(/No active Quests|A clean slate/)).toBeNull();
       expect(screen.getByText("–")).toBeInTheDocument();
-      expect(screen.getByText("– this week")).toBeInTheDocument();
+      expect(screen.getByText("– in the last 7 days")).toBeInTheDocument();
       expect(screen.queryByText("0.0h")).toBeNull();
 
       await screen.findByRole("button", { name: "Alpha" });
-      expect(screen.queryByText(/No quest tasks queued/)).toBeNull();
-      expect(screen.queryByText(/No active quests/)).toBeNull();
+      expect(screen.queryByText(/No Quest tasks queued/)).toBeNull();
+      expect(screen.queryByText(/No active Quests|A clean slate/)).toBeNull();
       expect(await screen.findByText("0.0h")).toBeInTheDocument();
     });
 
@@ -1090,12 +1104,19 @@ describe("CommandCenterView (Home)", () => {
 
     // An empty database has no active quest, so the empty card points to
     // Quests (quick-add would file new work under Other work).
-    it("shows the empty-queue copy once an empty database has loaded", async () => {
+    it("greets an empty database with the welcome and its two actions", async () => {
+      const setActiveView = vi.fn();
+      useCommandStore.setState({ setActiveView });
       render(<CommandCenterView />);
-      expect(
-        await screen.findByText(/No active quests\. Create a quest/)
-      ).toBeInTheDocument();
-      expect(await screen.findByText("0.0h / 0h this week")).toBeInTheDocument();
+      expect(await screen.findByText("A clean slate")).toBeInTheDocument();
+      expect(screen.getByText(/Add the one task that matters most today/)).toBeInTheDocument();
+
+      // New Task puts the caret in the composer; New Quest goes to Quests.
+      fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+      expect(screen.getByRole("textbox", { name: "Add a task" })).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
+      expect(setActiveView).toHaveBeenCalledWith("quests");
+      expect(await screen.findByText("0.0h in the last 7 days")).toBeInTheDocument();
     });
   });
 
@@ -1145,7 +1166,7 @@ describe("CommandCenterView (Home)", () => {
 
       render(<CommandCenterView />);
 
-      expect(await screen.findByText("1.5h / 10h this week")).toBeInTheDocument();
+      expect(await screen.findByText("1.5h of 10h in the last 7 days")).toBeInTheDocument();
       expect(screen.getByText("1.0h")).toBeInTheDocument();
       expect(screen.getByText(/2 sessions/)).toBeInTheDocument();
       expect(wholeTableRead).not.toHaveBeenCalled();
@@ -1180,7 +1201,7 @@ describe("CommandCenterView (Home)", () => {
         ],
       });
       render(<CommandCenterView />);
-      expect(await screen.findByText("1.5h / 10h this week")).toBeInTheDocument();
+      expect(await screen.findByText("1.5h of 10h in the last 7 days")).toBeInTheDocument();
       expect(screen.getByText("1.0h")).toBeInTheDocument();
 
       vi.setSystemTime(new Date(2026, 2, 31, 0, 0, 30));
@@ -1189,7 +1210,7 @@ describe("CommandCenterView (Home)", () => {
       });
 
       // 03-24 is now 7 days back; yesterday's hour still counts for the week.
-      expect(await screen.findByText("1.0h / 10h this week")).toBeInTheDocument();
+      expect(await screen.findByText("1.0h of 10h in the last 7 days")).toBeInTheDocument();
       expect(screen.getByText("0.0h")).toBeInTheDocument();
 
       // The query itself moved: a session logged on the new day is read.
@@ -1198,7 +1219,7 @@ describe("CommandCenterView (Home)", () => {
           makeLog("log-new-day", "2026-03-31", "quest-0", 1800)
         );
       });
-      expect(await screen.findByText("1.5h / 10h this week")).toBeInTheDocument();
+      expect(await screen.findByText("1.5h of 10h in the last 7 days")).toBeInTheDocument();
       expect(screen.getByText("0.5h")).toBeInTheDocument();
     });
   });
@@ -1263,9 +1284,9 @@ describe("CommandCenterView (Home)", () => {
 
       const toggle = within(row("tsk-a")).getByTitle("Task notes & options");
       fireEvent.click(toggle);
-      const notes = await screen.findByPlaceholderText("Add session notes...");
+      const notes = await screen.findByPlaceholderText("Add notes...");
       fireEvent.keyDown(notes, { key: "Escape" });
-      await waitFor(() => expect(screen.queryByPlaceholderText("Add session notes...")).toBeNull());
+      await waitFor(() => expect(screen.queryByPlaceholderText("Add notes...")).toBeNull());
     });
 
     it("animates newly completed tasks into Completed with arrival highlight and clears timer cleanly", async () => {
@@ -1373,7 +1394,7 @@ describe("CommandCenterView (Home)", () => {
 
       // Weekly target denominator sums active quests only (8h, not 20h)
       // (the full sentence; the rolling figure beside it is aria-hidden decoration)
-      expect(screen.getByText(/^\S+ \/ 8h this week$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\S+ of 8h in the last 7 days$/)).toBeInTheDocument();
 
       // Completed task still displays its retired quest badge
       const completedRow = screen.getByTestId("completed-task-row");
@@ -1389,7 +1410,7 @@ describe("CommandCenterView (Home)", () => {
       await screen.findByRole("button", { name: "Notes shortcut" });
 
       fireEvent.click(within(row("tsk-n")).getByTitle("Task notes & options"));
-      const notes = await screen.findByPlaceholderText("Add session notes...");
+      const notes = await screen.findByPlaceholderText("Add notes...");
       notes.focus();
       fireEvent.change(notes, { target: { value: "Saved with shortcut" } });
       fireEvent.keyDown(notes, { key: "Enter", ctrlKey: true });

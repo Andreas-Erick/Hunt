@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, waitFor, cleanup, act, within } from "@testing-library/react";
+import { render, screen, waitFor, cleanup, act, within, fireEvent } from "@testing-library/react";
 import { db } from "@/lib/db";
 import {
   dateKeyFromOffset,
@@ -191,7 +191,7 @@ describe("missed daily habit: desktop views and actions", () => {
 
     render(<QuestMatrixPanel />);
     const card = await screen.findByTestId("quest-card");
-    await waitFor(() => expect(within(card).getByText("Next steps (1)")).toBeInTheDocument());
+    await waitFor(() => expect(within(card).getByText("Open Tasks (1)")).toBeInTheDocument());
     const rows = card.querySelectorAll("[data-task-id]");
     expect(Array.from(rows, (r) => r.getAttribute("data-task-id"))).toEqual([
       habitTaskId(habit.id, todayKey),
@@ -215,7 +215,7 @@ describe("missed daily habit: desktop views and actions", () => {
 
     render(<QuestMatrixPanel />);
     const card = await screen.findByTestId("quest-card");
-    await waitFor(() => expect(within(card).getByText("Next steps (2)")).toBeInTheDocument());
+    await waitFor(() => expect(within(card).getByText("Open Tasks (2)")).toBeInTheDocument());
   });
 
   it("Home shows the habit once after a missed day", async () => {
@@ -306,6 +306,9 @@ describe("missed daily habit: desktop views and actions", () => {
         (r) => r.getAttribute("data-task-id")
       );
     await waitFor(() => expect(idsIn(todayKey)).toEqual([todays.id]));
+    // The board opens on today; yesterday is one ‹ back.
+    fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    expect(idsIn(todayKey)).toEqual([todays.id]);
     expect(idsIn(yesterdayKey)).toEqual([missed.id]);
     expect(await db.tasks.get(dateless.id)).toEqual(dateless);
   });

@@ -10,6 +10,7 @@ import {
   type ReviewHorizon,
   type ReviewScope,
 } from "@/lib/reviewAnalytics";
+import { EmptyState } from "./ui";
 
 const PRESSABLE = "transition-colors duration-150 ease-out active:opacity-80";
 
@@ -103,6 +104,7 @@ export function ReviewPeriodChart({
   quests,
   metric,
   onMetricChange,
+  empty = false,
 }: {
   buckets: readonly PeriodBucket[];
   horizon: ReviewHorizon;
@@ -111,6 +113,12 @@ export function ReviewPeriodChart({
   quests: readonly Quest[];
   metric: ReviewChartMetric;
   onMetricChange: (next: ReviewChartMetric) => void;
+  /**
+   * Nothing was logged or completed in the period: the plot gives way to one
+   * sentence (bars of "0h" say nothing), and the day or week labels stay so
+   * the period is still readable.
+   */
+  empty?: boolean;
 }) {
   const series = React.useMemo(
     () =>
@@ -166,7 +174,7 @@ export function ReviewPeriodChart({
       type="button"
       aria-pressed={metric === id}
       onClick={() => onMetricChange(id)}
-      className={`min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-[11px] font-medium ${
+      className={`min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-xs font-medium ${
         metric === id ? "bg-white/12 text-white" : "text-hud-muted hover:text-neutral-200"
       } ${PRESSABLE}`}
     >
@@ -177,18 +185,26 @@ export function ReviewPeriodChart({
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-neutral-400">
+        <h2 className="text-sm font-medium text-hud-muted">
           {title} {BUCKET_NOUN[horizon]}
         </h2>
-        <div
-          role="group"
-          aria-label="Chart metric"
-          className="flex items-center gap-0.5 rounded-full border border-white/10 bg-base p-0.5"
-        >
-          {metricButton("hours", "Hours")}
-          {metricButton("tasks", "Tasks")}
-        </div>
+        {!empty && (
+          <div
+            role="group"
+            aria-label="Chart metric"
+            className="flex items-center gap-0.5 rounded-full border border-white/10 bg-base p-0.5"
+          >
+            {metricButton("hours", "Hours")}
+            {metricButton("tasks", "Tasks")}
+          </div>
+        )}
       </div>
+
+      {empty && (
+        <EmptyState data-testid="review-empty" title="Nothing logged in this period" className="mt-6">
+          Start a focus session on a task and its time appears here, day by day and Quest by Quest.
+        </EmptyState>
+      )}
 
       {showLegend && (
         <ul aria-label="Chart legend" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-300">
@@ -248,10 +264,11 @@ export function ReviewPeriodChart({
               >
                 {/* The value rides on its bar: the bar's height leaves room for the
                     label (1rem line + 0.5rem gap) above the tallest bar. */}
+                {!empty && (
                 <div className="flex min-h-56 w-full flex-1 flex-col items-center justify-end">
                   <span
                     className={`mb-2 max-w-full truncate whitespace-nowrap ${
-                      horizon === "year" ? "text-[10px] sm:text-xs" : "text-xs"
+                      "text-xs"
                     } tabular-nums ${
                       bucket.isCurrent
                         ? "font-semibold text-white"
@@ -281,6 +298,7 @@ export function ReviewPeriodChart({
                       ))}
                   </div>
                 </div>
+                )}
 
                 <span
                   className={`mt-3 max-w-full truncate text-xs ${
@@ -300,6 +318,7 @@ export function ReviewPeriodChart({
         </div>
       </div>
 
+      {!empty && (
       <details className="group mt-4">
         <summary
           className={`inline-flex min-h-8 coarse:min-h-11 cursor-pointer items-center rounded-full px-2 text-xs text-hud-muted hover:text-neutral-200 ${PRESSABLE}`}
@@ -341,6 +360,7 @@ export function ReviewPeriodChart({
           </table>
         </div>
       </details>
+      )}
     </div>
   );
 }

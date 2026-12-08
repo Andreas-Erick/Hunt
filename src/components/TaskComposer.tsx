@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpToLine } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
 import type { Quest } from "@/lib/domainTypes";
@@ -8,6 +8,7 @@ import { hudAudio } from "@/lib/hudAudio";
 import { MAX_LONG_TEXT_LENGTH, MAX_TASK_TITLE_LENGTH } from "@/lib/syncTypes";
 import { useCommandStore } from "@/store/useCommandStore";
 import { HeightReveal } from "./HeightReveal";
+import { BTN_SECONDARY } from "./ui";
 
 interface TaskComposerProps {
   /** False while the quests are still loading. */
@@ -15,6 +16,8 @@ interface TaskComposerProps {
   /** Quests a new task can join, in display order. */
   activeQuests: Quest[];
   activeQuestMap: Map<string, Quest>;
+  /** Also receives the title input, so a caller can put the caret in it. */
+  titleInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 /**
@@ -27,6 +30,7 @@ export function TaskComposer({
   questsLoaded,
   activeQuests,
   activeQuestMap,
+  titleInputRef,
 }: TaskComposerProps) {
   const createTask = useCommandStore((s) => s.createTask);
 
@@ -123,10 +127,13 @@ export function TaskComposer({
         }
       }}
       onKeyDown={onKeyDownAny}
-      className="rounded-2xl border border-dashed border-white/[0.15] bg-surface/60 px-4 py-2 transition-colors focus-within:border-white/40"
+      className="rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-1.5 transition-colors focus-within:border-white/40"
     >
       <input
-        ref={titleRef}
+        ref={(el) => {
+          titleRef.current = el;
+          if (titleInputRef) titleInputRef.current = el;
+        }}
         type="text"
         maxLength={MAX_TASK_TITLE_LENGTH}
         value={newTitle}
@@ -136,9 +143,9 @@ export function TaskComposer({
         }}
         onClick={reopen}
         onKeyDown={submitOnEnter}
-        placeholder="Add quest work..."
-        aria-label="Add quest work"
-        className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-base text-white placeholder:text-hud-muted focus:outline-none"
+        placeholder="Add a task..."
+        aria-label="Add a task"
+        className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-sm text-white placeholder:text-hud-muted focus:outline-none"
       />
 
       <HeightReveal show={expanded}>
@@ -157,8 +164,8 @@ export function TaskComposer({
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               onKeyDown={submitOnEnter}
-              placeholder="Add description (optional)..."
-              aria-label="Task description (optional)"
+              placeholder="Notes (optional)"
+              aria-label="Task notes (optional)"
               className="w-full bg-transparent px-1 py-1 coarse:py-3 text-xs text-neutral-200 placeholder:text-hud-muted focus:outline-none"
             />
           </div>
@@ -219,19 +226,19 @@ export function TaskComposer({
                 type="button"
                 disabled={!newTitle.trim()}
                 onClick={() => handleAdd(true)}
-                className="flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10 active:opacity-80 disabled:cursor-not-allowed coarse:min-h-11 disabled:opacity-40 transition-[color,background-color,border-color,opacity] duration-150 ease-out"
+                className={BTN_SECONDARY}
               >
-                <ArrowUpToLine className="h-3.5 w-3.5" />
-                <span>Top</span>
+                <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add to top</span>
               </button>
               <button
                 type="button"
                 disabled={!newTitle.trim()}
                 onClick={() => handleAdd(false)}
-                className="flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-400 hover:bg-white/10 hover:text-white active:opacity-80 disabled:cursor-not-allowed coarse:min-h-11 disabled:opacity-40 transition-[color,background-color,border-color,opacity] duration-150 ease-out"
+                className={BTN_SECONDARY}
               >
-                <ArrowDownToLine className="h-3.5 w-3.5" />
-                <span>Bottom</span>
+                <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add to bottom</span>
               </button>
             </div>
           </div>

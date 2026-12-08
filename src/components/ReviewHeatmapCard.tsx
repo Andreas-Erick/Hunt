@@ -170,7 +170,7 @@ export function ReviewHeatmapCard({
             {heatmap.columns.map((col) => (
               <div
                 key={`m-${col.weekKey}`}
-                className="min-w-[12px] max-w-[1.5rem] flex-1 whitespace-nowrap text-[10px] font-medium text-hud-muted"
+                className="min-w-[12px] max-w-[1.5rem] flex-1 whitespace-nowrap text-xs font-medium text-hud-muted"
               >
                 {col.monthLabel ?? ""}
               </div>
@@ -179,7 +179,7 @@ export function ReviewHeatmapCard({
 
           {/* 7 Weekday Rows x 26 Week Columns */}
           <div className="flex items-start gap-2">
-            <div className="grid grid-rows-7 gap-1.5 coarse:gap-2 pr-1 text-[10px] leading-3.5 text-hud-muted">
+            <div className="grid grid-rows-7 gap-1.5 coarse:gap-2 pr-1 text-xs leading-3.5 text-hud-muted">
               <span className="flex h-3.5 coarse:h-6 items-center">Mon</span>
               <span className="flex h-3.5 coarse:h-6 items-center" aria-hidden="true" />
               <span className="flex h-3.5 coarse:h-6 items-center">Wed</span>
@@ -304,7 +304,7 @@ export function ReviewHeatmapCard({
         </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-hud-muted">
+        <div className="flex items-center gap-1.5 text-xs text-hud-muted">
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((lvl) => (
             <span

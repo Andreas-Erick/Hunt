@@ -3,9 +3,9 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
-import { AlignLeft, Check, Pause, Play, Repeat, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Pause, Play, Repeat, Trash2 } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
-import { formatChronoMMSS } from "@/lib/dateUtils";
+import { formatChronoMMSS, formatLoggedTime } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import {
@@ -21,45 +21,45 @@ import { ReminderBadge } from "./TaskReminderField";
 import { QueueTaskDrawer, hasReminderSlot } from "./QueueTaskDrawer";
 import { AvoidRowSlip, useIsAvoidDay } from "./AvoidHabitControls";
 
-interface QueueTaskRowProps {
-  variant: "queue";
+interface OpenTaskRowBase {
   task: Task;
-  /** The task's quest, if it still exists. */
-  quest: Quest | undefined;
-  /** Home is filtered to this task's quest, so the filter already names it:
-   *  the row keeps its accent bar and drops the quest pill. */
-  hideQuestPill?: boolean;
-  /** First row of the queue (highlighted card). */
-  isTopTask: boolean;
   /** This task owns the focus session (running or paused). */
   isCurrentlyActive: boolean;
   /** Seconds of the running session not yet in `accumulatedSeconds`. */
   liveSeconds: number;
   /** Arrival highlight while the completion animation plays. */
   isCompleting: boolean;
-  /** Notes & options drawer open. */
+  /** Name, notes & options drawer open. */
   isExpanded: boolean;
-  /** A dragged row hovers this one. */
-  isDragOver: boolean;
   /** Quests offered in the drawer's "move to quest" pills. */
   activeQuests: Quest[];
-  /** Bound to the notes toggle while the drawer is open (Escape returns focus). */
+  /** Bound to the drawer toggle while the drawer is open (Escape returns focus). */
   expandedToggleRef: React.RefObject<HTMLButtonElement | null>;
-  reorderHandlers: QueueRowReorderHandlers;
-  /** Touch reorder in the drawer (no drag or Alt+↑/↓ there); undefined at the list ends. */
-  onMoveUp?: () => void;
-  onMoveDown?: () => void;
   onComplete: (taskId: string) => void;
   onToggleExpanded: () => void;
   /** Escape inside the drawer. */
   onCloseDrawer: () => void;
 }
 
-interface MaintenanceTaskRowProps {
+interface QueueTaskRowProps extends OpenTaskRowBase {
+  variant: "queue";
+  /** The task's quest, if it still exists. */
+  quest: Quest | undefined;
+  /** Home is filtered to this task's quest, so the filter already names it:
+   *  the row keeps its accent bar and drops the quest name. */
+  hideQuestPill?: boolean;
+  /** First row of the queue. */
+  isTopTask: boolean;
+  /** A dragged row hovers this one. */
+  isDragOver: boolean;
+  reorderHandlers: QueueRowReorderHandlers;
+  /** Touch reorder in the drawer (no drag or Alt+↑/↓ there); undefined at the list ends. */
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+}
+
+interface MaintenanceTaskRowProps extends OpenTaskRowBase {
   variant: "maintenance";
-  task: Task;
-  isCompleting: boolean;
-  onComplete: (taskId: string) => void;
 }
 
 interface CompletedTaskRowProps {
@@ -80,7 +80,7 @@ export function DailyHabitBadge() {
   return (
     <span
       title="Daily habit"
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-[11px] text-hud-muted"
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-hud-muted"
     >
       <Repeat className="h-3 w-3" aria-hidden="true" />
       <span>Daily</span>
@@ -88,7 +88,30 @@ export function DailyHabitBadge() {
   );
 }
 
-/** Icon-only row delete (two-step) shared by Other work and Completed rows. */
+/** A quest's dot and name, as a row's quiet meta label. */
+export function QuestLabel({ title, dotClass }: { title: string; dotClass: string }) {
+  return (
+    <span className="flex min-w-0 max-w-[14rem] items-center gap-1.5 text-xs text-neutral-300">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
+      <span className="truncate" title={title}>
+        {title}
+      </span>
+    </span>
+  );
+}
+
+/** Time already logged on a task ("50m logged"); nothing when none. */
+export function LoggedTimeLabel({ seconds, className = "" }: { seconds: number; className?: string }) {
+  const label = formatLoggedTime(seconds);
+  if (!label) return null;
+  return (
+    <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums text-hud-muted ${className}`}>
+      {label} logged
+    </span>
+  );
+}
+
+/** Icon-only row delete (two-step) of a Completed row. */
 function RowDeleteButton({ onConfirm }: { onConfirm: () => void }) {
   return (
     <ConfirmDeleteButton
@@ -101,192 +124,95 @@ function RowDeleteButton({ onConfirm }: { onConfirm: () => void }) {
   );
 }
 
-function TaskNotesPreview({ notes }: { notes: string }) {
-  return (
-    <p className="mt-1.5 max-w-[70ch] line-clamp-2 break-words text-xs leading-relaxed text-hud-muted">
-      {notes}
-    </p>
-  );
-}
+const TICK_CLASS =
+  "relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full border before:absolute before:-inset-3 before:content-[''] transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-90 active:opacity-80";
+
+const ROW_ICON_BUTTON =
+  "flex h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 items-center justify-center rounded-lg transition-[color,background-color,opacity] duration-150 ease-out active:opacity-80";
 
 /**
- * One task card on Home. `variant` picks the list it sits in:
- * - `queue`: a quest task (draggable, play/pause timer, notes & options drawer)
+ * One task row on Home. `variant` picks the list it sits in:
+ * - `queue`: a quest task (draggable, Alt+↑/↓ reorder)
  * - `maintenance`: an Other work task
- * - `completed`: a recently completed task (reopen, settling highlight)
+ * - `completed`: a task completed today (reopen, settling highlight)
+ *
+ * An open row is one line: the tick, the title, its meta, then Start focus
+ * and the drawer toggle. Pressing the title opens the drawer (name, notes,
+ * checklist, reminder, quest, delete); only the play button starts a session.
  */
 export function TaskRow(props: TaskRowProps) {
   switch (props.variant) {
     case "queue":
-      return <QueueTaskRow {...props} />;
+      return <OpenTaskRow {...props} />;
     case "maintenance":
-      return <MaintenanceTaskRow {...props} />;
+      return <OpenTaskRow {...props} />;
     case "completed":
       return <CompletedTaskRow {...props} />;
   }
 }
 
-/** Store actions every row variant uses, bound to one task. */
-function useTaskRowActions(taskId: string) {
-  const { initializeFocus, deleteTask } = useCommandStore(
-    useShallow((s) => ({
-      initializeFocus: s.initializeFocus,
-      deleteTask: s.deleteTask,
-    }))
-  );
-  return {
-    startFocus: () => {
-      hudAudio.playLockOn();
-      initializeFocus(taskId);
-    },
-    deleteThisTask: () => deleteTask(taskId),
-  };
-}
+function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
+  const {
+    task,
+    isCurrentlyActive,
+    liveSeconds,
+    isCompleting,
+    isExpanded,
+    activeQuests,
+    expandedToggleRef,
+    onComplete,
+    onToggleExpanded,
+    onCloseDrawer,
+  } = props;
+  const inQueue = props.variant === "queue";
+  const quest = inQueue ? props.quest : undefined;
+  const showQuest = inQueue && quest && !props.hideQuestPill;
+  const isDragOver = inQueue && props.isDragOver;
 
-function MaintenanceTaskRow({
-  task,
-  isCompleting,
-  onComplete,
-}: MaintenanceTaskRowProps) {
-  const { startFocus, deleteThisTask } = useTaskRowActions(task.id);
-  const taskTotalSec = task.accumulatedSeconds || 0;
-  const avoidDay = useIsAvoidDay(task);
-  return (
-    <div
-      data-testid="task-row"
-      data-task-id={task.id}
-      className="group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-surface p-5 pl-6 hover:border-white/15 transition-colors duration-200"
-    >
-      <div className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r-full bg-neutral-600" />
-
-      <button
-        type="button"
-        data-task-title="true"
-        onClick={startFocus}
-        className="block w-full cursor-pointer break-words text-left text-base font-medium text-neutral-200 hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-      >
-        {task.title}
-      </button>
-
-      {task.notes && <TaskNotesPreview notes={task.notes} />}
-
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
-          {!avoidDay && <button
-            type="button"
-            onClick={(e) => {
-              // Ignore the second click of a double-click.
-              if (e.detail > 1) return;
-              onComplete(task.id);
-            }}
-            title="Mark complete"
-            aria-label="Mark complete"
-            className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full border before:absolute before:-inset-3 before:content-[''] transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-90 active:opacity-80 ${
-              isCompleting
-                ? "border-transparent bg-slate-400 text-black"
-                : "border-white/40 text-transparent hover:border-white hover:text-white"
-            }`}
-          >
-            <Check className="h-3 w-3" />
-          </button>}
-
-          {/* No "Other work" pill: the section heading above already says so. */}
-          {avoidDay ? <AvoidRowSlip title={task.title} onSlip={() => onComplete(task.id)} /> : task.habitId && <DailyHabitBadge />}
-          <ChecklistProgressBadge task={task} />
-          {hasReminderSlot(task) && task.reminderTime && <ReminderBadge time={task.reminderTime} />}
-
-          {!avoidDay && <button
-            type="button"
-            onClick={startFocus}
-            aria-label={`Start focus: ${task.title}`}
-            className="-my-1 flex min-h-8 min-w-8 coarse:min-h-11 coarse:min-w-11 items-center justify-center gap-1.5 rounded-full px-2 py-1 font-mono text-xs tabular-nums text-hud-muted hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-          >
-            {taskTotalSec > 0 && (
-              <span>{formatChronoMMSS(taskTotalSec).formatted}</span>
-            )}
-            <Play className="h-3.5 w-3.5 fill-current" />
-          </button>}
-        </div>
-
-        <RowDeleteButton onConfirm={deleteThisTask} />
-      </div>
-    </div>
-  );
-}
-
-function QueueTaskRow({
-  task,
-  quest,
-  hideQuestPill = false,
-  isTopTask,
-  isCurrentlyActive,
-  liveSeconds,
-  isCompleting,
-  isExpanded,
-  isDragOver,
-  activeQuests,
-  expandedToggleRef,
-  reorderHandlers,
-  onMoveUp,
-  onMoveDown,
-  onComplete,
-  onToggleExpanded,
-  onCloseDrawer,
-}: QueueTaskRowProps) {
-  const { startFocus } = useTaskRowActions(task.id);
-  const { isRunning, suspendTimer } = useCommandStore(
+  const { isRunning, initializeFocus, suspendTimer } = useCommandStore(
     useShallow((s) => ({
       isRunning: s.isRunning,
+      initializeFocus: s.initializeFocus,
       suspendTimer: s.suspendTimer,
     }))
   );
-  const style = accentStyle(quest?.accentColor ?? "cyan");
+  const startFocus = () => {
+    hudAudio.playLockOn();
+    initializeFocus(task.id);
+  };
+  const style = accentStyle(quest?.accentColor ?? (inQueue ? "cyan" : "slate"));
   const taskTotalSec =
     (task.accumulatedSeconds || 0) + (isCurrentlyActive ? liveSeconds : 0);
   const avoidDay = useIsAvoidDay(task);
+  const running = isCurrentlyActive && isRunning;
 
   return (
     <div
       data-testid="task-row"
       data-task-id={task.id}
-      {...reorderHandlers}
-      // Not draggable while the notes drawer is open, so selecting
-      // text or placing the caret in the notes field never starts a drag.
-      draggable={!isExpanded}
-      className={`group relative overflow-hidden rounded-2xl border transition-colors duration-200 ${
-        isExpanded ? "" : "cursor-grab active:cursor-grabbing "
+      {...(inQueue ? props.reorderHandlers : {})}
+      // Not draggable while the drawer is open, so selecting text or placing
+      // the caret in a field never starts a drag.
+      draggable={inQueue ? !isExpanded : undefined}
+      className={`group relative overflow-hidden rounded-xl border transition-colors duration-200 ${
+        inQueue && !isExpanded ? "cursor-grab active:cursor-grabbing " : ""
       }${
         isDragOver
           ? "border-white/40 bg-raised"
-          : isTopTask
-          ? "border-accent/35 bg-surface shadow-card-accent"
-          : "border-white/[0.08] bg-surface hover:border-white/[0.15]"
+          : isExpanded
+          ? "border-white/[0.16] bg-surface"
+          : "border-white/[0.07] bg-surface hover:border-white/[0.16]"
       }`}
     >
-      {/* Left Rounded Vertical Accent Bar (Quest.app signature detail) */}
       <div
-        className={`absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r-full ${style.bg}`}
+        className={`absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full ${inQueue ? style.bg : "bg-neutral-600"}`}
       />
 
-      <div className="p-5 pl-6">
-        {/* Task Title */}
-        <button
-          type="button"
-          data-task-title="true"
-          onClick={startFocus}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          className="block w-full cursor-pointer break-words [text-wrap:pretty] text-left text-base font-medium leading-snug text-white hover:text-accent transition-colors duration-150 ease-out active:opacity-80"
-        >
-          {task.title}
-        </button>
-
-        {!isExpanded && task.notes && <TaskNotesPreview notes={task.notes} />}
-
-        {/* Bottom Metadata & Action Row */}
-        <div className="mt-3.5 flex items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            {/* Circular Complete Check Button (an Avoid day has a labelled Slip button instead) */}
-            {!avoidDay && <button
+      <div className="flex items-start gap-3 py-2 pl-5 pr-2 coarse:py-1">
+        {/* The tick (an Avoid day has a labelled Slip button in the meta instead). */}
+        {!avoidDay && (
+          <span className="flex h-8 shrink-0 items-center coarse:h-11">
+            <button
               type="button"
               onClick={(e) => {
                 // The second click of a double-click would hit
@@ -296,86 +222,106 @@ function QueueTaskRow({
               }}
               title="Mark complete"
               aria-label="Mark complete"
-              className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full border before:absolute before:-inset-3 before:content-[''] transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-90 active:opacity-80 ${
+              className={`${TICK_CLASS} ${
                 isCompleting
-                  ? `${style.bg} border-transparent text-black`
+                  ? `${inQueue ? style.bg : "bg-slate-400"} border-transparent text-black`
                   : "border-white/40 text-transparent hover:border-success hover:text-success"
               }`}
             >
               <Check className="h-3 w-3" />
-            </button>}
+            </button>
+          </span>
+        )}
 
-            {/* Rounded Quest Pill */}
-            {quest && !hideQuestPill && (
-              <span className="flex min-w-0 max-w-full sm:max-w-[250px] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-neutral-300">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${style.bg}`} />
-                <span className="truncate" title={quest.title}>
-                  {quest.title}
-                </span>
-              </span>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5">
+          <button
+            type="button"
+            data-task-title="true"
+            onClick={onToggleExpanded}
+            aria-expanded={isExpanded}
+            aria-keyshortcuts={inQueue ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+            className={`min-h-8 coarse:min-h-11 min-w-0 flex-1 basis-56 cursor-pointer break-words py-1 text-left text-sm font-medium leading-snug text-white [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 ${
+              isExpanded ? "" : "line-clamp-2"
+            }`}
+          >
+            {task.title}
+          </button>
+
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
+            {showQuest && <QuestLabel title={quest.title} dotClass={style.bg} />}
+            {avoidDay ? (
+              <AvoidRowSlip title={task.title} onSlip={() => onComplete(task.id)} />
+            ) : (
+              task.habitId && <DailyHabitBadge />
             )}
-
-            {avoidDay ? <AvoidRowSlip title={task.title} onSlip={() => onComplete(task.id)} /> : task.habitId && <DailyHabitBadge />}
             <ChecklistProgressBadge task={task} />
             {hasReminderSlot(task) && task.reminderTime && <ReminderBadge time={task.reminderTime} />}
-
-            {/* Timer / Play Button */}
-            {avoidDay && !isCurrentlyActive ? null : isCurrentlyActive && isRunning ? (
-              <button
-                type="button"
-                onClick={() => {
-                  hudAudio.playClick();
-                  suspendTimer();
-                }}
-                aria-label={`Pause focus: ${task.title}`}
-                className="-my-1 flex min-h-8 min-w-8 coarse:min-h-11 coarse:min-w-11 items-center justify-center gap-2 rounded-full px-2.5 py-1 font-mono text-xs tabular-nums text-success hover:bg-white/[0.05] transition-colors duration-150 ease-out active:opacity-80"
-              >
-                <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
-                <span>{formatChronoMMSS(taskTotalSec).formatted}</span>
-                <Pause className="h-3.5 w-3.5" />
-              </button>
+            {running ? (
+              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono text-xs tabular-nums text-success">
+                <span className="h-2 w-2 rounded-full bg-success animate-pulse" aria-hidden="true" />
+                {formatChronoMMSS(taskTotalSec).formatted}
+              </span>
             ) : (
-              <button
-                type="button"
-                onClick={startFocus}
-                aria-label={`Start focus: ${task.title}`}
-                className="-my-1 flex min-h-8 min-w-8 coarse:min-h-11 coarse:min-w-11 items-center justify-center gap-2 rounded-full px-2.5 py-1 font-mono text-xs tabular-nums text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors duration-150 ease-out active:opacity-80"
-              >
-                {taskTotalSec > 0 && (
-                  <span>{formatChronoMMSS(taskTotalSec).formatted}</span>
-                )}
-                <Play className="h-3.5 w-3.5 fill-current" />
-              </button>
+              <LoggedTimeLabel seconds={taskTotalSec} />
             )}
           </div>
+        </div>
 
-          {/* Right Side Notes / Options Icon */}
-          <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {avoidDay && !isCurrentlyActive ? null : running ? (
             <button
               type="button"
-              ref={isExpanded ? expandedToggleRef : undefined}
-              onClick={onToggleExpanded}
-              title="Task notes & options"
-              aria-expanded={isExpanded}
-              className={`-m-0.5 rounded-lg p-2 coarse:p-3 transition-colors duration-150 ease-out active:opacity-80 ${
-                task.notes || isExpanded
-                  ? "text-neutral-300 hover:text-white"
-                  : "text-hud-muted opacity-0 hoverless:opacity-60 group-hover:opacity-100 focus-visible:opacity-100 hover:text-neutral-300"
-              }`}
+              onClick={() => {
+                hudAudio.playClick();
+                suspendTimer();
+              }}
+              aria-label={`Pause focus: ${task.title}`}
+              className={`${ROW_ICON_BUTTON} text-success hover:bg-white/[0.06]`}
             >
-              <AlignLeft className="h-4 w-4" />
+              <Pause className="h-4 w-4" />
             </button>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={startFocus}
+              aria-label={`Start focus: ${task.title}`}
+              className={`${ROW_ICON_BUTTON} text-neutral-300 hover:bg-white/[0.06] hover:text-white`}
+            >
+              <Play className="h-4 w-4 fill-current" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            ref={isExpanded ? expandedToggleRef : undefined}
+            onClick={onToggleExpanded}
+            title="Task notes & options"
+            aria-label={`Notes and options: ${task.title}`}
+            aria-expanded={isExpanded}
+            className={`${ROW_ICON_BUTTON} hover:bg-white/[0.06] hover:text-white ${
+              isExpanded ? "text-white" : "text-hud-muted"
+            }`}
+          >
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-150 ease-out ${isExpanded ? "rotate-180" : ""}`}
+            />
+          </button>
         </div>
       </div>
 
-      {/* Inline Notes & Options Drawer */}
+      {!isExpanded && task.notes && (
+        <p className={`-mt-1 max-w-[70ch] line-clamp-1 break-words pb-2.5 pr-4 text-xs leading-relaxed text-hud-muted ${avoidDay ? "pl-5" : "pl-[3.25rem]"}`}>
+          {task.notes}
+        </p>
+      )}
+
+      {/* Inline name, notes & options drawer */}
       <HeightReveal show={isExpanded}>
         <QueueTaskDrawer
           task={task}
           activeQuests={activeQuests}
-          onMoveUp={onMoveUp}
-          onMoveDown={onMoveDown}
+          onMoveUp={inQueue ? props.onMoveUp : undefined}
+          onMoveDown={inQueue ? props.onMoveDown : undefined}
           onClose={onCloseDrawer}
         />
       </HeightReveal>
@@ -388,35 +334,30 @@ function CompletedTaskRow({
   quest,
   isJustCompleted,
 }: CompletedTaskRowProps) {
-  const { deleteThisTask } = useTaskRowActions(task.id);
+  const deleteTask = useCommandStore((s) => s.deleteTask);
   const reopenTaskById = useCommandStore((s) => s.reopenTaskById);
   const style = accentStyle(quest?.accentColor ?? "slate");
   const questLabel = quest ? quest.title : "Other work";
 
-  // Only the accent bar and the check are dimmed (the card used
-  // to be, which took the title below AA contrast). While settling
-  // in (`isJustCompleted`), the card uses a solid elevated surface
-  // (`z-10 bg-surface`, below the sticky notice) with a subtle emerald border highlight.
+  // Only the accent bar and the check are dimmed (dimming the card took the
+  // title below AA contrast). While settling in (`isJustCompleted`), the row
+  // uses a solid elevated surface with a subtle success border highlight.
   return (
     <div
       data-testid="completed-task-row"
       data-task-id={task.id}
-      className={`group relative overflow-hidden rounded-2xl border p-5 pl-6 transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
+      className={`group relative overflow-hidden rounded-xl border transition-[border-color,background-color,box-shadow] duration-500 ease-out ${
         isJustCompleted
           ? SETTLING_COMPLETED_CARD_CLASS
           : "border-white/[0.05] bg-sunken/60"
       }`}
     >
       <div
-        className={`absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r-full ${style.bg} opacity-40 transition-opacity duration-150 ease-out group-hover:opacity-60`}
+        className={`absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full ${style.bg} opacity-40 transition-opacity duration-150 ease-out group-hover:opacity-60`}
       />
 
-      <div className="break-words text-base text-hud-muted line-through">
-        {task.title}
-      </div>
-
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+      <div className="flex items-start gap-3 py-2 pl-5 pr-2 coarse:py-1">
+        <span className="flex h-8 shrink-0 items-center coarse:h-11">
           <button
             type="button"
             onClick={() => {
@@ -463,24 +404,27 @@ function CompletedTaskRow({
               <Check className="h-3 w-3 stroke-[2.5]" />
             )}
           </button>
+        </span>
 
-          <span className="flex min-w-0 max-w-full items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-xs text-neutral-400">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${style.bg}`} />
-            <span className="truncate" title={questLabel}>
-              {questLabel}
+        <div className="flex min-h-8 coarse:min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5">
+          <div className="min-w-0 flex-1 basis-56 break-words py-1 text-sm leading-snug text-hud-muted line-through [overflow-wrap:anywhere]">
+            {task.title}
+          </div>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex min-w-0 max-w-[14rem] items-center gap-1.5 text-xs text-neutral-400">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${style.bg}`} />
+              <span className="truncate" title={questLabel}>
+                {questLabel}
+              </span>
             </span>
-          </span>
-
-          <ChecklistProgressBadge task={task} />
-
-          {task.accumulatedSeconds > 0 && (
-            <span className="shrink-0 font-mono text-xs tabular-nums text-hud-muted">
-              {formatChronoMMSS(task.accumulatedSeconds).formatted}
-            </span>
-          )}
+            <ChecklistProgressBadge task={task} />
+            <LoggedTimeLabel seconds={task.accumulatedSeconds} />
+          </div>
         </div>
 
-        <RowDeleteButton onConfirm={deleteThisTask} />
+        <span className="flex h-8 shrink-0 items-center coarse:h-11">
+          <RowDeleteButton onConfirm={() => deleteTask(task.id)} />
+        </span>
       </div>
     </div>
   );

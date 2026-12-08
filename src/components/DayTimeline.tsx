@@ -153,7 +153,7 @@ export function DayTimeline({
                 className="absolute left-0 right-0 flex items-start"
               >
                 <span
-                  className={`w-12 -translate-y-2 font-mono text-[11px] tabular-nums text-hud-muted ${
+                  className={`w-12 -translate-y-2 font-mono text-xs tabular-nums text-hud-muted ${
                     nearNow(row.topPx) ? "invisible" : ""
                   }`}
                 >
@@ -169,7 +169,7 @@ export function DayTimeline({
                 className="absolute left-0 right-0 flex items-center"
               >
                 <div className="absolute left-12 right-0 top-0 border-t border-white/[0.05]" />
-                <span className="font-mono text-[11px] tabular-nums text-hud-muted">
+                <span className="font-mono text-xs tabular-nums text-hud-muted">
                   <span className="sr-only">No sessions </span>
                   {hourLabel(row.startHour)}–{hourLabel(row.endHour)}
                 </span>
@@ -183,7 +183,7 @@ export function DayTimeline({
             className="absolute left-0 right-0 flex items-start"
           >
             <span
-              className={`w-12 -translate-y-2 font-mono text-[11px] tabular-nums text-hud-muted ${
+              className={`w-12 -translate-y-2 font-mono text-xs tabular-nums text-hud-muted ${
                 nearNow(scale.heightPx) ||
                 scale.rows[scale.rows.length - 1]?.kind === "gap"
                   ? "invisible"
@@ -256,7 +256,7 @@ export function DayTimeline({
                   {log.taskTitleSnapshot}
                 </div>
                 {heightPx >= 46 && (
-                  <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-neutral-400">
+                  <div className="mt-0.5 truncate font-mono text-xs tabular-nums text-neutral-400">
                     {startStr} – {endStr}
                   </div>
                 )}
@@ -320,7 +320,7 @@ export function DayTimeline({
               style={{ top: `${nowPx}px` }}
               className="pointer-events-none absolute left-0 right-0 flex -translate-y-1/2 items-center"
             >
-              <span className="w-12 font-mono text-[11px] font-semibold tabular-nums text-now">
+              <span className="w-12 font-mono text-xs font-semibold tabular-nums text-now">
                 <span className="sr-only">Now </span>
                 {nowLabel}
               </span>

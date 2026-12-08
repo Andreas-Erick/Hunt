@@ -199,7 +199,7 @@ describe("phone Habit detail: Edit tab", () => {
     (panel.querySelector('[aria-label="Daily target"]') as HTMLInputElement).value = "5";
     click(p, panel.querySelector('[aria-label="Chosen days"]'));
     click(p, sheet(p).querySelector('#habitPanel-edit [aria-label="Monday"]'));
-    click(p, Array.from(sheet(p).querySelectorAll("#habitPanel-edit button")).find((b) => b.textContent?.trim() === "Save") ?? null);
+    click(p, Array.from(sheet(p).querySelectorAll("#habitPanel-edit button")).find((b) => b.textContent?.trim() === "Save changes") ?? null);
     const habit = (readState(p).habits as Record<string, unknown>[])[0];
     expect(habit.target).toBe(5);
     expect(habit.frequencyHistory).toEqual([{ effectiveFrom: "2026-11-18", frequency: { type: "weekdays", weekdays: [1] } }]);

@@ -25,10 +25,10 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
       expect(screen.queryByTestId("home-loading-skeleton")).toBeNull();
     });
 
-    const titleInput = screen.getByPlaceholderText("Add quest work...") as HTMLInputElement;
+    const titleInput = screen.getByPlaceholderText("Add a task...") as HTMLInputElement;
     // The composer rests as one line; focusing the title reveals the description.
     act(() => titleInput.focus());
-    const descInput = screen.getByLabelText("Task description (optional)") as HTMLInputElement;
+    const descInput = screen.getByLabelText("Task notes (optional)") as HTMLInputElement;
 
     fireEvent.change(titleInput, { target: { value: "Write architecture spec" } });
     fireEvent.change(descInput, { target: { value: EDGE_DESC } });
@@ -76,14 +76,14 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
     await db.quests.add(makeQuest("q-desc", 0, "Deep Research", "sky", "Initial quest goal"));
 
     const { unmount } = render(<PlanWeekView />);
-    const planDescInputs = await screen.findAllByPlaceholderText("Description (optional)...");
-    expect(planDescInputs.length).toBeGreaterThanOrEqual(1);
+    const planTitleInputs = await screen.findAllByPlaceholderText("Add a task...");
+    expect(planTitleInputs.length).toBeGreaterThanOrEqual(1);
+    // A day's notes field stays folded until its title is typed.
+    expect(screen.queryByPlaceholderText("Notes (optional)")).toBeNull();
 
-    const firstDayDesc = planDescInputs[0] as HTMLInputElement;
-    const dayBox = firstDayDesc.parentElement!.parentElement!;
-    const firstDayTitle = dayBox.querySelector('input[placeholder="Add a task..."]') as HTMLInputElement;
-
+    const firstDayTitle = planTitleInputs[0] as HTMLInputElement;
     fireEvent.change(firstDayTitle, { target: { value: "Planned milestone" } });
+    const firstDayDesc = screen.getByPlaceholderText("Notes (optional)") as HTMLInputElement;
     fireEvent.change(firstDayDesc, { target: { value: "Bring benchmark numbers" } });
     fireEvent.keyDown(firstDayDesc, { key: "Enter" });
 
@@ -98,7 +98,7 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
     const newQuestBtn = await screen.findByRole("button", { name: /New Quest/i });
     fireEvent.click(newQuestBtn);
 
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Fitness Block" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Fitness Block" } });
     fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: "Zone 2 + strength" } });
     fireEvent.click(screen.getByRole("button", { name: "Rose" }));
     fireEvent.click(screen.getByRole("button", { name: /Create Quest/i }));
@@ -110,9 +110,9 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
       expect(createdQuest?.accentColor).toBe("rose");
     });
 
-    const questTaskTitle = screen.getByPlaceholderText("Add task to Deep Research...");
-    const questTaskDesc = screen.getByLabelText("Task description for Deep Research (optional)");
+    const questTaskTitle = screen.getByLabelText("Add quest work to Deep Research");
     fireEvent.change(questTaskTitle, { target: { value: "Read paper section 4" } });
+    const questTaskDesc = screen.getByLabelText("Task notes for Deep Research (optional)");
     fireEvent.change(questTaskDesc, { target: { value: "Focus on ablation table" } });
     fireEvent.keyDown(questTaskDesc, { key: "Enter" });
 
@@ -131,7 +131,7 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
 
     const habitTitle = screen.getByLabelText("Add a daily habit");
     fireEvent.focus(habitTitle); // the composer unfolds its description on focus
-    const habitDesc = screen.getByLabelText("Habit description (optional)");
+    const habitDesc = screen.getByLabelText("Habit notes (optional)");
 
     fireEvent.change(habitTitle, { target: { value: "Evening Mobility" } });
     fireEvent.change(habitDesc, { target: { value: "Hips, ankles, thoracic spine" } });
@@ -187,7 +187,8 @@ describe("Optional description on creation for Task, Habit, and Quest", () => {
       w.eval("openNewHabitSheet()");
       const hTitle = w.document.getElementById("newHabitTitleInput") as HTMLInputElement;
       const hNotes = w.document.getElementById("newHabitNotesInput") as HTMLTextAreaElement;
-      expect(hNotes.getAttribute("aria-label")).toBe("Habit description");
+      expect(hNotes.getAttribute("aria-label")).toBe("Habit notes");
+      expect(hNotes.placeholder).toBe("Notes (optional)");
       hTitle.value = "Hydrate 500ml";
       hNotes.value = "Right after waking up";
       hNotes.dispatchEvent(

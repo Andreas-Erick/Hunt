@@ -493,7 +493,7 @@ describe("Daily Habits — Desktop UI (HabitsView + CommandCenterView)", () => {
     await db.quests.put(makeQuest("q1", "Icelandic", 0));
 
     const habitsView = render(<HabitsView />);
-    expect(await screen.findByText(/No habits yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No Habits yet/)).toBeInTheDocument();
 
     const input = screen.getByLabelText("Add a daily habit");
     fireEvent.change(input, { target: { value: "Practice speaking 15m" } });
@@ -593,7 +593,7 @@ describe("Daily Habits — Mobile Parity (hunt-mobile.html)", () => {
 
     p.switchView("habits");
     expect(p.document.getElementById("mainContainer")?.textContent).toContain(
-      "No habits yet"
+      "No Habits yet"
     );
 
     p.openNewHabitSheet();

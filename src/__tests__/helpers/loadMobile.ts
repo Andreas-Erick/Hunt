@@ -198,14 +198,9 @@ export function seededRandom(seed: number): () => number {
 
 let cachedHtml: string | null = null;
 
-/** The page markup without the Google Fonts links (jsdom never needs them). */
+/** The page markup (its fonts are bundled files, which jsdom never loads). */
 export function mobileHtml(): string {
-  if (cachedHtml === null) {
-    cachedHtml = readFileSync(MOBILE_ASSET_PATH, "utf8").replace(
-      /<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/g,
-      ""
-    );
-  }
+  if (cachedHtml === null) cachedHtml = readFileSync(MOBILE_ASSET_PATH, "utf8");
   return cachedHtml;
 }
 

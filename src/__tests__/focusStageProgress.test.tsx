@@ -144,21 +144,20 @@ describe("look CSS (globals.css)", () => {
       const shown = stage();
       expect(shown.track, String(look)).toBe("block");
       expect(shown.arc, String(look)).toBe("none");
-      // Space Grotesk's flagged 1 gives way to the numeric face (JetBrains Mono), drawn in.
-      // (jsdom resolves the tracking token but not next/font's face variables.)
-      expect(shown.figureFace, String(look)).toBe("var(--font-numeric)");
-      expect(shown.figure.letterSpacing, String(look)).toBe("-0.64px");
+      // Large figures are set in the body face with tabular digits, never in the mono
+      // numeric face (its slashed zero made "0.0h" read like a terminal).
+      expect(shown.figureFace, String(look)).toBe("var(--font-body)");
+      expect(shown.figure.fontVariantNumeric, String(look)).toContain("tabular-nums");
       cleanup();
     }
   });
 
-  it("shows the sun arc, not the track, in Dawn, and leaves Dawn's figures alone", () => {
+  it("shows the sun arc, not the track, in Dawn, with the same body-face figures", () => {
     loadGlobals();
     document.documentElement.dataset.theme = "dawn";
     const shown = stage();
     expect(shown.arc).toBe("block");
     expect(shown.track).toBe("none");
-    expect(shown.figureFace).toBe("");
-    expect(shown.figure.letterSpacing).toBe("normal");
+    expect(shown.figureFace).toBe("var(--font-body)");
   });
 });

@@ -23,7 +23,7 @@ export function ChecklistProgressBadge({ task }: { task: ChecklistTask }) {
   return (
     <span
       aria-label={`Checklist: ${progress.done} of ${progress.total} done`}
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-[11px] tabular-nums ${
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-xs tabular-nums ${
         complete ? "text-success" : "text-hud-muted"
       }`}
     >

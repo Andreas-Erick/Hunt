@@ -99,7 +99,7 @@ describe("phone Habit reminders", () => {
     const p = (w = loadMobile({ seedState: state([habit()]) })) as Page;
     p.openHabitEditorSheet("hab-1");
     addTime(p, "20:00");
-    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent === "Save") ?? null);
+    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent === "Save changes") ?? null);
     expect(savedHabit(p)?.reminderTimes).toEqual(["20:00"]);
   });
 

@@ -20,13 +20,41 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Hunt" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-  <!-- Non-render-blocking: the app paints immediately with system fonts, web fonts swap in when (and if) they arrive. -->
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" /></noscript>
   <title>Hunt</title>
   <style>
+    /* Faces ship with the app (public/fonts and the APK's assets/fonts, OFL licences in assets/licenses):
+       no request leaves the device for type, and the page looks the same offline. Relative URLs, so they
+       resolve from file:///android_asset/, from /hunt-mobile.html and under the web demo's base path.
+       One variable file per family (latin). */
+    @font-face {
+      font-family: "Hanken Grotesk";
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+      src: url("fonts/hanken-grotesk-latin.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Space Grotesk";
+      font-style: normal;
+      font-weight: 500 700;
+      font-display: swap;
+      src: url("fonts/space-grotesk-latin.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "JetBrains Mono";
+      font-style: normal;
+      font-weight: 500 700;
+      font-display: swap;
+      src: url("fonts/jetbrains-mono-latin.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Newsreader";
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+      src: url("fonts/newsreader-latin.woff2") format("woff2");
+    }
+
     :root {
       /* Looks (ADR-0005). Every colour is a token written as "R G B" channels; Neon is the original palette,
          Dawn (:root[data-theme="dawn"], below) redefines the same names. Shared names match src/app/globals.css;
@@ -72,11 +100,13 @@
       --hatch: 1; /* striped logged blocks on the day timeline; Dawn uses a flat tint */
       --label-case: none; /* section labels: sentence case in both looks */
       --label-track: 0;
-      --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --font-heading: var(--font-display); /* page titles and the focus clock */
-      --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace;
-      --font-figure: var(--font-mono); /* .display-figure: Space Grotesk's flagged "1" makes big figures ("2.6h") uneven */
+      /* Body is Hanken Grotesk in both looks, on both devices; a look changes the heading face only. */
+      --font-sans: "Hanken Grotesk", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-display: "Space Grotesk", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-heading: var(--font-display); /* page titles */
+      --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace; /* small times and counts only */
+      --font-figure: var(--font-sans); /* .display-figure: big figures in the body face, tabular (no slashed-zero mono) */
+      --font-chrono: var(--font-sans); /* the Focus clock */
 
       /* Names the rules use, resolved from the tokens above. */
       --bg: rgb(var(--p-0));
@@ -153,23 +183,21 @@
       --font-display: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-heading: "Newsreader", "Iowan Old Style", Georgia, serif;
       --font-mono: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --font-figure: var(--font-display);
+      --font-figure: var(--font-sans);
+      --font-chrono: var(--font-heading); /* Dawn's serif clock */
     }
     /* Hanken's tabular figures stand in for the mono face, so times still line up. */
     :root[data-theme="dawn"] body { font-variant-numeric: tabular-nums lining-nums; }
     :root[data-theme="dawn"] .hero-title { font-weight: 500; letter-spacing: -0.01em; }
     :root[data-theme="dawn"] .focus-chrono { font-weight: 400; letter-spacing: -0.02em; }
 
-    /* Large display figures (20 px and up: the Today stat, Review KPIs, the Habit score). Neon sets
-       them in its numeral face, Dawn keeps Hanken; both line their digits up. */
+    /* Large display figures (20 px and up: the Today stat, Review KPIs, the Habit score) are set in
+       the body face in both looks, with tabular lining digits so they line up and do not jump. */
     .display-figure {
       font-family: var(--font-figure);
       font-variant-numeric: tabular-nums lining-nums;
+      letter-spacing: -0.02em;
     }
-    /* Neon's numeral face is monospaced: close it up as the desktop does, and draw in a point or
-       colon (figureHtml marks them), which would otherwise take a full digit's width ("2 . 6h"). */
-    :root:not([data-theme="dawn"]) .display-figure { letter-spacing: -0.04em; }
-    :root:not([data-theme="dawn"]) .display-figure .fig-sep { margin-inline: -0.18em; }
 
     * {
       box-sizing: border-box;
@@ -311,22 +339,6 @@
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
-    }
-
-    .brand-version-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgb(var(--c-ink) / 0.03);
-      color: var(--dim);
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.01em;
-      pointer-events: none;
     }
 
     .app-bar-actions {
@@ -630,7 +642,7 @@
       border-radius: 6px;
       background: rgb(var(--c-ink) / 0.08);
       color: var(--white);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: calc(0.08em * var(--label-track));
       text-transform: var(--label-case);
@@ -649,6 +661,15 @@
       text-wrap: balance;
     }
 
+    .spotlight-notes:has(+ .spotlight-logged) {
+      margin-bottom: 4px;
+    }
+    .spotlight-logged {
+      font-size: 12px;
+      color: var(--dim);
+      margin: 0 0 16px;
+      font-variant-numeric: tabular-nums;
+    }
     .spotlight-notes {
       font-size: 13px;
       color: var(--muted);
@@ -806,7 +827,7 @@
     .task-check-ring.count-plus {
       color: var(--text-2);
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       line-height: 1;
       user-select: none;
@@ -827,7 +848,7 @@
       color: var(--rose);
     }
     .count-progress {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-2);
       font-variant-numeric: tabular-nums;
       min-width: 0;
@@ -844,7 +865,7 @@
     .habit-strip-mark.skipped { border: 1px dashed rgb(var(--c-ink) / 0.42); }
     .habit-strip-mark.open { border: 1px solid rgb(var(--c-ink) / 0.55); }
     .habit-strip-mark.none::after { content: ""; width: 8px; height: 2px; border-radius: 1px; background: rgb(var(--c-ink) / 0.16); }
-    .habit-strip-day { font-size: 9px; line-height: 1; color: var(--dim); }
+    .habit-strip-day { font-size: 12px; line-height: 1; color: var(--dim); }
     .habit-strip-day.today { color: var(--text-2); font-weight: 600; }
 
     .queue-item-body {
@@ -878,6 +899,24 @@
       font-size: 12px;
       color: var(--muted);
       overflow-wrap: anywhere;
+    }
+
+    /* "Daily", "3 per week": a Habit day's Frequency beside its quest */
+    .meta-badge {
+      font-size: 12px;
+      color: var(--dim);
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    /* "50m logged": time already on a task, in words (see loggedLabelHtml) */
+    .logged-label {
+      font-size: 12px;
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .quest-label-ellipsis {
@@ -972,7 +1011,7 @@
       background: var(--surface-2);
       color: var(--text-2);
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -1053,7 +1092,7 @@
       border: none;
       background: transparent;
       color: var(--dim);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 500;
       border-radius: 12px;
       cursor: pointer;
@@ -1079,18 +1118,20 @@
       color: var(--cyan);
     }
 
-    /* Top-Anchored Floating Modal Sheet: sits cleanly in the upper visible viewport above the
-       keyboard zone from frame 0, so focused inputs are never occluded by the rising IME and
-       Chromium never pans or shifts the background app. */
+    /* Bottom sheet (phones): anchored to the bottom edge, rounded top corners, at most 90% of the
+       screen; its content scrolls inside and .sheet-actions stays pinned. The on-screen keyboard
+       lifts it: .sheet-kb-lift moves by --kb-lift (a transform, so the IME animation costs no
+       layout), and while a field has focus the sheet is short enough to sit above the keyboard.
+       Tablets (768px and up, below) keep a dialog under the app bar. */
     .sheet-backdrop {
       position: fixed;
       inset: 0;
       z-index: 60;
       background: rgb(var(--p-scrim) / 0.76);
       display: flex;
-      align-items: flex-start;
+      align-items: flex-end;
       justify-content: center;
-      padding: calc(var(--safe-top) + 14px) calc(12px + var(--safe-right)) 14px calc(12px + var(--safe-left));
+      padding: calc(var(--safe-top) + 14px) var(--safe-right) 0 var(--safe-left);
       animation: fadeIn 0.16s ease-out;
     }
 
@@ -1099,26 +1140,29 @@
       display: flex;
       justify-content: center;
       pointer-events: none;
+      transform: translate3d(0, calc(-1 * var(--kb-lift, 0px)), 0);
     }
 
     .bottom-sheet {
+      --sheet-bottom-inset: var(--safe-bottom); /* the sheet's own padding clears the gesture bar */
       pointer-events: auto;
       container-type: inline-size;
       width: 100%;
       max-width: 540px;
       background: rgb(var(--p-sheet));
       border: 1px solid rgb(var(--c-ink) / 0.12);
-      border-radius: 22px;
-      padding: 16px 18px var(--sheet-pad-bottom);
-      max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 28px);
-      max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 28px);
+      border-bottom: none;
+      border-radius: 22px 22px 0 0;
+      padding: 16px 18px calc(var(--sheet-pad-bottom) + var(--sheet-bottom-inset));
+      max-height: min(90vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+      max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
       overflow-y: auto;
       overscroll-behavior: contain;
-      box-shadow: 0 20px 48px -12px rgb(var(--c-black) / 0.78);
+      box-shadow: 0 -12px 48px -12px rgb(var(--c-black) / 0.78);
     }
     body.sheet-typing .bottom-sheet {
-      max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 28px));
-      max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 28px));
+      max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+      max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
     }
     .quest-meta-grid {
       display: grid;
@@ -1203,7 +1247,7 @@
       display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 8px -6px 0;
       column-gap: clamp(0px, calc((100% - 7 * 44px) / 6), 8px); row-gap: 8px;
     }
-    .habit-cal-wd { text-align: center; font-size: 11px; color: var(--dim); padding-bottom: 2px; }
+    .habit-cal-wd { text-align: center; font-size: 12px; color: var(--dim); padding-bottom: 2px; }
     .habit-cal-day {
       display: flex; align-items: center; justify-content: center; min-width: 0;
       height: var(--touch-min); border-radius: 10px; border: 1px solid transparent;
@@ -1217,7 +1261,7 @@
     .habit-cal-day.skipped { background: transparent; border: 1px dashed rgb(var(--c-ink) / 0.35); color: var(--muted); }
     .habit-cal-day.open { background: transparent; border-color: rgb(var(--c-ink) / 0.5); color: var(--white); }
     .habit-cal-day.chosen { box-shadow: 0 0 0 2px var(--cyan); }
-    .habit-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 11px; color: var(--muted); }
+    .habit-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
     .habit-cal-legend li { display: flex; align-items: center; gap: 6px; }
     .habit-cal-legend .habit-cal-day { width: 12px; height: 12px; border-radius: 4px; }
     .habit-cal-daybox {
@@ -1239,8 +1283,8 @@
     .habit-chart .bar { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: rgb(var(--c-ink) / 0.25); }
     .habit-chart .bar.reached { background: var(--habit-hex); }
     .habit-chart-target { position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(var(--c-ink) / 0.5); pointer-events: none; }
-    .habit-chart-target span { position: absolute; right: 0; top: -16px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .habit-chart-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--muted); }
+    .habit-chart-target span { position: absolute; right: 0; top: -16px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .habit-chart-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--muted); }
     .habit-year-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
     .habit-year-table th { width: 96px; padding: 4px 0; text-align: left; font-weight: 400; color: var(--muted); }
     .habit-year-table td { padding: 4px 0; }
@@ -1275,17 +1319,24 @@
       gap: 12px;
       margin-bottom: 12px;
     }
+    /* The native time field at the height and radius of every other sheet field. */
     .reminder-row .sheet-input {
       flex: 1 1 auto;
       min-width: 0;
-      min-height: var(--touch-min);
+      height: var(--touch-min);
+      padding-top: 0;
+      padding-bottom: 0;
       margin-bottom: 0;
       font-variant-numeric: tabular-nums;
     }
     .reminder-row .text-action {
       flex: 0 0 auto;
       margin: 0;
-      color: var(--slate);
+      color: var(--muted);
+    }
+    /* Clear shows only once a time is set, and keeps its slot so the field never changes width. */
+    .reminder-row .text-action[hidden] {
+      visibility: hidden;
     }
     .habit-reminder-times {
       display: flex;
@@ -1347,6 +1398,43 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    /* Sheet buttons: one filled primary per sheet, outline companions, and a quiet text Delete on
+       the opposite edge. */
+    .sheet-primary-btn,
+    .sheet-secondary-btn {
+      min-height: var(--touch-min);
+      padding: 0 18px;
+      border-radius: 13px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sheet-primary-btn {
+      border: none;
+      background: var(--cyan);
+      color: rgb(var(--c-on-accent));
+      font-weight: 700;
+    }
+    .sheet-secondary-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--white);
+      font-weight: 600;
+    }
+    .sheet-primary-btn:disabled,
+    .sheet-secondary-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .text-action.danger-text {
+      color: var(--rose);
     }
 
     .sheet-handle {
@@ -1515,8 +1603,7 @@
     .list-progress {
       flex-shrink: 0;
       white-space: nowrap;
-      font-size: 11px;
-      font-family: var(--font-mono);
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
       color: var(--dim);
     }
@@ -1559,8 +1646,7 @@
       align-items: center;
       flex-shrink: 0;
       white-space: nowrap;
-      font-size: 10px;
-      font-family: var(--font-mono);
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
       color: var(--dim);
       padding: 1px 6px;
@@ -1637,27 +1723,36 @@
     @keyframes slideUp {
       from {
         opacity: 0;
-        transform: translate3d(0, -8px, 0) scale(0.985);
+        transform: translate3d(0, 24px, 0);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
-    /* Plan Week 5-Day Strip */
+    /* Plan: a 7-day strip from today. Seven 50px days fit a 412px phone; a narrower one scrolls the
+       strip sideways (2px of padding keeps the focus ring of an edge day inside the scroller). */
     .plan-strip {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      margin-bottom: 18px;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(50px, 1fr);
+      gap: 4px;
+      padding: 2px;
+      margin: -2px -2px 16px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .plan-strip::-webkit-scrollbar {
+      display: none;
     }
 
     .plan-day-card {
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 10px 4px;
+      padding: 10px 2px;
       border-radius: 14px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -1691,13 +1786,27 @@
       padding: 18px;
       margin-bottom: 14px;
     }
-    /* queue rows inside a card (quest cards) sit one step up, so they read as nested, not as a second
-       bordered box on the same surface */
-    .review-card .queue-item-card:not(.completed),
-    .review-card .queue-item-card.completed.just-completed {
-      background: var(--surface-2);
+    /* A Quest card's hours: a label, the figure and a bar, straight on the card (no box in a box). */
+    .quest-hours {
+      margin-top: 16px;
     }
-
+    /* A Quest card's tasks are rows parted by hairlines: the card is the only box. The card already
+       carries the quest's colour and name, so a row drops its edge bar. */
+    .quest-rows > .queue-item-card,
+    .quest-rows > .queue-item-card.completed,
+    .quest-rows > .queue-item-card.completed.just-completed {
+      border: none;
+      border-top: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      padding: 12px 0;
+      margin: 0;
+      overflow: visible;
+    }
+    .quest-rows > .queue-item-card > .card-edge-bar {
+      display: none;
+    }
     .review-horizon-bar {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -1726,6 +1835,14 @@
       box-shadow: 0 2px 8px rgb(var(--c-black) / 0.28);
     }
 
+    /* Session log: the day that heads each group of sessions */
+    .log-day-head {
+      padding: 14px 0 2px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dim);
+    }
+
     .review-quest-btn {
       display: block;
       width: 100%;
@@ -1752,9 +1869,9 @@
       display: grid;
       grid-template-columns: repeat(16, minmax(0, 1fr));
       gap: 3px;
-      padding-left: 26px;
+      padding-left: 34px;
       margin-bottom: 4px;
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--dim);
     }
@@ -1767,9 +1884,9 @@
       display: grid;
       grid-template-rows: repeat(7, 1fr);
       gap: 3px;
-      width: 22px;
+      width: 30px;
       flex-shrink: 0;
-      font-size: 9px;
+      font-size: 12px;
       color: var(--dim);
       align-items: center;
     }
@@ -1804,7 +1921,7 @@
 
     .mini-chip-btn {
       height: 30px;
-      font-size: 11px;
+      font-size: 12px;
       padding: 0 12px;
       flex-shrink: 0; /* a long quest title never pushes Edit off-screen */
     }
@@ -1959,11 +2076,11 @@
       text-wrap: balance;
     }
     .focus-chrono {
-      font-family: var(--font-heading);
+      font-family: var(--font-chrono);
       font-size: clamp(52px, 18vw, 84px);
       font-weight: 700;
-      letter-spacing: -0.04em;
-      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums lining-nums;
       line-height: 1;
       margin: 28px 0 12px;
       max-width: 100%;
@@ -1982,7 +2099,12 @@
     }
     .focus-chrono-idle {
       opacity: 0.2;
-      margin: 24px 0 28px;
+      margin: 24px 0 6px;
+    }
+    .focus-idle-caption {
+      font-size: 13px;
+      color: var(--dim);
+      margin-bottom: 24px;
     }
     @keyframes focusChronoWake {
       from { opacity: 0.2; }
@@ -2034,7 +2156,7 @@
       justify-content: center;
       flex-wrap: wrap;
       gap: 0 6px;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
     }
     .focus-sync-btn {
@@ -2047,7 +2169,7 @@
       border-radius: 999px;
       background: transparent;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 12px;
       cursor: pointer;
     }
 
@@ -2189,20 +2311,46 @@
     .sync-meta-line .sub {
       color: var(--dim);
     }
-    .sync-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
+    .sync-paired {
+      color: var(--emerald);
       font-weight: 600;
     }
-    .sync-badge.ok {
-      border: 1px solid rgb(var(--c-success) / 0.3);
-      background: rgb(var(--c-success) / 0.08);
-      color: var(--emerald);
+    /* "Connection details": a full-width disclosure row; its body holds the addresses and pairing. */
+    .disclosure-btn {
+      width: 100%;
+      min-height: var(--touch-min);
+      margin-top: 8px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: none;
+      border-top: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .disclosure-caret {
+      color: var(--dim);
+      font-size: 16px;
+      transition: transform 0.15s ease;
+    }
+    .disclosure-btn[aria-expanded="true"] .disclosure-caret {
+      transform: rotate(90deg);
+    }
+    .sync-details {
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sync-detail-lines {
+      margin-bottom: 12px;
+    }
+    .sync-detail-lines .sync-meta-line:first-child {
+      margin-top: 0;
     }
     .route-pill .route-name {
       color: inherit;
@@ -2210,7 +2358,7 @@
     }
     .route-pill .route-addr {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
     }
     .route-pill.selected .route-addr {
@@ -2293,7 +2441,7 @@
     .sync-footer {
       margin-top: 16px;
       text-align: center;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
     }
 
@@ -2316,21 +2464,23 @@
        padding, so nothing shows through below the buttons. */
     .sheet-actions {
       position: sticky;
-      bottom: calc(0px - var(--sheet-pad-bottom));
+      bottom: calc(0px - var(--sheet-pad-bottom) - var(--sheet-bottom-inset));
       z-index: 2;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin: -8px -18px calc(0px - var(--sheet-pad-bottom));
-      padding: 10px 18px var(--sheet-pad-bottom);
+      margin: 4px -18px calc(0px - var(--sheet-pad-bottom) - var(--sheet-bottom-inset));
+      padding: 10px 18px calc(var(--sheet-pad-bottom) + var(--sheet-bottom-inset));
       background: rgb(var(--p-sheet));
+      /* a hairline, so fields scrolling beneath read as passing under a pinned bar, not as cut off */
+      border-top: 1px solid var(--border);
     }
     .sheet-actions.single {
       grid-template-columns: 1fr;
     }
     /* a field focused inside such a sheet is scrolled to above the sticky bar, not under it */
     .bottom-sheet:has(> .sheet-actions) {
-      scroll-padding-bottom: calc(68px + var(--sheet-pad-bottom));
+      scroll-padding-bottom: calc(72px + var(--sheet-pad-bottom) + var(--sheet-bottom-inset));
     }
     /* Landscape with the keyboard up (~170 px): a sticky bar would cover the field being typed in.
        The sheet then simply scrolls (Enter in the title submits, as before). */
@@ -2473,8 +2623,8 @@
         margin-top: 12px;
       }
       .bottom-sheet {
-        max-height: calc(100vh - var(--safe-top) - 20px);
-        max-height: calc(100dvh - var(--safe-top) - 20px);
+        max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 8px);
+        max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 8px);
         padding-top: 12px;
       }
       .sheet-handle {
@@ -2548,12 +2698,6 @@
         min-width: 0;
       }
     }
-    @media (max-width: 390px) {
-      .brand-version-badge {
-        display: none;
-      }
-    }
-
     /* Phone default for Today split panes: only the active sub-tab renders visibly */
     .today-pane:not(.is-active) {
       display: none;
@@ -2583,12 +2727,12 @@
       align-items: center;
       gap: 7px;
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--muted);
     }
     .guide-cite {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
       padding: 3px 9px;
       border-radius: 999px;
@@ -2627,7 +2771,7 @@
     }
     .guide-in-hunt strong {
       display: block;
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: calc(0.14em * var(--label-track));
       text-transform: var(--label-case);
       color: var(--cyan);
@@ -2663,7 +2807,7 @@
     }
     .guide-box-label {
       display: block;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: calc(0.12em * var(--label-track));
       text-transform: var(--label-case);
@@ -2691,7 +2835,7 @@
       margin-top: 4px;
     }
     .guide-kpi-sub {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
       margin-top: 2px;
       overflow-wrap: anywhere;
@@ -2701,7 +2845,7 @@
       align-items: center;
       padding: 3px 10px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       border: 1px solid var(--border);
       color: var(--muted);
@@ -2851,7 +2995,7 @@
       border: 1px solid var(--border-strong);
       background: var(--surface-2);
       color: var(--cyan);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -3042,9 +3186,17 @@
          (Toggling centre <-> top on every focus made the card leap 150-300 px.) */
       .sheet-backdrop {
         --sheet-top-gap: clamp(14px, 8vh, 96px);
-        padding-top: calc(var(--safe-top) + var(--sheet-top-gap));
+        align-items: flex-start;
+        padding: calc(var(--safe-top) + var(--sheet-top-gap)) calc(12px + var(--safe-right)) 14px calc(12px + var(--safe-left));
+      }
+      /* top-anchored here, so the keyboard never has to move it */
+      .sheet-kb-lift {
+        transform: none;
       }
       .bottom-sheet {
+        --sheet-bottom-inset: 0px;
+        border-bottom: 1px solid rgb(var(--c-ink) / 0.12);
+        box-shadow: 0 20px 48px -12px rgb(var(--c-black) / 0.78);
         max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
         max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
       }
@@ -3058,7 +3210,7 @@
         padding: 24px 28px var(--sheet-pad-bottom);
       }
       .sheet-actions {
-        margin: -8px -28px calc(0px - var(--sheet-pad-bottom));
+        margin: 4px -28px calc(0px - var(--sheet-pad-bottom));
         padding: 12px 28px var(--sheet-pad-bottom);
       }
 
@@ -3274,7 +3426,6 @@
         </svg>
         <span class="brand-word">Hunt</span>
       </button>
-      <span id="headerVersionBadge" class="brand-version-badge">v1.18.1</span>
     </div>
 
     <div class="app-bar-actions">
@@ -3285,7 +3436,7 @@
         <span id="headerSyncText">Connecting…</span>
       </button>
 
-      <button class="icon-circle-btn pressable" id="reviewBtn" onclick="switchView('telemetry')" aria-label="Weekly review">
+      <button class="icon-circle-btn pressable" id="reviewBtn" onclick="switchView('telemetry')" aria-label="Review">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
       </button>
     </div>
@@ -3409,6 +3560,7 @@ var HuntCore = (() => {
     dueReminders: () => dueReminders,
     formatCountAmount: () => formatCountAmount,
     formatCountTotal: () => formatCountTotal,
+    formatLoggedTime: () => formatLoggedTime,
     fromFocusSession: () => fromFocusSession,
     habitDayActions: () => habitDayActions,
     habitDayAmount: () => habitDayAmount,
@@ -3740,6 +3892,19 @@ var HuntCore = (() => {
       }),
       firstDayKey
     );
+  }
+  function toSafeWholeSeconds(totalSeconds) {
+    const n = Number(totalSeconds);
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  }
+  function formatLoggedTime(totalSeconds) {
+    const safe = toSafeWholeSeconds(totalSeconds);
+    if (safe === 0) return "";
+    if (safe < 60) return "<1m";
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor(safe % 3600 / 60);
+    if (h === 0) return `${m}m`;
+    return m === 0 ? `${h}h` : `${h}h ${m}m`;
   }
 
   // src/lib/habitInsight.ts
@@ -5590,8 +5755,17 @@ var HuntCore = (() => {
     let filterQuestId = "ALL";
     let composerQuestId; // undefined = not chosen yet -> first existing quest (never a hardcoded id)
     let composerDateKey = toLocalDateKey();
-    let planDayOffset = 0;
+    let planDayOffset = 0; // first day of the Plan window, in days from today
     let selectedPlanDateKey = toLocalDateKey();
+    const PLAN_STRIP_DAYS = 7; // phone: today + the next 6 days
+    const PLAN_BOARD_DAYS = 5; // tablet board columns
+    // Pages the Plan window by `days` (0 = back to today); the window's first day becomes the chosen one.
+    function stepPlanWindow(daysArg) {
+      const days = Math.trunc(Number(daysArg)) || 0; // jsArg passes the step as a string
+      planDayOffset = days === 0 ? 0 : planDayOffset + days;
+      selectedPlanDateKey = dayKeyOffset(planDayOffset);
+      renderApp();
+    }
     let reviewWeekOffset = 0;
     let reviewHorizon = "week";
     let reviewScope = "ALL";
@@ -5908,11 +6082,11 @@ var HuntCore = (() => {
         <div class="apk-pair-banner" role="region" aria-label="Pair Android app">
           <div style="min-width:0;">
             <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--white);">Using the Hunt Android app on this phone or tablet?</div>
-            <div style="font-size:12px;color:var(--text-2);margin-top:2px;">Tap once to pass this laptop's pairing key straight into the installed Hunt app.</div>
+            <div style="font-size:12px;color:var(--text-2);margin-top:2px;">Pair it with this laptop in one tap.</div>
           </div>
           <div class="apk-pair-actions">
-            <button type="button" class="apk-pair-primary pressable" onclick="launchNativePairIntent()">Pair Android App →</button>
-            <button type="button" class="sync-chip pressable" onclick="copyBrowserPairingLink()">Copy Link</button>
+            <button type="button" class="apk-pair-primary pressable" onclick="launchNativePairIntent()">Pair the Android app</button>
+            <button type="button" class="sync-chip pressable" onclick="copyBrowserPairingLink()">Copy link</button>
             <button type="button" class="sheet-close" onclick="dismissApkPairBanner()" aria-label="Dismiss">×</button>
           </div>
         </div>
@@ -7278,6 +7452,11 @@ var HuntCore = (() => {
       if (dp !== lastNativeImeDp) {
         lastNativeImeDp = dp;
         document.documentElement.style.setProperty("--kb", dp + "px");
+        // The bottom sheet rides the keyboard frame by frame (a transform: no layout). A WebView
+        // that shrank already moved its bottom edge up by that much (as updateEffectiveKb counts).
+        const curH = window.innerHeight || 0;
+        const shrunk = basePortraitInnerH > curH && curH > 0 ? basePortraitInnerH - curH : 0;
+        document.documentElement.style.setProperty("--kb-lift", Math.max(0, dp - shrunk) + "px");
         scheduleSettledKb(dp);
       }
       const body = document.body;
@@ -7329,6 +7508,7 @@ var HuntCore = (() => {
         : 0;
       document.documentElement.style.setProperty("--kb", vvKb + "px");
       document.documentElement.style.setProperty("--kb-settled", vvKb + "px");
+      document.documentElement.style.setProperty("--kb-lift", vvKb + "px"); // a browser keyboard covers the fixed sheet
       body.classList.toggle("keyboard-typing", open);
       if (body.classList.contains("keyboard-open") === open) return;
       body.classList.toggle("keyboard-open", open);
@@ -8303,8 +8483,8 @@ var HuntCore = (() => {
       if (typeof clone.animate === "function") {
         clone.animate(
           [
-            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
-            { opacity: 0, transform: "translate3d(0, -6px, 0) scale(0.985)" }
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            { opacity: 0, transform: "translate3d(0, 20px, 0)" }
           ],
           { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
         );
@@ -8433,7 +8613,7 @@ var HuntCore = (() => {
           <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:var(--text-2);">Syncing with your laptop brings back everything it has.</p>
           <div class="sheet-footer-row">
             ${blocked ? `<button class="danger-outline-btn" onclick="allowSavingAfterLoadFailure()">Save over it</button>` : "<span></span>"}
-            <button class="pressable" onclick="closeSheet();openSyncSheet();" style="min-height:var(--touch-min);padding:0 18px;border-radius:13px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">Sync from laptop</button>
+            <button class="sheet-primary-btn pressable" onclick="closeSheet();openSyncSheet();">Sync from laptop</button>
           </div>
       `);
     }
@@ -8583,8 +8763,8 @@ var HuntCore = (() => {
       showSheet("newTask", `
           ${sheetHeaderHtml("New Task", true)}
 
-          <input id="sheetTaskTitle" class="sheet-input" placeholder="What moves the needle?" value="${escapeHtml(draft.title)}" enterkeyhint="done" aria-label="Task title" onkeydown="if(event.key==='Enter') submitNewTaskFromSheet(true)" />
-          <textarea id="sheetTaskNotes" class="sheet-input" maxlength="20000" rows="2" placeholder="Optional description / session notes..." aria-label="Notes" onkeydown="if(isSubmitKey(event)) submitNewTaskFromSheet(true)">${escapeHtml(draft.notes)}</textarea>
+          <input id="sheetTaskTitle" class="sheet-input" placeholder="Task name" value="${escapeHtml(draft.title)}" enterkeyhint="done" aria-label="Task name" onkeydown="if(event.key==='Enter') submitNewTaskFromSheet(true)" />
+          <textarea id="sheetTaskNotes" class="sheet-input" maxlength="20000" rows="2" placeholder="Notes (optional)" aria-label="Notes" onkeydown="if(isSubmitKey(event)) submitNewTaskFromSheet(true)">${escapeHtml(draft.notes)}</textarea>
 
           <div class="sheet-label">Quest</div>
           <div class="sheet-pill-group" role="group" aria-label="Quest">
@@ -8600,20 +8780,16 @@ var HuntCore = (() => {
             </button>
           </div>
 
-          <div class="sheet-label">Schedule</div>
-          <div class="sheet-pill-group" role="group" aria-label="Schedule">
+          <div class="sheet-label">Day</div>
+          <div class="sheet-pill-group" role="group" aria-label="Day">
             <button class="sheet-pill ${composerDateKey === todayKey ? 'selected' : ''}" aria-pressed="${composerDateKey === todayKey}" onclick="composerDateKey=${jsArg(todayKey)};selectPill(this);">Today</button>
             <button class="sheet-pill ${composerDateKey === tomorrowKey ? 'selected' : ''}" aria-pressed="${composerDateKey === tomorrowKey}" onclick="composerDateKey=${jsArg(tomorrowKey)};selectPill(this);">Tomorrow</button>
             ${otherDay ? `<button class="sheet-pill selected" aria-pressed="true" onclick="composerDateKey=${jsArg(composerDateKey)};selectPill(this);">${escapeHtml(dateKeyLabel(composerDateKey))}</button>` : ""}
           </div>
 
           <div class="sheet-actions">
-            <button class="pressable" onclick="submitNewTaskFromSheet(true)" style="height:var(--touch-min);border-radius:13px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">
-              ↑ Add to Top (#1)
-            </button>
-            <button class="pressable" onclick="submitNewTaskFromSheet(false)" style="height:var(--touch-min);border-radius:13px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--white);font-family:var(--font-display);font-weight:600;font-size:14px;cursor:pointer;">
-              ↓ Add to Bottom
-            </button>
+            <button class="sheet-primary-btn pressable" onclick="submitNewTaskFromSheet(true)">Add to top</button>
+            <button class="sheet-secondary-btn pressable" onclick="submitNewTaskFromSheet(false)">Add to bottom</button>
           </div>
       `);
     }
@@ -8675,7 +8851,7 @@ var HuntCore = (() => {
       commitLocalChange();
       playTaskFlipGlide(firstRects, newTaskId);
       const tomorrowKey = dayKeyOffset(1, now);
-      if (scheduledDate === todayKey) showToast(promoteToTop ? "Task added · #1 Today" : "Task added · Today");
+      if (scheduledDate === todayKey) showToast(promoteToTop ? "Task added to the top of Today" : "Task added to Today");
       else if (scheduledDate === tomorrowKey) showToast("Added for tomorrow");
       else showToast("Added for " + dateKeyLabel(scheduledDate));
     }
@@ -8768,7 +8944,7 @@ var HuntCore = (() => {
       return `
         <div class="hero-bar">
           <div>
-            <div class="hero-eyebrow">No dates · No Quests</div>
+            <div class="hero-eyebrow">Shopping, packing, reference</div>
             <h1 class="hero-title">Lists</h1>
           </div>
         </div>
@@ -8778,7 +8954,7 @@ var HuntCore = (() => {
           <button class="checklist-icon-btn" aria-label="Create List" onclick="createListFromInput()">+</button>
         </div>
         ${lists.length === 0
-          ? emptyCardHtml("No Lists yet", "Name one above, then add its items: a shopping list, a packing list.", [])
+          ? emptyCardHtml("No Lists yet", "Name one above, then add its items: a shopping List, a packing List.", [])
           : `<div class="habits-grid">${cards}</div>`}
       `;
     }
@@ -8958,24 +9134,20 @@ var HuntCore = (() => {
       const reminderProblem = task.scheduledDate && !task.habitId && isReminderTime(task.reminderTime) ? reminderPermissionProblem() : "";
 
       showSheet("task:" + task.id, `
-          ${sheetHeaderHtml("Task Options")}
+          ${sheetHeaderHtml("Edit Task")}
 
-          <input class="sheet-input" value="${escapeHtml(task.title)}" aria-label="Task title" oninput="draftTaskField(${jsArg(task.id)}, 'title', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'title', this.value)" />
-          <textarea maxlength="20000" class="sheet-input" rows="3" placeholder="Add session notes..." aria-label="Notes" oninput="draftTaskField(${jsArg(task.id)}, 'notes', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'notes', this.value)">${escapeHtml(task.notes || "")}</textarea>
+          <input class="sheet-input" value="${escapeHtml(task.title)}" aria-label="Task name" oninput="draftTaskField(${jsArg(task.id)}, 'title', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'title', this.value)" />
+          <textarea maxlength="20000" class="sheet-input" rows="3" placeholder="Add notes..." aria-label="Notes" oninput="draftTaskField(${jsArg(task.id)}, 'notes', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'notes', this.value)">${escapeHtml(task.notes || "")}</textarea>
           ${checklistEditorHtml(task)}
 
           <!-- Quick Actions -->
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
-            <button class="pressable" onclick="initializeFocus(${jsArg(task.id)})" style="height:var(--touch-min);border-radius:12px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-weight:700;font-size:13px;cursor:pointer;">
-              ▶ Start focus
-            </button>
-            <button class="pressable" onclick="promoteTaskToTop(${jsArg(task.id)})" style="height:var(--touch-min);border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--white);font-weight:600;font-size:13px;cursor:pointer;">
-              ↑ Move to #1
-            </button>
+            <button class="sheet-primary-btn pressable" onclick="initializeFocus(${jsArg(task.id)})">${SVG_PLAY}<span>Start focus</span></button>
+            <button class="sheet-secondary-btn pressable" onclick="promoteTaskToTop(${jsArg(task.id)})">Move to top</button>
           </div>
 
-          <div class="sheet-label">Assigned Quest</div>
-          <div class="sheet-pill-group" role="group" aria-label="Assigned quest">
+          <div class="sheet-label">Quest</div>
+          <div class="sheet-pill-group" role="group" aria-label="Quest">
             ${activeQuestsList().map(q => `
               <button class="sheet-pill ${task.questId === q.id ? 'selected' : ''}" aria-pressed="${task.questId === q.id}" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'questId', ${jsArg(q.id)});">
                 <span style="width:8px;height:8px;border-radius:50%;background:${ACCENT_HEX[q.accentColor] || ACCENT_HEX.slate};"></span>
@@ -8988,8 +9160,8 @@ var HuntCore = (() => {
             </button>
           </div>
 
-          <div class="sheet-label">Scheduled Day</div>
-          <div class="sheet-pill-group" role="group" aria-label="Scheduled day">
+          <div class="sheet-label">Day</div>
+          <div class="sheet-pill-group" role="group" aria-label="Day">
             <button class="sheet-pill ${dayKey === todayKey ? 'selected' : ''}" aria-pressed="${dayKey === todayKey}" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(todayKey)});">Today</button>
             <button class="sheet-pill ${dayKey === tomorrowKey ? 'selected' : ''}" aria-pressed="${dayKey === tomorrowKey}" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(tomorrowKey)});">Tomorrow</button>
             ${otherDay ? `<button class="sheet-pill selected" aria-pressed="true" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(dayKey)});">${escapeHtml(dateKeyLabel(dayKey))}</button>` : ""}
@@ -8999,7 +9171,7 @@ var HuntCore = (() => {
           <div class="sheet-label">Reminder</div>
           <div class="reminder-row">
             <input type="time" class="sheet-input" aria-label="Reminder time" value="${escapeHtml(isReminderTime(task.reminderTime) ? task.reminderTime : "")}" onchange="setTaskReminder(${jsArg(task.id)}, this.value)" />
-            <button id="taskReminderClear" class="text-action" aria-label="Clear reminder" ${isReminderTime(task.reminderTime) ? "" : "hidden"} onclick="setTaskReminder(${jsArg(task.id)}, '')">✕ Clear</button>
+            <button id="taskReminderClear" class="text-action" aria-label="Clear reminder" ${isReminderTime(task.reminderTime) ? "" : "hidden"} onclick="setTaskReminder(${jsArg(task.id)}, '')">Clear</button>
           </div>
           <div id="taskReminderNotice" class="reminder-notice" role="status" ${reminderProblem ? "" : "hidden"}>
             <span class="reminder-notice-text">${escapeHtml(reminderProblem)}</span>
@@ -9007,8 +9179,8 @@ var HuntCore = (() => {
           </div>` : ""}
 
           <div class="sheet-footer-row">
-            <button class="text-action" onclick="completeTaskDirect(${jsArg(task.id)})" style="color:var(--emerald);">✓ Mark Completed</button>
-            <button class="danger-outline-btn" onclick="deleteTaskItem(${jsArg(task.id)})">Delete Task</button>
+            <button class="text-action danger-text" onclick="deleteTaskItem(${jsArg(task.id)})" aria-label="Delete Task">Delete</button>
+            <button class="sheet-secondary-btn pressable" onclick="completeTaskDirect(${jsArg(task.id)})">${SVG_CHECK}<span>Mark complete</span></button>
           </div>
       `);
     }
@@ -9085,27 +9257,25 @@ var HuntCore = (() => {
       showSheet("newQuest", `
           ${sheetHeaderHtml("New Quest")}
 
-          <input id="newQuestTitleInput" class="sheet-input" placeholder="Quest title (e.g. Launch my idea)" aria-label="Quest Title" value="" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) createNewQuestFromSheet()" />
+          <input id="newQuestTitleInput" class="sheet-input" placeholder="Quest name, e.g. Launch my idea" aria-label="Quest name" value="" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) createNewQuestFromSheet()" />
 
-          <textarea maxlength="20000" id="newQuestDescInput" class="sheet-input" rows="2" placeholder="Optional description — why this quest matters & what moves it forward" aria-label="Description" onkeydown="if(isSubmitKey(event)) createNewQuestFromSheet()"></textarea>
+          <textarea maxlength="20000" id="newQuestDescInput" class="sheet-input" rows="2" placeholder="Why it matters (optional)" aria-label="Description" onkeydown="if(isSubmitKey(event)) createNewQuestFromSheet()"></textarea>
 
           <div class="quest-meta-grid">
             <div>
-              <div class="sheet-label">Accent Color</div>
-              <div class="sheet-pill-group" role="group" aria-label="Accent color">
+              <div class="sheet-label">Color</div>
+              <div class="sheet-pill-group" role="group" aria-label="Color">
                 ${questColorPillsHtml()}
               </div>
             </div>
             <div>
-              <label class="sheet-label" for="newQuestTargetInput">h / wk</label>
+              <label class="sheet-label" for="newQuestTargetInput">Weekly hours</label>
               <input id="newQuestTargetInput" type="number" inputmode="numeric" min="1" max="100" class="sheet-input" value="10" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) createNewQuestFromSheet()" style="text-align:center;padding:10px 8px;" />
             </div>
           </div>
 
-          <div class="sheet-actions single" style="margin-top:-4px;">
-            <button class="pressable" onclick="createNewQuestFromSheet()" style="width:100%;height:var(--touch-min);border-radius:13px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">
-              Create Quest
-            </button>
+          <div class="sheet-actions single">
+            <button class="sheet-primary-btn pressable" onclick="createNewQuestFromSheet()">Create Quest</button>
           </div>
       `);
       questFormBaseline = readQuestForm();
@@ -9170,7 +9340,7 @@ var HuntCore = (() => {
       showSheet("quest:" + q.id, `
           ${sheetHeaderHtml("Edit Quest")}
 
-          <label class="sheet-label" for="sheetQuestTitle">Quest Title</label>
+          <label class="sheet-label" for="sheetQuestTitle">Quest name</label>
           <input id="sheetQuestTitle" class="sheet-input" value="${escapeHtml(q.title)}" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveQuestFromSheet(${jsArg(q.id)})" />
 
           <label class="sheet-label" for="sheetQuestDesc">Description</label>
@@ -9178,26 +9348,24 @@ var HuntCore = (() => {
 
           <div class="quest-meta-grid">
             <div>
-              <div class="sheet-label">Accent Color</div>
-              <div class="sheet-pill-group" role="group" aria-label="Accent color">
+              <div class="sheet-label">Color</div>
+              <div class="sheet-pill-group" role="group" aria-label="Color">
                 ${questColorPillsHtml()}
               </div>
             </div>
             <div>
-              <label class="sheet-label" for="sheetQuestTarget">h / wk</label>
+              <label class="sheet-label" for="sheetQuestTarget">Weekly hours</label>
               <input id="sheetQuestTarget" type="number" inputmode="numeric" min="1" max="100" class="sheet-input" value="${escapeHtml(q.targetWeeklyHours)}" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveQuestFromSheet(${jsArg(q.id)})" style="text-align:center;padding:10px 8px;" />
             </div>
           </div>
 
-          <div class="sheet-footer-row" style="margin:4px 0 18px;justify-content:${!q.archived ? "space-between" : "flex-end"};">
-            ${!q.archived ? `<button class="text-action" onclick="completeQuestItem(${jsArg(q.id)})" style="color:var(--emerald);">✓ Complete Quest</button>` : ""}
-            <button class="danger-outline-btn" onclick="deleteQuestItem(${jsArg(q.id)})">Delete Quest</button>
+          <div class="sheet-footer-row" style="margin:4px 0 14px;">
+            <button class="text-action danger-text" onclick="deleteQuestItem(${jsArg(q.id)})" aria-label="Delete Quest">Delete</button>
+            ${!q.archived ? `<button class="sheet-secondary-btn pressable" onclick="completeQuestItem(${jsArg(q.id)})">${SVG_CHECK}<span>Complete Quest</span></button>` : ""}
           </div>
 
-          <div class="sheet-actions single" style="margin-top:-2px;">
-            <button class="pressable" onclick="saveQuestFromSheet(${jsArg(q.id)})" style="height:var(--touch-min);border-radius:13px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">
-              Save Changes
-            </button>
+          <div class="sheet-actions single">
+            <button class="sheet-primary-btn pressable" onclick="saveQuestFromSheet(${jsArg(q.id)})">Save changes</button>
           </div>
       `);
       questFormBaseline = readQuestForm();
@@ -9377,12 +9545,12 @@ var HuntCore = (() => {
     const SYNC_REASON_INFO = {
       unreachable: { title: "Laptop not reachable", detail: "It may be asleep, on another network, or Tailscale is off on this phone." },
       no_network: { title: "No network connection", detail: "Connect to Wi-Fi or mobile data and Hunt syncs on its own." },
-      refused: { title: "Hunt isn't running on the laptop", detail: "The laptop answered, but the Hunt server is not running. Start Hunt on your laptop." },
-      server_timeout: { title: "Laptop server not responding", detail: "Hunt on the laptop accepted the connection but did not answer in time." },
+      refused: { title: "Hunt isn't running on the laptop", detail: "The laptop answered, but Hunt is not open on it. Start Hunt on your laptop." },
+      server_timeout: { title: "Hunt on the laptop isn't responding", detail: "The laptop accepted the connection but did not answer in time. Check that Hunt is open there." },
       js_timeout: { title: "The laptop took too long", detail: "The sync did not finish in time." },
-      auth: { title: "Not paired, or the key was rejected", detail: "Paste the pairing link from the desktop Phone & Sync window into Laptop address, or scan the QR code and tap Pair Android App." },
+      auth: { title: "This phone isn't paired with the laptop", detail: "Open Phone & Sync on the laptop, then scan its QR code, or copy the pairing link and paste it into Laptop address below." },
       too_large: { title: "Data too large to sync", detail: "The laptop rejected the sync because the data is too large." },
-      bad_response: { title: "Unexpected answer", detail: "Something answered at this address, but it is not the Hunt sync server." },
+      bad_response: { title: "That address isn't Hunt", detail: "Something answered at this address, but it is not Hunt on your laptop. Check the Laptop address below." },
       busy: { title: "Still finishing the last sync", detail: "Try again in a moment." },
       error: { title: "Couldn't sync", detail: "Something went wrong while syncing." }
     };
@@ -9390,7 +9558,7 @@ var HuntCore = (() => {
     function syncReasonInfo(reason) {
       if (SYNC_REASON_INFO[reason]) return SYNC_REASON_INFO[reason];
       const m = /^http_(\d+)$/.exec(reason || "");
-      if (m) return { title: "Laptop server error", detail: "Hunt on the laptop hit an error. Restart Hunt on the laptop; the details are in hunt-server.log in its %TEMP% folder (HTTP " + m[1] + ")." };
+      if (m) return { title: "Hunt on the laptop hit an error", detail: "Restart Hunt on the laptop and sync again. The details are in hunt-server.log in the laptop's %TEMP% folder (HTTP " + m[1] + ")." };
       return SYNC_REASON_INFO.error;
     }
 
@@ -9401,7 +9569,7 @@ var HuntCore = (() => {
       if (isTailscaleHost(host)) name = "Tailscale";
       else if (isPrivateHost(host)) name = "Local network";
       else if (host === "localhost" || host === "127.0.0.1") name = "This device";
-      else if (location.host && location.host === host + (port ? ":" + port : "")) name = "This server";
+      else if (location.host && location.host === host + (port ? ":" + port : "")) name = "This address";
       return { name, address: host + (port && port !== "3000" ? ":" + port : "") };
     }
 
@@ -9411,15 +9579,13 @@ var HuntCore = (() => {
         const v = bridgeCall("getAppVersion");
         appVersionCache = typeof v === "string" ? v.trim() : "";
       }
+      // The one place the version shows: the About line at the foot of the sync sheet.
       const ver = appVersionCache || APP_VERSION;
-      const badge = document.getElementById("headerVersionBadge");
-      if (badge) setTextIfChanged(badge, "v" + ver);
-      if (window.AndroidBridge) return "Hunt for Android (Phone & Tablet) · v" + ver;
-      return "Hunt · web companion · v" + ver;
+      return (window.AndroidBridge ? "Hunt for Android · v" : "Hunt · v") + ver;
     }
 
     // Sheet-local UI state (survives in-place refreshes; reset when the sheet is opened fresh).
-    const syncSheetUi = { urlDirty: false, hint: "" };
+    const syncSheetUi = { urlDirty: false, hint: "", wasHealthy: null };
     let lastManualSyncResult = null; // { ...result, at } of the last Sync Now from the sheet
     let shownRouteUrls = [];
 
@@ -9462,6 +9628,7 @@ var HuntCore = (() => {
       }
       syncSheetUi.urlDirty = false;
       syncSheetUi.hint = "";
+      syncSheetUi.wasHealthy = null;
       if (!manualSyncPromise) lastManualSyncResult = null;
       showSheet("sync", `
           <div class="sheet-handle" aria-hidden="true"></div>
@@ -9475,18 +9642,24 @@ var HuntCore = (() => {
 
           <div id="syncStatusCard" class="sync-status-card"></div>
 
-          <div class="sheet-label">Route</div>
-          <div id="syncRoutePills" class="sheet-pill-group" role="group" aria-label="Laptop route"></div>
+          <button id="syncNowBtn" class="sync-now-btn pressable" onclick="manualSyncFromSheet()"></button>
+          <div id="syncResultLine" class="sync-result" aria-live="polite"></div>
 
+          <!-- Addresses and pairing: closed while sync is healthy, opened when it needs attention. -->
+          <button type="button" id="syncDetailsToggle" class="disclosure-btn pressable" aria-expanded="false" aria-controls="syncDetails" onclick="toggleSyncDetails()">
+            <span>Connection details</span><span class="disclosure-caret" aria-hidden="true">›</span>
+          </button>
+          <div id="syncDetails" class="sync-details" hidden>
+          <div id="syncDetailLines" class="sync-detail-lines"></div>
           <div class="url-label-row">
             <label class="sheet-label" for="modalLaptopUrl">Laptop address</label>
             <button type="button" class="paste-link-btn hit-target pressable" onclick="pastePairingLinkFromClipboard()">Paste link</button>
           </div>
           <input id="modalLaptopUrl" class="sheet-input mono-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(getLaptopBaseUrl())}" placeholder="Pairing link or http://&lt;laptop-ip&gt;:3000" oninput="syncSheetUi.urlDirty=true;setSyncHint('')" onchange="applyLaptopUrlInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();manualSyncFromSheet();}" />
           <div id="syncUrlHint" class="sync-hint" role="alert"><span></span></div>
-
-          <button id="syncNowBtn" class="sync-now-btn pressable" onclick="manualSyncFromSheet()"></button>
-          <div id="syncResultLine" class="sync-result" aria-live="polite"></div>
+          <div class="sheet-label">Addresses for this laptop</div>
+          <div id="syncRoutePills" class="sheet-pill-group" role="group" aria-label="Laptop addresses"></div>
+          </div>
 
           <div class="sheet-label" id="lookLabel" style="margin-top:14px;">Look</div>
           <div class="sheet-pill-group" role="group" aria-labelledby="lookLabel">
@@ -9532,7 +9705,7 @@ var HuntCore = (() => {
 
     function nextTryText() {
       if (syncRun.inFlight) return "Trying now…";
-      if (!syncRun.dueAt) return syncRun.paused ? "Paused, tap Sync Now" : "";
+      if (!syncRun.dueAt) return syncRun.paused ? "Paused. Tap Sync now to try again." : "";
       const s = Math.max(1, Math.ceil((syncRun.dueAt - Date.now()) / 1000));
       return "Next automatic try in " + s + " s";
     }
@@ -9556,17 +9729,17 @@ var HuntCore = (() => {
         detail = info.detail;
         if (phase === "offline") detail += " Your tasks and focus sessions are saved on this phone and merge automatically when you reconnect.";
       }
+      const healthy = isSyncHealthy(phase);
+      // One headline says it all when things are fine: "Synced with your laptop · just now".
+      if (healthy && syncMeta.lastOkAt) headline += " · " + relativeLong(syncMeta.lastOkAt);
       const lines = [];
-      lines.push(syncMeta.lastOkAt
-        ? `Last synced ${escapeHtml(relativeLong(syncMeta.lastOkAt))} <span class="sub">· ${escapeHtml(absoluteTime(syncMeta.lastOkAt))}</span>`
-        : `<span class="sub">Not synced with a laptop yet</span>`);
-      const healthy = phase === "ok" || phase === "pending" || (phase === "syncing" && isLaptopReachable);
-      if (healthy && syncMeta.lastUrl) {
-        const r = describeRoute(syncMeta.lastUrl);
-        lines.push(`via ${escapeHtml(r.name)} <span class="sub">· ${escapeHtml(r.address)}</span>`);
+      if (!healthy) {
+        lines.push(syncMeta.lastOkAt
+          ? `Last synced ${escapeHtml(relativeLong(syncMeta.lastOkAt))} <span class="sub">· ${escapeHtml(absoluteTime(syncMeta.lastOkAt))}</span>`
+          : `<span class="sub">Not synced with a laptop yet</span>`);
       }
       if ((phase === "offline" || phase === "attention") && last && !last.ok && asArray(last.attempts).length) {
-        // routes native never started ("skipped_*": VPN off, time limit) are not listed as tried
+        // addresses native never started ("skipped_*": VPN off, time limit) are not listed as tried
         const tried = [];
         const notTried = [];
         asArray(last.attempts).forEach(a => {
@@ -9583,22 +9756,49 @@ var HuntCore = (() => {
       if (phase === "offline" || phase === "attention") lines.push(`<span class="sub" id="syncNextTry"></span>`);
       const pending = model.pending;
       if (pending) lines.push(`${pending} change${pending === 1 ? "" : "s"} on this phone waiting to sync`);
-      else if (syncMeta.lastOkAt && phase !== "connecting") lines.push(`<span class="sub">All changes synced</span>`);
-
-      // shown only when true (the last round trip was accepted); a rejected key is the headline instead
-      let badge = "";
-      if (last && last.ok && isLaptopReachable) {
-        const routes = buildCandidateUrls().length;
-        badge = `<span class="sync-badge ok">● Pairing key accepted${routes > 1 ? " · auto-failover across " + routes + " routes" : ""}</span>`;
-      }
+      else if (syncMeta.lastOkAt && phase !== "connecting") lines.push(`<span class="sub">Everything on this phone is on your laptop too.</span>`);
 
       const dotCls = model.dot;
       return `
         <div class="sync-headline"><span class="dot-indicator ${dotCls}"></span><span>${escapeHtml(headline)}</span></div>
         ${detail ? `<p class="sync-detail">${escapeHtml(detail)}</p>` : ""}
         ${lines.map(l => `<div class="sync-meta-line">${l}</div>`).join("")}
-        ${badge}
       `;
+    }
+
+    // Whether the sheet's status is a healthy one (the details can stay closed).
+    function isSyncHealthy(phase) {
+      return phase === "ok" || phase === "pending";
+    }
+
+    // The facts behind the headline, inside Connection details: when, through which address, paired or not.
+    function syncDetailLinesHtml(model) {
+      const last = syncRun.lastResult;
+      const lines = [];
+      if (syncMeta.lastOkAt) lines.push(`Last synced ${escapeHtml(absoluteTime(syncMeta.lastOkAt))}`);
+      const reachable = isSyncHealthy(model.phase) || (model.phase === "syncing" && isLaptopReachable);
+      if (reachable && syncMeta.lastUrl) {
+        const r = describeRoute(syncMeta.lastUrl);
+        lines.push(`Through ${escapeHtml(r.name)} <span class="sub">· ${escapeHtml(r.address)}</span>`);
+      }
+      // shown only when true (the last round trip was accepted); a rejected key is the headline instead
+      if (last && last.ok && isLaptopReachable) lines.push(`<span class="sync-paired">Paired with this laptop</span>`);
+      return lines.map(l => `<div class="sync-meta-line">${l}</div>`).join("");
+    }
+
+    function setSyncDetailsOpen(open) {
+      const toggle = document.getElementById("syncDetailsToggle");
+      const body = document.getElementById("syncDetails");
+      if (!toggle || !body) return;
+      body.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+
+    function toggleSyncDetails() {
+      const body = document.getElementById("syncDetails");
+      if (!body) return;
+      playClickSound();
+      setSyncDetailsOpen(body.hidden);
     }
 
     // Native reports routes it never started as "skipped_*" (skipped_no_vpn: Tailscale address while
@@ -9654,7 +9854,13 @@ var HuntCore = (() => {
       setHtmlIfChanged(card, syncStatusCardHtml(model));
       setAttrIfChanged(card, "data-tone", model.phase === "ok" || model.phase === "pending" ? "ok" : model.phase === "attention" ? "attention" : "neutral");
       setTextIfChanged(document.getElementById("syncNextTry"), nextTryText());
+      setHtmlIfChanged(document.getElementById("syncDetailLines"), syncDetailLinesHtml(model));
       setHtmlIfChanged(document.getElementById("syncRoutePills"), routePillsHtml());
+      // Details open by themselves when sync stops being healthy (and on a first open in that state);
+      // they never close under the user's hands.
+      const healthyNow = isSyncHealthy(model.phase) || model.phase === "syncing" || (model.phase === "connecting" && !!getLaptopBaseUrl());
+      if (!healthyNow && syncSheetUi.wasHealthy !== false) setSyncDetailsOpen(true);
+      syncSheetUi.wasHealthy = healthyNow;
       const input = document.getElementById("modalLaptopUrl");
       const url = getLaptopBaseUrl();
       if (input && !syncSheetUi.urlDirty && document.activeElement !== input && input.value !== url) input.value = url;
@@ -9662,7 +9868,7 @@ var HuntCore = (() => {
       const btn = document.getElementById("syncNowBtn");
       const running = !!manualSyncPromise;
       if (btn) {
-        setHtmlIfChanged(btn, running ? `<span class="spinner" aria-hidden="true"></span><span>Syncing…</span>` : `<span aria-hidden="true">↻</span><span>Sync Now</span>`);
+        setHtmlIfChanged(btn, running ? `<span class="spinner" aria-hidden="true"></span><span>Syncing…</span>` : `<span aria-hidden="true">↻</span><span>Sync now</span>`);
         if (btn.disabled !== running) btn.disabled = running;
         setAttrIfChanged(btn, "aria-busy", running ? "true" : "false");
       }
@@ -9863,8 +10069,8 @@ var HuntCore = (() => {
       showSheet("newHabit", `
           ${sheetHeaderHtml("New Habit")}
 
-          <input id="newHabitTitleInput" class="sheet-input" placeholder="e.g. Read 20 pages, Review flashcards..." aria-label="Habit title" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveNewHabit()" />
-          <textarea maxlength="20000" id="newHabitNotesInput" class="sheet-input" rows="2" placeholder="Optional description copied to each day's task..." aria-label="Habit description" onkeydown="if(isSubmitKey(event)) saveNewHabit()"></textarea>
+          <input id="newHabitTitleInput" class="sheet-input" placeholder="Habit name, e.g. Read 20 pages" aria-label="Habit name" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveNewHabit()" />
+          <textarea maxlength="20000" id="newHabitNotesInput" class="sheet-input" rows="2" placeholder="Notes (optional)" aria-label="Habit notes" onkeydown="if(isSubmitKey(event)) saveNewHabit()"></textarea>
 
           <div class="sheet-label">Kind</div>
           <div class="sheet-pill-group" role="radiogroup" aria-label="Habit Kind">
@@ -9881,7 +10087,7 @@ var HuntCore = (() => {
           <div class="sheet-label">Frequency</div>
           <div id="habitFrequencyPicker">${habitFrequencyPickerHtml()}</div>
 
-          <div class="sheet-label">Assign to Quest</div>
+          <div class="sheet-label">Quest</div>
           <div class="sheet-pill-group" role="group" aria-label="Habit quest">
             ${activeQuests.map(q => `
               <button class="sheet-pill ${selectedHabitQuestId === q.id ? 'selected' : ''}" aria-pressed="${selectedHabitQuestId === q.id}" onclick="selectPill(this);selectedHabitQuestId=${jsArg(q.id)};">
@@ -9896,9 +10102,7 @@ var HuntCore = (() => {
           </div>
 
           <div class="sheet-actions single">
-            <button class="pressable" onclick="saveNewHabit()" style="width:100%;height:var(--touch-min);border-radius:14px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">
-              + Add Habit
-            </button>
+            <button class="sheet-primary-btn pressable" onclick="saveNewHabit()">Add Habit</button>
           </div>
       `);
       focusFieldSoon("newHabitTitleInput");
@@ -9983,8 +10187,8 @@ var HuntCore = (() => {
     // reminders, the Quest, Skip today, Delete and Save (saveHabitEdits). Call startHabitEdit(h) first.
     function habitEditorHtml(h) {
       return `
-          <input id="editHabitTitleInput" class="sheet-input" value="${escapeHtml(h.title)}" aria-label="Habit title" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveHabitEdits(${jsArg(h.id)})" />
-          <textarea maxlength="20000" id="editHabitNotesInput" class="sheet-input" rows="2" placeholder="Optional default notes..." aria-label="Habit notes">${escapeHtml(h.notes || "")}</textarea>
+          <input id="editHabitTitleInput" class="sheet-input" value="${escapeHtml(h.title)}" aria-label="Habit name" enterkeyhint="done" onkeydown="if(isSubmitKey(event)) saveHabitEdits(${jsArg(h.id)})" />
+          <textarea maxlength="20000" id="editHabitNotesInput" class="sheet-input" rows="2" placeholder="Add notes..." aria-label="Habit notes">${escapeHtml(h.notes || "")}</textarea>
 
           <div class="sheet-label">Kind</div>
           <div style="font-size:13px;color:var(--text-2);margin-bottom:6px;">${escapeHtml(HuntCore.habitKindRules(h).label)}</div>
@@ -10001,7 +10205,7 @@ var HuntCore = (() => {
           <div class="sheet-label">Reminders · on scheduled days still open</div>
           <div id="habitReminderField" role="group" aria-label="Habit reminders">${habitReminderFieldHtml(h)}</div>
 
-          <div class="sheet-label">Assigned Quest</div>
+          <div class="sheet-label">Quest</div>
           <div class="sheet-pill-group" role="group" aria-label="Habit quest">
             ${activeQuestsList().map(q => `
               <button class="sheet-pill ${selectedHabitQuestId === q.id ? 'selected' : ''}" aria-pressed="${selectedHabitQuestId === q.id}" onclick="selectPill(this);selectedHabitQuestId=${jsArg(q.id)};">
@@ -10018,8 +10222,8 @@ var HuntCore = (() => {
           ${habitSkipTodayHtml(h)}
 
           <div class="sheet-footer-row" style="margin-top:8px;">
-            <button class="danger-outline-btn" onclick="deleteHabitItem(${jsArg(h.id)})">Delete Habit</button>
-            <button class="pressable" onclick="saveHabitEdits(${jsArg(h.id)})" style="height:var(--touch-min);padding:0 22px;border-radius:12px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:13px;cursor:pointer;">Save</button>
+            <button class="text-action danger-text" onclick="deleteHabitItem(${jsArg(h.id)})" aria-label="Delete Habit">Delete</button>
+            <button class="sheet-primary-btn pressable" onclick="saveHabitEdits(${jsArg(h.id)})">Save changes</button>
           </div>`;
     }
 
@@ -10112,8 +10316,8 @@ var HuntCore = (() => {
                   <div style="font-size:12px;color:var(--muted);margin-top:-2px;">Ended ${escapeHtml(HuntCore.habitEndDateLabel(h.endDate, todayKey))} · ${escapeHtml(q ? q.title : "Other work")}</div>
                   <div class="queue-item-sub" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
                     <ul class="habit-strip" aria-label="Last 7 days">${habitStripHtml(h.endDate, outcomeOn, hex, todayKey)}</ul>
-                    ${streak > 0 ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums;" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>` : ""}
-                    ${rate !== null ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;" aria-label="Success Rate ${rate}">${rate}</span>` : ""}
+                    ${streak > 0 ? `<span style="font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>` : ""}
+                    ${rate !== null ? `<span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;" aria-label="Success Rate ${rate}">${rate}</span>` : ""}
                   </div>
                 </div>
                 <div class="queue-item-right">
@@ -10670,8 +10874,10 @@ var HuntCore = (() => {
       return `<span class="stable-slot">${cells.join("")}</span>`;
     }
 
-    // Streak and Success Rate keep their width when empty or growing ("0%" -> "100%").
-    const STAT_SLOT = "display:inline-block;min-width:4ch;text-align:right;font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;";
+    // Streak and Success Rate keep their width when empty or growing ("0%" -> "100%"). 5ch, not
+    // 4: in the body face a "%" or a "w" is wider than a digit, so "100%" overflowed a 4ch slot
+    // and a Slip that took the rate from 100% to 75% shifted the week strip beside it.
+    const STAT_SLOT = "display:inline-block;min-width:5ch;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;";
 
     function avoidMarkHtml(slipped) {
       return `<span class="task-check-ring avoid-mark ${slipped ? "slipped" : ""}" style="margin-top:2px;" aria-hidden="true">${SVG_SHIELD}</span>`;
@@ -10757,9 +10963,7 @@ var HuntCore = (() => {
           <div class="sheet-label">${escapeHtml(h.title)} · target ${escapeHtml(formatCountAmount(countTargetOf(h)))}${h.unit ? " " + escapeHtml(h.unit) : ""}</div>
           <input id="habitAmountInput" class="sheet-input" inputmode="decimal" enterkeyhint="done" value="${escapeHtml(formatCountAmount(habitDayAmount(t)))}" aria-label="Today's total for ${escapeHtml(h.title)}" onkeydown="if(isSubmitKey(event)) saveHabitAmount(${jsArg(h.id)})" />
           <div class="sheet-actions single">
-            <button class="pressable" data-action="save-habit-amount" onclick="saveHabitAmount(${jsArg(h.id)})" style="width:100%;height:var(--touch-min);border-radius:14px;border:none;background:var(--cyan);color:rgb(var(--c-on-accent));font-family:var(--font-display);font-weight:700;font-size:14px;cursor:pointer;">
-              Set total
-            </button>
+            <button class="sheet-primary-btn pressable" data-action="save-habit-amount" onclick="saveHabitAmount(${jsArg(h.id)})">Set total</button>
           </div>
       `);
       focusFieldSoon("habitAmountInput");
@@ -10803,8 +11007,18 @@ var HuntCore = (() => {
       return frequency.type === "everyDay" ? "Daily" : habitFrequencyLabel(frequency);
     }
 
+    // Time already logged on a task, as words ("50m logged"): a clock beside a Start button reads as a
+    // countdown. A session running on the task shows its live clock on the play button instead.
+    function loggedLabelHtml(task, isRunningHere) {
+      const label = isRunningHere ? "" : HuntCore.formatLoggedTime(task.accumulatedSeconds || 0);
+      return label ? `<span class="logged-label">${escapeHtml(label)} logged</span>` : "";
+    }
+
     // Render Compact Queue Row Card (#02+)
-    function renderCompactQueueCard(task) {
+    // opts.inQuest: the row sits inside its own Quest's card, which already names and colours the
+    // quest, so the row repeats neither.
+    function renderCompactQueueCard(task, opts) {
+      const inQuest = !!(opts && opts.inQuest);
       const q = state.quests.find(x => x.id === task.questId);
       const hex = ACCENT_HEX[q ? q.accentColor : "slate"];
       const af = state.activeFocus;
@@ -10815,6 +11029,17 @@ var HuntCore = (() => {
       const countHabit = habitOfTaskByKind(task, "count");
       // An Avoid Habit's day reads "Kept so far" and logs a Slip from its own labelled button, never a tick.
       const avoidHabit = habitOfTaskByKind(task, "avoid");
+      const subHtml = [
+        inQuest ? "" : `<span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
+                <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
+                <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
+              </span>`,
+        task.habitId ? `<span class="meta-badge">${escapeHtml(habitBadgeLabel(task))}</span>` : "",
+        countHabit ? `<span class="count-progress">${escapeHtml(countProgressLabel(countHabit, habitDayAmount(task)))}</span>` : "",
+        avoidHabit ? `<span class="count-progress">${escapeHtml(avoidDayLabel(habitDaySlips(task)))}</span>` : "",
+        checklistBadgeHtml(task),
+        loggedLabelHtml(task, isRunningHere)
+      ].filter(Boolean).join("\n              ");
 
       return `
         <div class="queue-item-card" data-flip-task-id="${escapeHtml(task.id)}">
@@ -10825,27 +11050,18 @@ var HuntCore = (() => {
             ${SVG_CHECK}
           </button>`}
 
-          <div class="queue-item-body" role="button" tabindex="0" onclick="initializeFocus(${jsArg(task.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();initializeFocus(${jsArg(task.id)})}">
+          <div class="queue-item-body" role="button" tabindex="0" aria-label="Edit Task ${title}" onclick="openTaskInspectorSheet(${jsArg(task.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaskInspectorSheet(${jsArg(task.id)})}">
             <div class="queue-item-title">${title}</div>
             ${task.notes ? `<div style="font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(task.notes)}</div>` : ""}
-            <div class="queue-item-sub">
-              <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
-                <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
-                <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
-              </span>
-              ${task.habitId ? `<span style="font-size:10px;color:var(--dim);padding:1px 6px;border-radius:999px;border:1px solid var(--border);flex-shrink:0;">${escapeHtml(habitBadgeLabel(task))}</span>` : ""}
-              ${countHabit ? `<span class="count-progress">${escapeHtml(countProgressLabel(countHabit, habitDayAmount(task)))}</span>` : ""}
-              ${avoidHabit ? `<span class="count-progress">${escapeHtml(avoidDayLabel(habitDaySlips(task)))}</span>` : ""}
-              ${checklistBadgeHtml(task)}
-            </div>
+            ${subHtml ? `<div class="queue-item-sub">${subHtml}</div>` : ""}
           </div>
 
           <div class="queue-item-right">
             ${avoidHabit && !isRunningHere ? avoidSlipButtonHtml(avoidHabit, habitDaySlips(task)) : `<button class="mini-play-btn" onclick="initializeFocus(${jsArg(task.id)})" aria-label="${isRunningHere ? "Open focus on" : "Start focus on"} ${title}">
-              ${totalSec > 0 || isRunningHere ? `<span data-task-timer="${escapeHtml(task.id)}" data-prefix="">${formatChrono(totalSec)}</span>` : ""}
+              ${isRunningHere ? `<span data-task-timer="${escapeHtml(task.id)}" data-prefix="">${formatChrono(totalSec)}</span>` : ""}
               ${SVG_PLAY}
             </button>`}
-            <button class="more-dots-btn" onclick="openTaskInspectorSheet(${jsArg(task.id)})" aria-label="Task options for ${title}">
+            <button class="more-dots-btn" onclick="openTaskInspectorSheet(${jsArg(task.id)})" aria-label="More for ${title}">
               ${SVG_MORE}
             </button>
           </div>
@@ -10853,7 +11069,8 @@ var HuntCore = (() => {
       `;
     }
 
-    function renderCompletedCard(t, showTime) {
+    function renderCompletedCard(t, showTime, opts) {
+      const inQuest = !!(opts && opts.inQuest);
       const q = state.quests.find(x => x.id === t.questId);
       const hex = ACCENT_HEX[q ? q.accentColor : "slate"] || ACCENT_HEX.slate;
       const fresh = justCompletedTaskId === t.id;
@@ -10865,10 +11082,10 @@ var HuntCore = (() => {
           <button class="task-check-ring done" style="background:${hex};" onclick="reopenTaskDirect(${jsArg(t.id)})" aria-label="Reopen ${title}">${SVG_CHECK}</button>
           <div class="queue-item-body">
             <div class="queue-item-title" style="text-decoration:line-through;color:var(--muted);">${title}</div>
-            <div class="queue-item-sub">
-              <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
-              ${showTime && t.accumulatedSeconds > 0 ? `<span style="font-family:var(--font-mono);flex-shrink:0;font-variant-numeric:tabular-nums;">· ${formatChrono(t.accumulatedSeconds)}</span>` : ""}
-            </div>
+            ${inQuest && !(showTime && t.accumulatedSeconds > 0) ? "" : `<div class="queue-item-sub">
+              ${inQuest ? "" : `<span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>`}
+              ${showTime && t.accumulatedSeconds > 0 ? `<span class="logged-label">${inQuest ? "" : "· "}${escapeHtml(HuntCore.formatLoggedTime(t.accumulatedSeconds))} logged</span>` : ""}
+            </div>`}
           </div>
           <button class="completed-delete-btn" onclick="deleteTaskItem(${jsArg(t.id)})" aria-label="Delete completed task ${title}">${SVG_TRASH}</button>
         </div>
@@ -11186,7 +11403,7 @@ var HuntCore = (() => {
             <div style="min-width:0;flex:1;">
               <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
                 <span style="font-size:12px;font-weight:600;color:var(--white);">${escapeHtml(c.label)}</span>
-                <span style="font-size:11px;color:var(--dim);">${escapeHtml(c.principle)}</span>
+                <span style="font-size:12px;color:var(--dim);">${escapeHtml(c.principle)}</span>
               </div>
               <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-top:3px;overflow-wrap:anywhere;">${escapeHtml(c.detail)}</div>
             </div>
@@ -11245,7 +11462,7 @@ var HuntCore = (() => {
       if (!title) {
         const el = document.getElementById("guideTaskTitleInput");
         if (el) el.focus();
-        showToast("Enter a task title first");
+        showToast("Give the Task a name first");
         return;
       }
       playCompleteSound();
@@ -11269,7 +11486,7 @@ var HuntCore = (() => {
       guideTaskTitle = "";
       guideTaskNotes = "";
       commitLocalChange();
-      showToast("Added to today's queue");
+      showToast("Task added to Today");
     }
 
     function saveGuideQuest() {
@@ -11278,7 +11495,7 @@ var HuntCore = (() => {
       if (!title) {
         const el = document.getElementById("guideQuestTitleInput");
         if (el) el.focus();
-        showToast("Enter a Quest title first");
+        showToast("Give the Quest a name first");
         return;
       }
       if (!Number.isFinite(hrs) || hrs < 1 || hrs > 100) {
@@ -11361,7 +11578,7 @@ var HuntCore = (() => {
         bodyHtml = `<div class="guide-principles-grid">${renderPrincipleCardsHtml(GUIDE_QUEST_PRINCIPLES)}</div>` + `
           <button class="guide-entry-btn pressable" onclick="switchGuideTab('tasks')">
             <div>
-              <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--white);">Next: Crafting Tasks</div>
+              <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--white);">Next: writing Tasks</div>
               <div style="font-size:12px;color:var(--muted);margin-top:2px;">Why concrete verbs and 20–90m sizing beat procrastination</div>
             </div>
             <span style="color:var(--cyan);font-size:16px;font-weight:700;">→</span>
@@ -11444,7 +11661,7 @@ var HuntCore = (() => {
                 <div class="guide-sharpen-row">
                   <div style="min-width:0;flex:1;">
                     <div style="font-size:13px;font-weight:600;color:var(--white);overflow-wrap:anywhere;">${escapeHtml(item.title)}</div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;">${escapeHtml(item.tip)}</div>
+                    <div style="font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;">${escapeHtml(item.tip)}</div>
                   </div>
                   <button class="sync-chip pressable" style="flex-shrink:0;" onclick="loadTaskIntoGuideTester(${jsArg(item.id)})">Test</button>
                 </div>
@@ -11468,14 +11685,14 @@ var HuntCore = (() => {
             <div class="guide-workshop-split">
               <div>
             ${guideLabMode === "task" ? `
-              <label class="sheet-label" for="guideTaskTitleInput">Task Title</label>
+              <label class="sheet-label" for="guideTaskTitleInput">Task name</label>
               <input id="guideTaskTitleInput" class="sheet-input" placeholder="e.g. Draft 400 words for essay #4" value="${escapeHtml(guideTaskTitle)}" enterkeyhint="done" oninput="guideTaskTitle=this.value;updateGuideEvalLive();" onkeydown="if(isSubmitKey(event)) saveGuideTask();" />
 
-              <label class="sheet-label" for="guideTaskNotesInput">Definition of Done (Optional Notes)</label>
+              <label class="sheet-label" for="guideTaskNotesInput">Notes: what done looks like (optional)</label>
               <textarea maxlength="20000" id="guideTaskNotesInput" class="sheet-input" rows="2" placeholder="What does finished look like for this bout?" oninput="guideTaskNotes=this.value;updateGuideEvalLive();">${escapeHtml(guideTaskNotes)}</textarea>
 
-              <div class="sheet-label">Assign to Quest</div>
-              <div class="sheet-pill-group" role="group" aria-label="Assign to Quest" style="margin-bottom:14px;">
+              <div class="sheet-label">Quest</div>
+              <div class="sheet-pill-group" role="group" aria-label="Quest" style="margin-bottom:14px;">
                 ${activeQuestsList().map(q => {
                   const sel = chosenQuestId === q.id;
                   const hex = ACCENT_HEX[q.accentColor] || ACCENT_HEX.slate;
@@ -11484,25 +11701,25 @@ var HuntCore = (() => {
                 <button class="sheet-pill ${chosenQuestId === null ? "selected" : ""}" aria-pressed="${chosenQuestId === null}" onclick="playClickSound();guideTaskQuestId=null;renderApp();"><span style="width:8px;height:8px;border-radius:50%;background:var(--slate);flex-shrink:0;"></span><span>Other</span></button>
               </div>
 
-              <button class="guide-action-btn pressable" onclick="saveGuideTask()">+ Add to Today's Queue</button>
+              <button class="guide-action-btn pressable" onclick="saveGuideTask()">Add to Today</button>
             ` : `
-              <label class="sheet-label" for="guideQuestTitleInput">Quest Title</label>
+              <label class="sheet-label" for="guideQuestTitleInput">Quest name</label>
               <input id="guideQuestTitleInput" class="sheet-input" placeholder="e.g. Ship v1 of my audio plugin" value="${escapeHtml(guideQuestTitle)}" enterkeyhint="done" oninput="guideQuestTitle=this.value;updateGuideEvalLive();" onkeydown="if(isSubmitKey(event)) saveGuideQuest();" />
 
               <label class="sheet-label" for="guideQuestDescInput">Why it matters &amp; what moves it forward</label>
               <textarea maxlength="20000" id="guideQuestDescInput" class="sheet-input" rows="2" placeholder="Core milestones and why this pursuit matters..." oninput="guideQuestDesc=this.value;updateGuideEvalLive();">${escapeHtml(guideQuestDesc)}</textarea>
 
-              <label class="sheet-label" for="guideQuestHoursInput">Weekly Target Hours</label>
+              <label class="sheet-label" for="guideQuestHoursInput">Weekly hours</label>
               <input id="guideQuestHoursInput" type="number" inputmode="numeric" min="1" max="100" class="sheet-input" value="${escapeHtml(guideQuestHours)}" enterkeyhint="done" oninput="guideQuestHours=this.value;updateGuideEvalLive();" onkeydown="if(isSubmitKey(event)) saveGuideQuest();" />
 
-              <div class="sheet-label">Accent Color</div>
+              <div class="sheet-label">Color</div>
               <div class="sheet-pill-group" role="group" aria-label="Quest accent color" style="margin-bottom:14px;">
                 ${QUEST_COLOR_KEYS.map(col => `
                   <button class="sheet-pill ${guideQuestColor === col ? "selected" : ""}" aria-pressed="${guideQuestColor === col}" onclick="playClickSound();guideQuestColor=${jsArg(col)};renderApp();"><span style="width:9px;height:9px;border-radius:50%;background:${ACCENT_HEX[col]};flex-shrink:0;"></span><span style="text-transform:capitalize;">${col}</span></button>
                 `).join("")}
               </div>
 
-              <button class="guide-action-btn pressable" onclick="saveGuideQuest()">+ Create Quest</button>
+              <button class="guide-action-btn pressable" onclick="saveGuideQuest()">Create Quest</button>
             `}
               </div>
 
@@ -11536,7 +11753,6 @@ var HuntCore = (() => {
       const activeQuests = activeQuestsList();
       if (filterQuestId !== "ALL" && !activeQuests.some(q => q.id === filterQuestId)) filterQuestId = "ALL";
       updateHeaderStatus();
-      appVersionLabel();
       const topHeader = document.getElementById("topHeader");
       const fabBtn = document.getElementById("fabBtn");
       const container = document.getElementById("mainContainer");
@@ -11545,11 +11761,15 @@ var HuntCore = (() => {
       lastRenderedDateKey = todayKey;
       const prevStrip = container.querySelector(".chip-strip");
       const chipScrollLeft = prevStrip ? prevStrip.scrollLeft : 0;
+      const prevPlanStrip = container.querySelector(".plan-strip");
+      const planScrollLeft = prevPlanStrip ? prevPlanStrip.scrollLeft : 0;
       const focused = document.activeElement;
       const focusKey = focused && container.contains(focused) ? focusKeyOf(focused) : null;
 
       if (topHeader) topHeader.style.display = activeView === "focus" ? "none" : "flex";
-      if (fabBtn) fabBtn.style.display = (activeView === "command" || activeView === "plan") ? "inline-flex" : "none";
+      // One primary per view: the first-run card on Today already offers New Task, so the FAB waits.
+      const cleanSlate = activeView === "command" && !state.tasks.length && !activeQuests.length;
+      if (fabBtn) fabBtn.style.display = (activeView === "command" || activeView === "plan") && !cleanSlate ? "inline-flex" : "none";
       setAttrIfChanged(document.body, "data-view", activeView); // toast position (above the FAB or not)
 
       const last7Keys = new Set();
@@ -11620,17 +11840,18 @@ var HuntCore = (() => {
                   </span>
                   ${checklistBadgeHtml(heroTask)}
                 </div>
-                <button class="more-dots-btn" onclick="openTaskInspectorSheet(${jsArg(heroTask.id)})" aria-label="Task options for ${escapeHtml(heroTask.title)}">${SVG_MORE}</button>
+                <button class="more-dots-btn" onclick="openTaskInspectorSheet(${jsArg(heroTask.id)})" aria-label="More for ${escapeHtml(heroTask.title)}">${SVG_MORE}</button>
               </div>
 
-              <h2 class="spotlight-title" role="button" tabindex="0" onclick="initializeFocus(${jsArg(heroTask.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();initializeFocus(${jsArg(heroTask.id)})}">${escapeHtml(heroTask.title)}</h2>
+              <h2 class="spotlight-title" role="button" tabindex="0" aria-label="Edit Task ${escapeHtml(heroTask.title)}" onclick="openTaskInspectorSheet(${jsArg(heroTask.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaskInspectorSheet(${jsArg(heroTask.id)})}">${escapeHtml(heroTask.title)}</h2>
               ${heroTask.notes ? `<p class="spotlight-notes">${escapeHtml(heroTask.notes)}</p>` : ""}
+              ${!isRunningHero && hSec > 0 ? `<p class="spotlight-logged">${escapeHtml(HuntCore.formatLoggedTime(hSec))} logged</p>` : ""}
 
               <div class="spotlight-actions">
                 <button class="btn-primary-focus pressable" style="background:${hHex};" onclick="initializeFocus(${jsArg(heroTask.id)})">
                   ${SVG_PLAY}
                   <span>${isRunningHero ? "Open focus" : "Start focus"}</span>
-                  ${hSec > 0 || isRunningHero ? `<span style="font-family:var(--font-mono);font-size:12px;opacity:0.8;" data-task-timer="${escapeHtml(heroTask.id)}" data-prefix="· ">· ${formatChrono(hSec)}</span>` : ""}
+                  ${isRunningHero ? `<span style="font-family:var(--font-mono);font-size:12px;opacity:0.8;" data-task-timer="${escapeHtml(heroTask.id)}" data-prefix="· ">· ${formatChrono(hSec)}</span>` : ""}
                 </button>
                 ${heroAvoid ? avoidSlipButtonHtml(heroAvoid, habitDaySlips(heroTask)) : `<button class="btn-complete-circle pressable" onclick="completeTaskDirect(${jsArg(heroTask.id)})" aria-label="Complete ${escapeHtml(heroTask.title)}">
                   ${SVG_CHECK}
@@ -11648,15 +11869,15 @@ var HuntCore = (() => {
               <h1 class="hero-title">Today</h1>
             </div>
 
-            <button type="button" class="hero-stats-pill pressable" onclick="switchView('telemetry')" aria-label="Open weekly review: ${formatTelemetryDuration(todayQuestSec, '0.0h')} today, ${formatTelemetryDuration(weekQuestSec, '0.0h')} of ${totalTargetHrs} weekly hours">
+            <button type="button" class="hero-stats-pill pressable" onclick="switchView('telemetry')" aria-label="Open review: ${formatTelemetryDuration(todayQuestSec, '0.0h')} today, ${formatTelemetryDuration(weekQuestSec, '0.0h')} of ${totalTargetHrs}h in the last 7 days">
               <div style="display:flex;align-items:baseline;gap:4px;">
                 <span class="display-figure" style="font-size:20px;font-weight:700;color:var(--white);">${figureHtml(formatTelemetryDuration(todayQuestSec, "0.0h"))}</span>
-                <span style="font-size:11px;color:var(--muted);">today</span>
+                <span style="font-size:12px;color:var(--muted);">today</span>
               </div>
               <div style="height:4px;width:100%;background:rgb(var(--c-ink) / 0.08);border-radius:999px;overflow:hidden;margin:5px 0 4px;">
                 <div style="height:100%;width:${weekPct}%;background:var(--cyan);border-radius:999px;"></div>
               </div>
-              <div style="font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums;">${formatTelemetryDuration(weekQuestSec, "0.0h")} / ${totalTargetHrs}h wk <span aria-hidden="true" style="color:var(--cyan);font-weight:700;">›</span></div>
+              <div style="font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;">${formatTelemetryDuration(weekQuestSec, "0.0h")}${totalTargetHrs > 0 ? ` of ${totalTargetHrs}h` : ""} · last 7 days <span aria-hidden="true" style="color:var(--cyan);font-weight:700;">›</span></div>
             </button>
           </div>
 
@@ -11696,21 +11917,21 @@ var HuntCore = (() => {
 
               ${questQueue.length === 0 ? (
                 filterQuest
-                  ? emptyCardHtml("Nothing open in " + filterQuest.title, "Add the next step for this quest, or look at everything.", [
-                      { label: "+ Add a step", onclick: `openNewTaskSheet(${jsArg(filterQuest.id)})` },
-                      { label: "Show all quests", onclick: "filterQuestId='ALL';renderApp();" }
+                  ? emptyCardHtml("Nothing open in " + filterQuest.title, "Add the next Task for this Quest, or look at everything.", [
+                      { label: "Add Task", primary: true, onclick: `openNewTaskSheet(${jsArg(filterQuest.id)})` },
+                      { label: "Show all Quests", onclick: "filterQuestId='ALL';renderApp();" }
                     ])
                   : (!state.tasks.length && !activeQuests.length)
                     ? emptyCardHtml("A clean slate", "Add the one task that matters most today. Quests group bigger goals and track their weekly hours.", [
-                        { label: "+ New Task", onclick: "openNewTaskSheet()" },
+                        { label: "New Task", primary: true, onclick: "openNewTaskSheet()" },
                         { label: "New Quest", onclick: "openNewQuestSheet()" }
                       ])
                     : !activeQuests.length
-                      ? emptyCardHtml("No quest work queued", "Create a quest to give your most important work a home.", [
-                          { label: "New Quest", onclick: "openNewQuestSheet()" }
+                      ? emptyCardHtml("No Quest work queued", "A Quest gives your most important work a home and a weekly hour target.", [
+                          { label: "New Quest", primary: true, onclick: "openNewQuestSheet()" }
                         ])
-                      : emptyCardHtml("Your Quest queue is clear", "Queue the next step of a quest to see it here as #1.", [
-                          { label: "+ New Task", onclick: "openNewTaskSheet()" }
+                      : emptyCardHtml("Your Quest queue is clear", "Add the next Task of a Quest and it shows here as Next up.", [
+                          { label: "New Task", primary: true, onclick: "openNewTaskSheet()" }
                         ])
               ) : ""}
 
@@ -11737,7 +11958,7 @@ var HuntCore = (() => {
             <div class="today-pane today-timeline-pane ${homeSubTab === 'timeline' ? 'is-active' : ''}">
               <div class="today-timeline-tablet-head">
                 <span>Today's Timeline</span>
-                <span style="font-family:var(--font-mono);color:var(--dim);text-transform:none;letter-spacing:0;">${todayLogs.length} session${todayLogs.length === 1 ? "" : "s"}</span>
+                <span style="color:var(--dim);text-transform:none;letter-spacing:0;">${todayLogs.length} session${todayLogs.length === 1 ? "" : "s"}</span>
               </div>
               ${renderTimelineHtml(todayLogs, activeTaskObj, af, liveDelta)}
             </div>
@@ -11749,8 +11970,11 @@ var HuntCore = (() => {
       // VIEW 2: PLAN THE WEEK
       // =====================================================================
       else if (activeView === "plan") {
+        // The window starts at today (planDayOffset 0) and runs forward: today + the next 6 days on a
+        // phone's strip, today + the next 4 on the tablet board. ‹ › page it; earlier days are a page back.
+        const planSpan = isTabletPlanBoard() ? PLAN_BOARD_DAYS : PLAN_STRIP_DAYS;
         const cols = [];
-        for (let i = -2; i <= 2; i++) {
+        for (let i = 0; i < planSpan; i++) {
           const dk = dayKeyOffset(planDayOffset + i, now);
           const d = noonOfDateKey(dk);
           cols.push({
@@ -11763,9 +11987,15 @@ var HuntCore = (() => {
           });
         }
         if (!cols.some(c => c.dateKey === selectedPlanDateKey)) {
-          selectedPlanDateKey = cols[2].dateKey;
+          selectedPlanDateKey = cols[0].dateKey;
         }
-        const activeCol = cols.find(c => c.dateKey === selectedPlanDateKey) || cols[2];
+        const activeCol = cols.find(c => c.dateKey === selectedPlanDateKey) || cols[0];
+        const planStepsHtml = `
+              <div class="step-chip-row">
+                <button class="sync-chip step-chip" aria-label="Earlier days" onclick="stepPlanWindow(${jsArg(-planSpan)})">‹</button>
+                <button class="sync-chip step-chip" onclick="stepPlanWindow(0)">Today</button>
+                <button class="sync-chip step-chip" aria-label="Later days" onclick="stepPlanWindow(${jsArg(planSpan)})">›</button>
+              </div>`;
         const dayTasks = state.tasks
           .filter(t => planColumnKey(t, todayKey) === activeCol.dateKey)
           .sort(compareRank);
@@ -11779,11 +12009,7 @@ var HuntCore = (() => {
                 <div class="hero-eyebrow">${activeCol.monthYear}</div>
                 <h1 class="hero-title">Plan the week</h1>
               </div>
-              <div class="step-chip-row">
-                <button class="sync-chip step-chip" aria-label="Previous day" onclick="planDayOffset--;selectedPlanDateKey=dayKeyOffset(planDayOffset);renderApp();">‹</button>
-                <button class="sync-chip step-chip" onclick="planDayOffset=0;selectedPlanDateKey=toLocalDateKey();renderApp();">Today</button>
-                <button class="sync-chip step-chip" aria-label="Next day" onclick="planDayOffset++;selectedPlanDateKey=dayKeyOffset(planDayOffset);renderApp();">›</button>
-              </div>
+${planStepsHtml}
             </div>
 
             <div class="plan-board-grid">
@@ -11800,7 +12026,7 @@ var HuntCore = (() => {
                     <button class="plan-day-card pressable ${isSel ? 'active' : ''} ${c.isToday ? 'today-mark' : ''}" aria-pressed="${isSel}" aria-label="${escapeHtml(c.fullLabel)}${c.isToday ? ", today" : ""}, ${cnt} open" onclick="selectedPlanDateKey=${jsArg(c.dateKey)};renderApp();">
                       <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.06em * var(--label-track));text-transform:var(--label-case);color:${c.isToday ? 'var(--amber)' : 'var(--muted)'};">${c.weekday}${c.isToday ? ' · Today' : ''}</span>
                       <span style="font-family:var(--font-display);font-size:22px;font-weight:700;margin:4px 0;color:var(--white);">${c.dayNum}</span>
-                      <span style="font-size:11px;color:var(--dim);">${cnt} open${colDone.length ? ' · ' + colDone.length + ' done' : ''}</span>
+                      <span style="font-size:12px;color:var(--dim);">${cnt} open${colDone.length ? ' · ' + colDone.length + ' done' : ''}</span>
                     </button>
                     <div class="plan-col-tasks">
                       ${colPending.length === 0 && colDone.length === 0 ? `<div class="plan-col-empty">Nothing planned</div>` : ""}
@@ -11808,7 +12034,7 @@ var HuntCore = (() => {
                       ${colDone.length > 0 ? `<div class="section-header-label" style="margin:12px 0 8px 2px;">Completed (${colDone.length})</div>` : ""}
                       ${colDone.map(t => renderCompletedCard(t, false)).join("")}
                     </div>
-                    <button class="plan-col-add-btn pressable" onclick="openNewTaskSheet(undefined, ${jsArg(c.dateKey)})">+ Add for ${escapeHtml(c.weekday)}</button>
+                    <button class="plan-col-add-btn pressable" onclick="openNewTaskSheet(undefined, ${jsArg(c.dateKey)})" aria-label="Add Task for ${escapeHtml(c.fullLabel)}">Add Task</button>
                   </div>
                 `;
               }).join("")}
@@ -11821,11 +12047,7 @@ var HuntCore = (() => {
                 <div class="hero-eyebrow">${activeCol.monthYear}</div>
                 <h1 class="hero-title">Plan the week</h1>
               </div>
-              <div class="step-chip-row">
-                <button class="sync-chip step-chip" aria-label="Previous day" onclick="planDayOffset--;selectedPlanDateKey=dayKeyOffset(planDayOffset);renderApp();">‹</button>
-                <button class="sync-chip step-chip" onclick="planDayOffset=0;selectedPlanDateKey=toLocalDateKey();renderApp();">Today</button>
-                <button class="sync-chip step-chip" aria-label="Next day" onclick="planDayOffset++;selectedPlanDateKey=dayKeyOffset(planDayOffset);renderApp();">›</button>
-              </div>
+${planStepsHtml}
             </div>
 
             <div class="plan-strip">
@@ -11833,9 +12055,9 @@ var HuntCore = (() => {
                 const cnt = state.tasks.filter(t => planColumnKey(t, todayKey) === c.dateKey && t.status !== "completed").length;
                 return `
                   <button class="plan-day-card pressable ${c.dateKey === activeCol.dateKey ? 'active' : ''} ${c.isToday ? 'today-mark' : ''}" aria-pressed="${c.dateKey === activeCol.dateKey}" aria-label="${escapeHtml(c.fullLabel)}${c.isToday ? ", today" : ""}, ${cnt} open" onclick="selectedPlanDateKey=${jsArg(c.dateKey)};renderApp();">
-                    <span style="font-size:11px;font-weight:600;color:${c.isToday ? 'var(--amber)' : 'var(--muted)'};">${c.weekday}</span>
+                    <span style="font-size:12px;font-weight:600;color:${c.isToday ? 'var(--amber)' : 'var(--muted)'};">${c.isToday ? "Today" : c.weekday}</span>
                     <span style="font-family:var(--font-display);font-size:18px;font-weight:700;margin:3px 0;">${c.dayNum}</span>
-                    <span style="font-size:10px;color:var(--dim);">${cnt} open</span>
+                    <span style="font-size:12px;color:var(--dim);white-space:nowrap;">${cnt} open</span>
                   </button>
                 `;
               }).join("")}
@@ -11845,8 +12067,8 @@ var HuntCore = (() => {
 
             ${pendingDay.length === 0 && completedDay.length === 0 ? emptyCardHtml(
               "Nothing planned for " + activeCol.weekday,
-              activeCol.isToday ? "Add what you want to get done today." : "Plan ahead: tasks added here are scheduled for this day.",
-              [{ label: "+ Add for " + activeCol.weekday, onclick: `openNewTaskSheet(undefined, ${jsArg(activeCol.dateKey)})` }]
+              activeCol.isToday ? "Add what you want to get done today." : "A Task added here waits for this day, then shows up in Today.",
+              [{ label: "Add Task", primary: true, onclick: `openNewTaskSheet(undefined, ${jsArg(activeCol.dateKey)})` }]
             ) : ""}
 
             ${pendingDay.map(t => renderCompactQueueCard(t)).join("")}
@@ -11879,6 +12101,7 @@ var HuntCore = (() => {
                   <h2 class="focus-task-title" style="margin-top:10px;">${escapeHtml(topTask.title)}</h2>
                   <!-- the clock at rest: the running clock, dimmed, at what this task has logged; starting wakes it -->
                   <div class="focus-chrono focus-chrono-idle" aria-hidden="true">${formatChrono(topTask.accumulatedSeconds || 0)}</div>
+                  <div class="focus-idle-caption" aria-hidden="true">logged so far</div>
                   <span class="sr-only">${formatChrono(topTask.accumulatedSeconds || 0)} logged so far</span>
                   <button class="btn-primary-focus pressable" style="max-width:240px;width:100%;flex:none;padding:0 24px;" onclick="initializeFocus(${jsArg(topTask.id)})">
                     ${SVG_PLAY}
@@ -11891,7 +12114,7 @@ var HuntCore = (() => {
                     ${doneToday ? `${doneToday} task${doneToday === 1 ? "" : "s"} completed today.` : "Add a task to start a focus session."}
                     ${laterCount ? ` ${laterCount} planned for later.` : ""}
                   </p>
-                  <button class="empty-action primary" onclick="openNewTaskSheet()">+ New Task</button>
+                  <button class="empty-action primary" onclick="openNewTaskSheet()">New Task</button>
                 `}
               </div>
               <div class="focus-footer">${focusSyncIndicatorHtml()}</div>
@@ -11949,7 +12172,7 @@ var HuntCore = (() => {
                 </div>
 
                 <div class="focus-notes">
-                  <textarea maxlength="20000" class="focus-notes-input" rows="2" placeholder="Tap to add session notes..." aria-label="Session notes" oninput="draftTaskField(${jsArg(activeTaskObj.id)}, 'notes', this.value)" onchange="saveTaskText(${jsArg(activeTaskObj.id)}, 'notes', this.value)">${escapeHtml(activeTaskObj.notes || "")}</textarea>
+                  <textarea maxlength="20000" class="focus-notes-input" rows="2" placeholder="Add notes..." aria-label="Notes" oninput="draftTaskField(${jsArg(activeTaskObj.id)}, 'notes', this.value)" onchange="saveTaskText(${jsArg(activeTaskObj.id)}, 'notes', this.value)">${escapeHtml(activeTaskObj.notes || "")}</textarea>
                 </div>
               </div>
 
@@ -12001,7 +12224,7 @@ var HuntCore = (() => {
         container.innerHTML = `
           <div class="hero-bar">
             <div>
-              <div class="hero-eyebrow">Vertical coherence</div>
+              <div class="hero-eyebrow">Goals with weekly hours</div>
               <h1 class="hero-title">Quests</h1>
             </div>
             <div class="step-chip-row">
@@ -12009,17 +12232,17 @@ var HuntCore = (() => {
                 Guide
               </button>
               <button class="sync-chip pressable" style="background:rgb(var(--c-accent) / 0.12);border-color:rgb(var(--c-accent) / 0.35);color:var(--cyan);font-weight:600;" onclick="openNewQuestSheet()">
-                + New Quest
+                New Quest
               </button>
             </div>
           </div>
 
           ${activeQuests.length === 0 ? emptyCardHtml(
-            "No quests yet",
-            "A quest groups the work that matters and tracks its weekly hours.",
+            "No Quests yet",
+            "A Quest groups the work that matters and tracks its weekly hours.",
             [
-              { label: "Create your first quest", primary: true, onclick: "openNewQuestSheet()" },
-              { label: "Read Quest Guide", onclick: "openGuideView('quests')" }
+              { label: "New Quest", primary: true, onclick: "openNewQuestSheet()" },
+              { label: "Read the guide", onclick: "openGuideView('quests')" }
             ]
           ) : `<div class="quests-grid">` + activeQuests.map(quest => {
             const hex = ACCENT_HEX[quest.accentColor] || ACCENT_HEX.slate;
@@ -12041,7 +12264,7 @@ var HuntCore = (() => {
 
                 ${quest.description ? `<p style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere;">${escapeHtml(quest.description)}</p>` : ""}
 
-                <div style="margin-top:16px;padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--bg);">
+                <div class="quest-hours">
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;">
                     <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);">Last 7 days</span>
                     <span style="font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;"><strong style="font-family:var(--font-display);font-size:18px;color:var(--white);">${formatTelemetryDuration(sec, "0.0h")}</strong> / ${Number(quest.targetWeeklyHours) || 0}h (${pct}%)</span>
@@ -12052,20 +12275,22 @@ var HuntCore = (() => {
                 </div>
 
                 <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;">
-                  <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);">Next steps (${qTasks.length})</span>
-                  <button class="text-action" onclick="openNewTaskSheet(${jsArg(quest.id)})" style="color:${hex};font-size:12px;margin:-14px -8px;" aria-label="Add a step to ${escapeHtml(quest.title)}">+ Add Step</button>
+                  <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);">Open Tasks (${qTasks.length})</span>
+                  <button class="text-action" onclick="openNewTaskSheet(${jsArg(quest.id)})" style="color:${hex};font-size:13px;margin:-14px -8px;" aria-label="Add a Task to ${escapeHtml(quest.title)}">Add Task</button>
                 </div>
 
-                ${(expandedQuestIds.has(quest.id) ? qTasks : qTasks.slice(0, QUEST_STEPS_PREVIEW)).map(t => renderCompactQueueCard(t)).join("")}
+                <div class="quest-rows">
+                ${(expandedQuestIds.has(quest.id) ? qTasks : qTasks.slice(0, QUEST_STEPS_PREVIEW)).map(t => renderCompactQueueCard(t, { inQuest: true })).join("")}
+                </div>
                 ${qTasks.length > QUEST_STEPS_PREVIEW ? `
                   <button class="show-more-btn" data-flip-key="${escapeHtml("quest-more:" + quest.id)}" onclick="toggleQuestExpanded(${jsArg(quest.id)})" aria-expanded="${expandedQuestIds.has(quest.id)}">
                     ${expandedQuestIds.has(quest.id) ? "Show less ↑" : `Show all ${qTasks.length} ↓`}
                   </button>
                 ` : ""}
-                ${qTasks.length === 0 ? `<div style="font-size:12px;color:var(--dim);padding:2px 2px 0;" data-flip-key="${escapeHtml("quest-empty:" + quest.id)}">No open steps yet.</div>` : ""}
+                ${qTasks.length === 0 ? `<div style="font-size:13px;color:var(--dim);padding:2px 2px 0;" data-flip-key="${escapeHtml("quest-empty:" + quest.id)}">No open Tasks. Add the next one to keep this Quest moving.</div>` : ""}
                 ${qCompleted.length > 0 ? `
                   <div data-flip-key="${escapeHtml("quest-done:" + quest.id)}" style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);margin:14px 0 8px;">Completed today (${qCompleted.length})</div>
-                  ${qCompleted.map(t => renderCompletedCard(t, true)).join("")}
+                  <div class="quest-rows">${qCompleted.map(t => renderCompletedCard(t, true, { inQuest: true })).join("")}</div>
                 ` : ""}
               </div>
             `;
@@ -12084,13 +12309,13 @@ var HuntCore = (() => {
                       <span style="width:9px;height:9px;margin-top:7px;border-radius:50%;background:${hex};opacity:0.65;flex-shrink:0;"></span>
                       <h3 style="font-family:var(--font-display);font-size:17px;font-weight:600;line-height:1.28;margin:0;min-width:0;color:var(--text-2);overflow-wrap:anywhere;text-wrap:balance;">${escapeHtml(quest.title)}</h3>
                     </div>
-                    <span style="flex-shrink:0;font-size:11px;font-weight:600;color:var(--emerald);padding:3px 9px;border-radius:999px;border:1px solid rgb(var(--c-success) / 0.3);background:rgb(var(--c-success) / 0.08);">✓ Completed</span>
+                    <span style="flex-shrink:0;font-size:12px;font-weight:600;color:var(--emerald);padding:3px 9px;border-radius:999px;border:1px solid rgb(var(--c-success) / 0.3);background:rgb(var(--c-success) / 0.08);">✓ Completed</span>
                   </div>
                   ${quest.description ? `<p style="font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere;">${escapeHtml(quest.description)}</p>` : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
                     <button class="sync-chip pressable" style="color:var(--dim);border-color:transparent;background:transparent;" onclick="deleteQuestItem(${jsArg(quest.id)})" aria-label="Delete quest ${escapeHtml(quest.title)}">Delete</button>
                     <div style="display:flex;align-items:center;gap:12px;">
-                      <span style="font-family:var(--font-mono);font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;">${formatTelemetryDuration(totalSec, "0.0h")} logged</span>
+                      <span style="font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;">${formatTelemetryDuration(totalSec, "0.0h")} logged</span>
                       <button class="sync-chip pressable" onclick="reopenQuestItem(${jsArg(quest.id)})" aria-label="Reopen quest ${escapeHtml(quest.title)}">Reopen</button>
                     </div>
                   </div>
@@ -12207,9 +12432,9 @@ var HuntCore = (() => {
             elapsedDays: 7,
             rangeLabel: sd.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " – " + ed.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
             heading: "Weekly review",
-            prevLabel: "Previous week",
-            nextLabel: "Next week",
-            currentLabel: "This week"
+            prevLabel: "Previous 7 days",
+            nextLabel: "Next 7 days",
+            currentLabel: "Last 7 days"
           };
         }
 
@@ -12503,6 +12728,11 @@ var HuntCore = (() => {
           }
         }
 
+        // Nothing in scope in this period: say so rather than draw cards and bars of zeros.
+        // (With All Quests chosen the session log also lists Other work, so its sessions count here.)
+        const periodEmpty = scopeSec === 0 && completedTasksCount === 0 && scopedLogs.length === 0;
+        const historyEmpty = periodEmpty && hmActiveDays === 0;
+
         const horizonTabs = [
           ["day", "Day"],
           ["week", "Week"],
@@ -12510,6 +12740,43 @@ var HuntCore = (() => {
           ["quarter", "Qtr"],
           ["year", "Year"]
         ];
+
+        // The heatmap card, shown with the period's figures or, for an empty period, on its own.
+        const heatmapCardHtml = `
+          <div class="review-card" data-review-heatmap="true">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+              <div>
+                <div class="hero-eyebrow" style="margin-bottom:2px;">Last 16 weeks</div>
+                <div style="font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;">${hmActiveDays} active ${hmActiveDays === 1 ? "day" : "days"} · Streak ${hmCurrentStreak}d · Best ${hmBestStreak}d${bestWd ? " · Peak " + bestWd.label : ""}</div>
+              </div>
+            </div>
+            <div class="heatmap-months">
+              ${hmCols.map(c => `<span>${escapeHtml(c.monthLabel)}</span>`).join("")}
+            </div>
+            <div class="heatmap-body">
+              <div class="heatmap-weekdays">
+                <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
+              </div>
+              <div class="heatmap-cols">
+                ${hmCols.map(col => `
+                  <div class="heatmap-col">
+                    ${col.cells.map(cell => cell.isFuture ? `<span style="aspect-ratio:1/1;width:100%;"></span>` : `
+                      <div class="heatmap-cell ${inspectedCell && inspectedCell.dateKey === cell.dateKey ? "selected" : ""} ${cell.isToday ? "today" : ""}" role="button" tabindex="0" data-hm-key="${escapeHtml(cell.dateKey)}" data-hm-text="${escapeHtml(cell.shortLbl + " · " + formatTelemetryDuration(cell.sec, "0.0h") + " · " + cell.tasks + " " + (cell.tasks === 1 ? "task" : "tasks"))}" aria-label="${escapeHtml(cell.shortLbl + ": " + formatTelemetryDuration(cell.sec, "0h") + ", " + cell.tasks + " tasks")}" onclick="selectedReviewHeatmapKey=${jsArg(cell.dateKey)};renderApp();" style="background:${hmLevelBg[cell.lvl]};"></div>
+                    `).join("")}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;">
+              <span data-hm-readout>${inspectedCell ? `${escapeHtml(inspectedCell.shortLbl)} · ${formatTelemetryDuration(inspectedCell.sec, "0.0h")} · ${inspectedCell.tasks} ${inspectedCell.tasks === 1 ? "task" : "tasks"}` : "Tap a day to inspect"}</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;color:var(--dim);font-size:12px;">
+                Less
+                ${hmLevelBg.map(bg => `<span style="width:8px;height:8px;border-radius:2px;background:${bg};"></span>`).join("")}
+                More
+              </span>
+            </div>
+          </div>
+        `;
 
         container.innerHTML = `
           <div class="hero-bar">
@@ -12550,6 +12817,13 @@ var HuntCore = (() => {
             </button>
           </div>
 
+          ${periodEmpty ? emptyCardHtml(
+            historyEmpty ? "Nothing to review yet" : "Nothing logged in this period",
+            historyEmpty
+              ? "Finish a focus session or complete a Task, and your hours and counts show up here."
+              : "No focus sessions or completed Tasks here. Step back with ‹, or pick another period.",
+            historyEmpty ? [{ label: "Go to Today", primary: true, onclick: "switchView('command')" }] : []
+          ) + (historyEmpty ? "" : heatmapCardHtml) : `
           <div class="review-kpi-grid">
             <div class="review-card" style="grid-column:span 2;margin-bottom:0;">
               <div class="hero-eyebrow" style="overflow-wrap:anywhere;">${effectiveScope === "OTHER" ? "Other work hours" : selectedQuest ? escapeHtml(selectedQuest.title) + " · hours" : "Quest hours"}</div>
@@ -12563,25 +12837,25 @@ var HuntCore = (() => {
             <div class="review-card" style="margin-bottom:0;">
               <div class="hero-eyebrow">Daily average</div>
               <div class="display-figure" style="font-size:28px;font-weight:700;margin-top:6px;">${figureHtml(formatTelemetryDuration(dailyAvgSec, "0.0h"))}</div>
-              <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${activeDaysCount}/${win.elapsedDays}d active (${consistencyPct}%)</div>
+              <div style="font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${activeDaysCount} of ${win.elapsedDays} ${win.elapsedDays === 1 ? "day" : "days"} active</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;">
-              <div class="hero-eyebrow">${effectiveScope === "ALL" ? "Quest vs Other" : "Focus Share"}</div>
+              <div class="hero-eyebrow">${effectiveScope === "ALL" ? "Quest share" : "Share of focus"}</div>
               <div class="display-figure" style="font-size:28px;font-weight:700;margin-top:6px;">${focusPct}<span style="font-size:16px;color:var(--dim);">%</span></div>
-              <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">Of ${formatTelemetryDuration(grandSec, "0.0h")} total</div>
+              <div style="font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">Of ${formatTelemetryDuration(grandSec, "0.0h")} total</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;" data-review-stat="tasks">
               <div class="hero-eyebrow">Tasks completed</div>
               <div class="display-figure" style="font-size:26px;font-weight:700;margin-top:6px;color:var(--emerald);">${completedTasksCount}</div>
-              <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${stepTasksCompleted} steps · ${habitTasksCompleted} habits</div>
+              <div style="font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${stepTasksCompleted} tasks · ${habitTasksCompleted} habits</div>
             </div>
 
             <div class="review-card" style="margin-bottom:0;" data-review-stat="sessions">
               <div class="hero-eyebrow">Focus sessions</div>
               <div class="display-figure" style="font-size:26px;font-weight:700;margin-top:6px;">${sessionsCount}</div>
-              <div style="font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${sessionsCount > 0 ? `Avg ${avgBoutMin}m · Max ${maxBoutMin}m` : "No bouts logged"}</div>
+              <div style="font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums;">${sessionsCount > 0 ? `Avg ${avgBoutMin}m · Max ${maxBoutMin}m` : "No sessions logged"}</div>
             </div>
           </div>
 
@@ -12606,59 +12880,27 @@ var HuntCore = (() => {
                     : formatTelemetryDuration(d.scopeSec, "0h", true);
                 return `
                   <div style="display:flex;flex-direction:column;align-items:center;min-width:0;">
-                    <span style="font-family:var(--font-mono);font-size:${chartBuckets.length > 8 ? "9px" : "10px"};font-variant-numeric:tabular-nums;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${d.isCurrent ? scopeHex : (val > 0 ? "var(--text-2)" : "var(--dim)")};">
+                    <span style="font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${d.isCurrent ? scopeHex : (val > 0 ? "var(--text-2)" : "var(--dim)")};">
                       ${topLabel}
                     </span>
                     <div class="review-bar-track">
                       <div style="width:100%;height:${barPct}%;border-radius:6px 6px 2px 2px;background:${d.isCurrent ? scopeHex : (val > 0 ? "rgb(var(--p-edge-2))" : "rgb(var(--c-ink) / 0.05)")};"></div>
                     </div>
-                    <span style="font-size:${chartBuckets.length > 8 ? "10px" : "11px"};margin-top:8px;color:${d.isCurrent ? scopeHex : "var(--dim)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeHtml(d.label)}</span>
+                    <span style="font-size:12px;margin-top:8px;color:${d.isCurrent ? scopeHex : "var(--dim)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeHtml(d.label)}</span>
                   </div>
                 `;
               }).join("")}
             </div>
           </div>
 
-          <div class="review-card" data-review-heatmap="true">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-              <div>
-                <div class="hero-eyebrow" style="margin-bottom:2px;">Last 16 weeks</div>
-                <div style="font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;">${hmActiveDays} active ${hmActiveDays === 1 ? "day" : "days"} · Streak ${hmCurrentStreak}d · Best ${hmBestStreak}d${bestWd ? " · Peak " + bestWd.label : ""}</div>
-              </div>
-            </div>
-            <div class="heatmap-months">
-              ${hmCols.map(c => `<span>${escapeHtml(c.monthLabel)}</span>`).join("")}
-            </div>
-            <div class="heatmap-body">
-              <div class="heatmap-weekdays">
-                <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
-              </div>
-              <div class="heatmap-cols">
-                ${hmCols.map(col => `
-                  <div class="heatmap-col">
-                    ${col.cells.map(cell => cell.isFuture ? `<span style="aspect-ratio:1/1;width:100%;"></span>` : `
-                      <div class="heatmap-cell ${inspectedCell && inspectedCell.dateKey === cell.dateKey ? "selected" : ""} ${cell.isToday ? "today" : ""}" role="button" tabindex="0" data-hm-key="${escapeHtml(cell.dateKey)}" data-hm-text="${escapeHtml(cell.shortLbl + " · " + formatTelemetryDuration(cell.sec, "0.0h") + " · " + cell.tasks + " " + (cell.tasks === 1 ? "task" : "tasks"))}" aria-label="${escapeHtml(cell.shortLbl + ": " + formatTelemetryDuration(cell.sec, "0h") + ", " + cell.tasks + " tasks")}" onclick="selectedReviewHeatmapKey=${jsArg(cell.dateKey)};renderApp();" style="background:${hmLevelBg[cell.lvl]};"></div>
-                    `).join("")}
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums;">
-              <span data-hm-readout>${inspectedCell ? `${escapeHtml(inspectedCell.shortLbl)} · ${formatTelemetryDuration(inspectedCell.sec, "0.0h")} · ${inspectedCell.tasks} ${inspectedCell.tasks === 1 ? "task" : "tasks"}` : "Tap a day to inspect"}</span>
-              <span style="display:inline-flex;align-items:center;gap:3px;color:var(--dim);font-size:10px;">
-                Less
-                ${hmLevelBg.map(bg => `<span style="width:8px;height:8px;border-radius:2px;background:${bg};"></span>`).join("")}
-                More
-              </span>
-            </div>
-          </div>
+          ${heatmapCardHtml}
           </div>
 
           <div class="review-tablet-split">
           <div class="review-card">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
               <div class="hero-eyebrow" style="margin-bottom:0;">Hours &amp; tasks by Quest</div>
-              ${hoursByQuest.length > 0 ? `<span style="font-size:11px;color:var(--dim);">Tap to filter</span>` : ""}
+              ${hoursByQuest.length > 0 ? `<span style="font-size:12px;color:var(--dim);">Tap to filter</span>` : ""}
             </div>
             ${hoursByQuest.length === 0 ? `<div style="font-size:13px;color:var(--dim);">No quests yet. Hours per quest appear here once you create one.</div>` : ""}
             ${hoursByQuest.map(({ quest, sec, tasks }) => {
@@ -12672,7 +12914,7 @@ var HuntCore = (() => {
                       <span style="width:8px;height:8px;margin-top:5px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
                       <span style="line-height:1.35;color:var(--text-2);overflow-wrap:anywhere;text-wrap:pretty;">${escapeHtml(quest.title)}</span>
                     </div>
-                    <span style="flex-shrink:0;font-family:var(--font-mono);font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-2);"><span style="color:var(--dim);">${tasks} ${tasks === 1 ? "task" : "tasks"} · </span>${formatTelemetryDuration(sec, "0h", true)}</span>
+                    <span style="flex-shrink:0;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-2);"><span style="color:var(--dim);">${tasks} ${tasks === 1 ? "task" : "tasks"} · </span>${formatTelemetryDuration(sec, "0h", true)}</span>
                   </div>
                   <div style="height:6px;background:rgb(var(--c-ink) / 0.05);border-radius:999px;overflow:hidden;">
                     <div style="height:100%;width:${wPct}%;background:${hex};border-radius:999px;"></div>
@@ -12701,16 +12943,19 @@ var HuntCore = (() => {
           ${showReviewSessionLog ? `
             <div class="review-card" style="margin-top:10px;padding:6px 16px;">
               ${scopedLogs.length === 0 ? `<div style="padding:14px 0;font-size:13px;color:var(--dim);text-align:center;">No focus sessions in this period.</div>` : ""}
-              ${scopedLogs.slice(0, reviewSessionLimit).map(log => {
+              ${scopedLogs.slice(0, reviewSessionLimit).map((log, i, shown) => {
                 const hex = ACCENT_HEX[log.accentColorSnapshot] || ACCENT_HEX.slate;
-                return `
+                // Sessions are grouped by day: a day's name heads its first session.
+                const dayHead = i > 0 && shown[i - 1].dateKey === log.dateKey ? "" :
+                  `<div class="log-day-head">${escapeHtml(log.dateKey === todayKey ? "Today" : log.dateKey === dayKeyOffset(-1, now) ? "Yesterday" : dateKeyLabel(log.dateKey))}</div>`;
+                return `${dayHead}
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-bottom:1px solid rgb(var(--c-ink) / 0.05);font-size:13px;">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
                       <span style="width:7px;height:7px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
                       <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(log.taskTitleSnapshot)}</span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:12px;color:var(--muted);">
-                      <span>${formatChrono(log.durationSeconds)}</span>
+                    <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);">
+                      <span style="font-variant-numeric:tabular-nums;white-space:nowrap;">${escapeHtml(HuntCore.formatLoggedTime(log.durationSeconds) || "0m")}</span>
                       <button class="log-delete-btn" onclick="deleteLogItem(${jsArg(log.id)})" aria-label="Delete session ${escapeHtml(log.taskTitleSnapshot)}">×</button>
                     </div>
                   </div>
@@ -12723,11 +12968,12 @@ var HuntCore = (() => {
               ` : ""}
             </div>
           ` : ""}
+          `}
 
           <button class="guide-entry-btn pressable" onclick="openGuideView('workshop')">
             <div>
               <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--white);">Quest &amp; Task Guide</div>
-              <div style="font-size:12px;color:var(--muted);margin-top:2px;">Science principles, draft tester &amp; workspace check</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">How to choose Quests and write Tasks you can start</div>
             </div>
             <span style="color:var(--cyan);font-size:16px;font-weight:700;">→</span>
           </button>
@@ -12755,7 +13001,7 @@ var HuntCore = (() => {
             </div>
             <div class="step-chip-row">
               <button class="sync-chip pressable" style="background:rgb(var(--c-accent) / 0.12);border-color:rgb(var(--c-accent) / 0.35);color:var(--cyan);font-weight:600;" onclick="openNewHabitSheet()">
-                + New Habit
+                New Habit
               </button>
             </div>
           </div>
@@ -12769,9 +13015,9 @@ var HuntCore = (() => {
           ` : ""}
 
           ${habitsList.length === 0 ? emptyCardHtml(
-            "No habits yet",
-            "Create a recurring routine and it will appear in Today's queue every day.",
-            [{ label: "+ New Habit", primary: true, onclick: "openNewHabitSheet()" }]
+            "No Habits yet",
+            "A Habit is a routine Hunt adds to Today on the days it asks for.",
+            [{ label: "New Habit", primary: true, onclick: "openNewHabitSheet()" }]
           ) : `<div class="habits-grid">` + currentHabits.map(h => {
             const q = state.quests.find(x => x.id === h.questId);
             const hex = ACCENT_HEX[q ? q.accentColor : "slate"] || ACCENT_HEX.slate;
@@ -12827,15 +13073,17 @@ var HuntCore = (() => {
                   <div class="queue-item-title" style="${doneToday ? "text-decoration:line-through;color:var(--muted);" : skippedToday ? "color:var(--muted);" : ""}">${title}</div>
                   ${h.notes ? `<div style="font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(h.notes)}</div>` : ""}
                   <div class="queue-item-sub" style="margin-top:8px;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;">
-                    <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 5px;min-width:0;flex:1 1 140px;">
-                      <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
-                      <span class="quest-label-ellipsis" style="min-width:3ch;">${escapeHtml(q ? q.title : "Other work")}</span>
-                      <span style="min-width:0;overflow-wrap:anywhere;color:var(--dim);">· ${frequencyLabel}</span>
+                    <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;flex:1 1 140px;">
+                      <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
+                        <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
+                        <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
+                      </span>
+                      <span style="min-width:0;overflow-wrap:anywhere;color:var(--dim);">${frequencyLabel}</span>
                     </span>
                     <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;">
                       ${statusSlotHtml}
                       <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
-                      ${week ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${week.met} / ${week.target} this week</span>` : ""}
+                      ${week ? `<span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${week.met} / ${week.target} this week</span>` : ""}
                       ${streak > 0 ? (milestone !== null
                         ? `<span class="habit-milestone" style="${STAT_SLOT}" role="status" aria-label="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}" title="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}">${streak}d</span>`
                         : `<span style="${STAT_SLOT}color:var(--text-2);" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>`) : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
@@ -12870,6 +13118,18 @@ var HuntCore = (() => {
       // A re-render (e.g. a sync that brought changes) keeps the quest filter strip where the user left it.
       const nextStrip = chipScrollLeft ? container.querySelector(".chip-strip") : null;
       if (nextStrip) nextStrip.scrollLeft = chipScrollLeft;
+      // ...and the Plan day strip, with the chosen day scrolled into view when it sits off an edge.
+      const planStrip = container.querySelector(".plan-strip");
+      if (planStrip) {
+        planStrip.scrollLeft = planScrollLeft;
+        const chosen = planStrip.querySelector(".plan-day-card.active");
+        if (chosen && planStrip.clientWidth > 0) {
+          const left = chosen.offsetLeft - planStrip.offsetLeft;
+          const right = left + chosen.offsetWidth;
+          if (left < planStrip.scrollLeft) planStrip.scrollLeft = Math.max(0, left - 2);
+          else if (right > planStrip.scrollLeft + planStrip.clientWidth) planStrip.scrollLeft = right - planStrip.clientWidth + 2;
+        }
+      }
       // ...and keyboard / TalkBack focus on the control it was on (e.g. the Guide section just chosen).
       if (focusKey && !container.contains(document.activeElement)) {
         const again = findByFocusKey(container, focusKey);
@@ -13011,7 +13271,7 @@ var HuntCore = (() => {
           <div data-timeline-col="${escapeHtml(colIdx)}" style="position:absolute;left:${leftCss};width:${widthCss};top:${topPx}px;height:${heightPx}px;border-radius:10px;border:1px solid ${accentAlpha(hex, 0.4)};background-color:${accentAlpha(hex, "calc(0.1 * (1 - var(--hatch)))")};background-image:repeating-linear-gradient(-45deg, ${accentAlpha(hex, "calc(0.133 * var(--hatch))")}, ${accentAlpha(hex, "calc(0.133 * var(--hatch))")} 6px, ${accentAlpha(hex, "calc(0.039 * var(--hatch))")} 6px, ${accentAlpha(hex, "calc(0.039 * var(--hatch))")} 12px);padding:6px 10px;overflow:hidden;">
             <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${hex};"></div>
             <div style="font-size:12px;font-weight:500;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(log.taskTitleSnapshot)}</div>
-            ${heightPx >= 42 ? `<div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sStr} – ${eStr}</div>` : ""}
+            ${heightPx >= 42 ? `<div style="font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sStr} – ${eStr}</div>` : ""}
           </div>
         `;
       }).join("");
@@ -13050,7 +13310,7 @@ var HuntCore = (() => {
           <div style="position:relative;height:${(END_HR - START_HR) * HR_PX}px;">
             ${hours.map(hr => `
               <div style="position:absolute;left:0;right:0;top:${(hr - START_HR) * HR_PX}px;display:flex;align-items:flex-start;">
-                <span style="width:44px;font-family:var(--font-mono);font-size:10px;color:var(--dim);transform:translateY(-6px);">${String(hr).padStart(2, "0")}:00</span>
+                <span style="width:44px;font-family:var(--font-mono);font-size:12px;color:var(--dim);transform:translateY(-6px);">${String(hr).padStart(2, "0")}:00</span>
                 <div style="flex:1;border-top:1px solid rgb(var(--c-ink) / 0.05);"></div>
               </div>
             `).join("")}
@@ -13089,8 +13349,8 @@ var HuntCore = (() => {
                   <line x1="0" y1="${cy}" x2="320" y2="${cy}" stroke="rgb(var(--c-ink) / 0.3)" stroke-width="1"/>
                   <circle id="focusSunHalo" cx="${g.x}" cy="${g.y}" r="15" fill="rgb(var(--c-accent) / 0.14)"/>
                   <circle id="focusSun" cx="${g.x}" cy="${g.y}" r="7" fill="rgb(var(--c-accent))"/>
-                  <text id="focusSunFrom" x="${cx - rx}" y="119" text-anchor="middle" fill="var(--dim)" font-size="11">${g.from}</text>
-                  <text id="focusSunTo" x="${cx + rx}" y="119" text-anchor="middle" fill="var(--dim)" font-size="11">${g.to}</text>
+                  <text id="focusSunFrom" x="${cx - rx}" y="119" text-anchor="middle" fill="var(--dim)" font-size="13">${g.from}</text>
+                  <text id="focusSunTo" x="${cx + rx}" y="119" text-anchor="middle" fill="var(--dim)" font-size="13">${g.to}</text>
                 </svg>`;
     }
     // Per tick: only the sun, its trail and the hour labels change (no re-render).

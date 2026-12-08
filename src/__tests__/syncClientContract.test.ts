@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { db, seedInitialDataIfNeeded } from "@/lib/db";
+import { db } from "@/lib/db";
 import type { Habit, Quest, Task } from "@/lib/domainTypes";
-import { SYNC_TOKEN_STORAGE_KEY, TOMBSTONE_STORAGE_KEY } from "@/lib/domainTypes";
+import { TOMBSTONE_STORAGE_KEY } from "@/lib/domainTypes";
 import { clearBreadcrumbs, getBreadcrumbs } from "@/lib/diagnostics";
 import {
   applyMergedPayloadToLocalDB,
@@ -9,8 +9,6 @@ import {
   describeSyncError,
   performServerSync,
   recordDeletedTaskTombstone,
-  SYNC_CLIENT_ID,
-  syncDataExistsElsewhere,
 } from "@/lib/syncEngine";
 import {
   createEmptySyncPayload,
@@ -22,7 +20,6 @@ import {
 import { useCommandStore } from "@/store/useCommandStore";
 
 const NO_FOCUS = { activeTaskId: null, isRunning: false, sessionStartedAt: null, updatedAt: 0 };
-const VALID_TOKEN = "a".repeat(64);
 const store = () => useCommandStore.getState();
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
@@ -78,57 +75,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe("the seed's 'data exists elsewhere' check lives in syncEngine", () => {
-  const emptyServer = () =>
-    vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
-      jsonResponse({ payload: createEmptySyncPayload() })
-    );
-
-  it("asks the server with the shared client id and the validated pairing key", async () => {
-    window.localStorage.setItem(SYNC_TOKEN_STORAGE_KEY, VALID_TOKEN);
-    const fetchMock = emptyServer();
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(syncDataExistsElsewhere()).resolves.toBe(false);
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/sync");
-    expect(init?.headers).toEqual({ "X-Hunt-Client": SYNC_CLIENT_ID, "X-Hunt-Token": VALID_TOKEN });
-  });
-
-  it("never sends a stored key the sync client would reject (spaces, too short)", async () => {
-    for (const bad of [`${"a".repeat(20)} ${"b".repeat(20)}`, "short"]) {
-      window.localStorage.setItem(SYNC_TOKEN_STORAGE_KEY, bad);
-      const fetchMock = emptyServer();
-      vi.stubGlobal("fetch", fetchMock);
-      await syncDataExistsElsewhere();
-      const [, init] = fetchMock.mock.calls[0];
-      expect(init?.headers).toEqual({ "X-Hunt-Client": SYNC_CLIENT_ID });
-    }
-  });
-
-  it("answers true for local tombstones without asking the server", async () => {
-    recordDeletedTaskTombstone("tsk-gone");
-    const fetchMock = emptyServer();
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(syncDataExistsElsewhere()).resolves.toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("seedInitialDataIfNeeded uses only the injected check (db.ts makes no request)", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    const check = vi.fn(async () => true);
-    await seedInitialDataIfNeeded(check);
-    expect(check).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await db.quests.count()).toBe(0);
-
-    await seedInitialDataIfNeeded(async () => false);
-    expect(await db.quests.count()).toBe(3);
-  });
 });
 
 describe("a deletion whose tombstone cannot be saved is not performed", () => {

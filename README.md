@@ -56,8 +56,13 @@ task at a time in **Focus**, and see where the hours went in
 
 Home puts the first task of the queue in a **Next up** card
 with one Start focus button, and today's timeline beside it.
-Review leads with the period's quest hours against target,
-then the hours per day stacked by quest. On the desktop,
+The rest of the queue is one line per task. Pressing a
+task's title opens it (name, notes, checklist, reminder,
+quest); only a play button starts a session. **Plan** shows
+the week ahead, today and the next six days. Review leads
+with the period's quest hours against target, then the
+hours per day stacked by quest. A new Hunt starts empty on
+both devices, with a short welcome instead of sample goals. On the desktop,
 **Ctrl+K** (⌘K on a Mac) opens a command palette: go to a
 view, start focus on any open task, add a task, or switch
 the look and sound.
@@ -88,9 +93,16 @@ Two looks ship with it: **Neon** (the original, with a
 cyan track that runs across the Focus screen once an hour)
 and **Dawn** (blue-hour colours, a serif clock and a sun that
 crosses the Focus screen once an hour). Each device remembers
-its own choice. On the desktop the switch is in the top bar;
-on the phone it is in the Laptop sync sheet. The desktop
-shows its version at the foot of the Guide.
+its own choice. On the desktop the switch is in the top bar
+(below tablet width, in the Ctrl+K palette); on the phone it
+is in the Laptop sync sheet. The desktop shows its version
+at the foot of the Guide and of the Phone & sync dialog, the
+phone at the foot of its sync sheet.
+
+Both apps share one set of type and control styles: Hanken
+Grotesk for body text in both looks, each look's own face
+for titles, and nothing smaller than 12px. The phone bundles
+its fonts, so it looks the same with no network.
 
 ![Hunt desktop in the Dawn look](docs/screenshots/desktop-home-dawn.png)
 
@@ -287,8 +299,12 @@ publishes:
 - `hunt-web-demo.zip`: the browser demo's static files
 - `SHA256SUMS.txt`
 
-`npm run screenshots` regenerates `docs/screenshots/` from
-the current build, using made-up demo data.
+`npm run screenshots` regenerates the README images in
+`docs/screenshots/` from the current build, using made-up
+demo data. `npm run screenshots:states` writes one image
+per screen and state (drawers, dialogs, first run, empty
+states, tablet and laptop widths) to
+`docs/screenshots/states/`, for reviewing a UI change.
 
 </details>
 

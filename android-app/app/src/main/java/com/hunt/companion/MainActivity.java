@@ -126,8 +126,8 @@ import javax.crypto.spec.GCMParameterSpec;
  * now holds an AndroidKeyStore-encrypted envelope; a legacy plain-text token is used once and
  * rewritten encrypted.
  *
- * <p>Isolation: the WebView may only show {@link #PAGE_URL} and only load assets, data:/blob:
- * URLs and Google Fonts, so no other document ever runs next to {@code AndroidBridge}.
+ * <p>Isolation: the WebView may only show {@link #PAGE_URL} and only load assets (the page and
+ * its bundled fonts) and data:/blob: URLs, so no other document ever runs next to {@code AndroidBridge}.
  */
 public class MainActivity extends Activity {
 
@@ -155,9 +155,8 @@ public class MainActivity extends Activity {
     private static final int GCM_TAG_BITS = 128;
 
     // What the page may load (see HuntWebViewClient). Compared against WebView's canonical URLs.
+    // No network host is allowed: the page's fonts ship in assets/fonts.
     private static final String ASSET_URL_PREFIX = "file:///android_asset/";
-    private static final String[] FONT_URL_PREFIXES = {
-            "https://fonts.googleapis.com/", "https://fonts.gstatic.com/"};
 
     // Sync tuning. Timeouts no longer affect the UI (sync runs on netExec), they only decide
     // how quickly a dead route is given up.
@@ -847,17 +846,13 @@ public class MainActivity extends Activity {
 
     /**
      * Requests the page may make: bundled assets (no "..", so nothing outside android_asset),
-     * data:/blob: URLs, about:blank and the Google Fonts hosts (exact host: the prefixes end
-     * with "/"). WebView hands over canonical URLs (lower-case scheme/host, "/" path at least).
+     * data:/blob: URLs and about:blank. Nothing on the network: fonts are bundled (assets/fonts)
+     * and sync runs in Java. WebView hands over canonical URLs (lower-case scheme, "/" path at least).
      */
     private static boolean isAllowedRequest(String url) {
         if (startsWithIgnoreCase(url, ASSET_URL_PREFIX)) return !url.contains("..");
         if (startsWithIgnoreCase(url, "data:") || startsWithIgnoreCase(url, "blob:")) return true;
-        if (url.equals("about:blank")) return true;
-        for (String prefix : FONT_URL_PREFIXES) {
-            if (startsWithIgnoreCase(url, prefix)) return true;
-        }
-        return false;
+        return url.equals("about:blank");
     }
 
     private static boolean startsWithIgnoreCase(String s, String prefix) {

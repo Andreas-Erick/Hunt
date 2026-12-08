@@ -16,7 +16,7 @@ export function ReminderBadge({ time }: { time: string }) {
     <span
       aria-label={`Reminder at ${time}`}
       title={`Reminder at ${time}`}
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 font-mono text-[11px] tabular-nums text-hud-muted"
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 font-mono text-xs tabular-nums text-hud-muted"
     >
       <Bell className="h-3 w-3" aria-hidden="true" />
       <span>{time}</span>

@@ -167,8 +167,7 @@ describe("module size ratchet", () => {
   // does. A file that must grow past its number gets split instead.
   const FROZEN: Record<string, number> = {
     "src/components/GuideLabSection.tsx": 750,
-    "src/components/MobileSyncModal.tsx": 702,
-    "src/components/PlanWeekView.tsx": 737,
+    "src/components/MobileSyncModal.tsx": 690,
     "src/lib/questScience.ts": 618,
     "src/lib/reviewAnalytics.ts": 644,
   };

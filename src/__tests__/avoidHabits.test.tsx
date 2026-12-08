@@ -45,7 +45,7 @@ describe("Avoid Habits — desktop", () => {
 
   it("offers Avoid as a Habit Kind when the Habit is made", async () => {
     render(<HabitsView />);
-    await screen.findByText(/No habits yet/);
+    await screen.findByText(/No Habits yet/);
     fireEvent.focus(screen.getByLabelText("Add a daily habit")); // unfolds the composer
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Habit Kind" })).getByRole("radio", { name: "Avoid" }));
     fireEvent.change(screen.getByLabelText("Add a daily habit"), { target: { value: "No alcohol" } });
@@ -87,7 +87,21 @@ describe("Avoid Habits — desktop", () => {
     await localStore.materializeHabits(toLocalDateKey());
     const task = (await todayRow())!;
     const onComplete = vi.fn();
-    render(<TaskRow variant="maintenance" task={task} isCompleting={false} onComplete={onComplete} />);
+    render(
+      <TaskRow
+        variant="maintenance"
+        task={task}
+        isCurrentlyActive={false}
+        liveSeconds={0}
+        isCompleting={false}
+        isExpanded={false}
+        activeQuests={[]}
+        expandedToggleRef={{ current: null }}
+        onComplete={onComplete}
+        onToggleExpanded={() => undefined}
+        onCloseDrawer={() => undefined}
+      />
+    );
     const slip = await screen.findByRole("button", { name: "Log a Slip on No alcohol" });
     expect(screen.getByText("Kept so far")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark complete" })).toBeNull();

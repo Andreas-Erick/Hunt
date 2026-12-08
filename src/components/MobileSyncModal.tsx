@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import QRCode from "qrcode";
 import { useShallow } from "zustand/react/shallow";
 import {
+  ChevronDown,
   Smartphone,
   RefreshCw,
   Check,
@@ -372,7 +373,7 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Phone & Cross-Device Sync"
+      aria-label="Phone & sync"
       tabIndex={-1}
       onKeyDown={handleDialogKeyDown}
       onMouseDown={(e) => {
@@ -394,20 +395,9 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               <Smartphone className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-medium text-white">
-                  Phone &amp; Cross-Device Sync
-                </h2>
-                <span
-                  data-testid="sync-modal-app-version"
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] font-medium text-hud-muted"
-                >
-                  v{APP_VERSION}
-                </span>
-              </div>
-              <p className="max-w-[60ch] text-xs text-neutral-400">
-                Use Hunt on your phone or tablet and keep Quests, habits, tasks,
-                and timers in sync.
+              <h2 className="text-lg sm:text-xl font-medium text-white">Phone &amp; sync</h2>
+              <p className="max-w-[60ch] text-xs text-hud-muted">
+                Use Hunt on your phone or tablet. Everything stays in step over your own Wi-Fi.
               </p>
             </div>
           </div>
@@ -424,8 +414,96 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {/* Main 2-Column Body */}
-        <div className="mt-5 sm:mt-7 grid grid-cols-1 gap-5 sm:gap-6 sm:grid-cols-12 items-center">
+  {/* Status first: the phone and this laptop's server, separately, with Sync now */}
+      <div className="mt-5 rounded-xl border border-white/[0.08] bg-sunken p-4">
+        <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-3">
+            {/* Phone */}
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                <span
+                  className={`h-2 w-2 rounded-full transition-colors ${
+                    phone.live
+                      ? "bg-success shadow-dot-success"
+                      : "bg-neutral-500"
+                  }`}
+                />
+              </span>
+              <div className="min-w-0">
+                <div
+                  className={`text-xs font-medium ${
+                    phone.live ? "text-success" : "text-neutral-200"
+                  }`}
+                >
+                  {phone.label}
+                </div>
+                <div className="mt-0.5 text-xs leading-relaxed text-hud-muted tabular-nums">
+                  {phone.detail}
+                </div>
+              </div>
+            </div>
+
+            {/* Local sync server (this laptop) */}
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                {server.state === "error" ? (
+                  <ServerOff className="h-3.5 w-3.5 text-warning" />
+                ) : (
+                  <Server
+                    className={`h-3.5 w-3.5 ${
+                      server.state === "ok"
+                        ? "text-success"
+                        : "text-hud-muted"
+                    }`}
+                  />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className={`text-xs font-medium ${serverTone}`}>
+                  {server.label}
+                </div>
+                <div className="mt-0.5 text-xs text-hud-muted">
+                  Last synced:{" "}
+                  <span className="text-neutral-300 tabular-nums">{lastSyncedStr}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={syncing}
+            aria-busy={syncing}
+            className="flex min-h-8 coarse:min-h-11 min-w-[108px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:cursor-wait disabled:opacity-80 transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
+          >
+            {syncing ? (
+              <>
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                <span>Syncing…</span>
+              </>
+            ) : syncResult === "ok" ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-success" />
+                <span>Synced</span>
+              </>
+            ) : syncResult === "error" ? (
+              <>
+                <RefreshCw className="h-3.5 w-3.5 text-warning" />
+                <span>Retry</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Sync now</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+        {/* Pairing: the QR code, the address, and the steps on request */}
+        <div className="mt-5 grid grid-cols-1 gap-5 sm:gap-6 sm:grid-cols-12 items-start">
           {/* Left: Scannable QR Code */}
           <div className="sm:col-span-5 flex min-w-0 flex-col items-center rounded-2xl border border-white/[0.08] bg-base p-4 sm:p-5 text-center">
             {qr.status === "ready" ? (
@@ -462,11 +540,11 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
             <p className="mt-3 text-xs font-medium text-neutral-300">
               Scan with your phone camera
             </p>
-            <p className="mt-1 text-[11px] text-hud-muted">
+            <p className="mt-1 text-xs text-hud-muted">
               Make sure your phone is on the same Wi-Fi
             </p>
             {!token && (
-              <p className="mt-2 text-[11px] text-hud-amber">
+              <p className="mt-2 text-xs text-hud-amber">
                 Open Hunt with the desktop launcher to load the pairing key.
               </p>
             )}
@@ -479,7 +557,7 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
                     type="button"
                     onClick={() => setSelectedUrl(u)}
                     title={u}
-                    className={`inline-flex min-h-8 min-w-0 max-w-full coarse:min-h-11 items-center rounded px-2.5 py-1 text-left font-mono text-[10px] [overflow-wrap:anywhere] transition-colors duration-150 ease-out active:opacity-80 ${
+                    className={`inline-flex min-h-8 min-w-0 max-w-full coarse:min-h-11 items-center rounded px-2.5 py-1 text-left font-mono text-xs [overflow-wrap:anywhere] transition-colors duration-150 ease-out active:opacity-80 ${
                       u === activeUrl
                         ? "bg-accent/20 text-accent"
                         : "text-hud-muted hover:text-neutral-300"
@@ -492,96 +570,8 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
             )}
           </div>
 
-          {/* Right: Sync Status + Install Instructions */}
+          {/* Right: the address to pair with, how to pair, and the Android app */}
           <div className="sm:col-span-7 min-w-0 space-y-4">
-            {/* Live Sync Status Card: the phone and this laptop's server, separately */}
-            <div className="rounded-xl border border-white/[0.08] bg-sunken p-4">
-              <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-3">
-                  {/* Phone */}
-                  <div className="flex items-start gap-2.5">
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                      <span
-                        className={`h-2 w-2 rounded-full transition-colors ${
-                          phone.live
-                            ? "bg-success shadow-dot-success"
-                            : "bg-neutral-500"
-                        }`}
-                      />
-                    </span>
-                    <div className="min-w-0">
-                      <div
-                        className={`text-xs font-medium ${
-                          phone.live ? "text-success" : "text-neutral-200"
-                        }`}
-                      >
-                        {phone.label}
-                      </div>
-                      <div className="mt-0.5 text-[11px] leading-relaxed text-hud-muted tabular-nums">
-                        {phone.detail}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Local sync server (this laptop) */}
-                  <div className="flex items-start gap-2.5">
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                      {server.state === "error" ? (
-                        <ServerOff className="h-3.5 w-3.5 text-warning" />
-                      ) : (
-                        <Server
-                          className={`h-3.5 w-3.5 ${
-                            server.state === "ok"
-                              ? "text-success"
-                              : "text-hud-muted"
-                          }`}
-                        />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div className={`text-xs font-medium ${serverTone}`}>
-                        {server.label}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-hud-muted">
-                        Last synced:{" "}
-                        <span className="text-neutral-300 tabular-nums">{lastSyncedStr}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleManualSync}
-                  disabled={syncing}
-                  aria-busy={syncing}
-                  className="flex min-h-8 coarse:min-h-11 min-w-[108px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:cursor-wait disabled:opacity-80 transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
-                >
-                  {syncing ? (
-                    <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      <span>Syncing…</span>
-                    </>
-                  ) : syncResult === "ok" ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-success" />
-                      <span>Synced</span>
-                    </>
-                  ) : syncResult === "error" ? (
-                    <>
-                      <RefreshCw className="h-3.5 w-3.5 text-warning" />
-                      <span>Retry</span>
-                    </>
-                  ) : (
-                    <>
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Sync Now</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
             {/* Laptop address + Copy (copies the pairing link; the key is never shown) */}
             <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-base px-3.5 py-2.5">
               <span className="truncate font-mono text-xs text-accent">
@@ -607,29 +597,33 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               </button>
             </div>
 
-            {/* How to connect the phone or tablet */}
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs leading-relaxed text-neutral-300 space-y-1.5">
-              <div className="font-medium text-white">
-                How to connect your phone or tablet:
-              </div>
-              <p className="text-neutral-400">
-                1. In your phone or tablet browser: scan the QR code above to
-                open Hunt. To keep it, tap <strong>Share → Add to Home Screen</strong>{" "}
-                (iOS / iPadOS Safari) or <strong>Add to Home screen</strong>{" "}
-                (Android Chrome).
-              </p>
-              <p className="text-neutral-400">
-                2. In the Android phone &amp; tablet app: scan the QR code above
-                and tap <strong>Pair Android App</strong>, or open{" "}
-                <strong>Sync</strong> in the app and paste the pairing link
-                (Copy above) into <strong>Laptop address</strong>.
-              </p>
-              <p className="text-neutral-400">
-                3. Tasks &amp; timers sync automatically over Wi-Fi, continue
-                working offline while you&apos;re away, and merge back when you
-                reconnect.
-              </p>
-            </div>
+            {/* How to pair: closed until asked for, so the dialog is not a wall of text */}
+            <details className="group rounded-xl border border-white/[0.06] text-xs leading-relaxed text-hud-muted">
+              <summary className="flex min-h-8 coarse:min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-2 font-medium text-neutral-200 transition-colors duration-150 ease-out hover:text-white active:opacity-80 [&::-webkit-details-marker]:hidden">
+                How to pair a phone or tablet
+                <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-150 ease-out group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <ol className="list-decimal space-y-1.5 px-4 pb-4 pl-8">
+                <li>
+                  <strong>Android app:</strong> scan the QR code and tap <strong>Pair Android App</strong>, or
+                  open <strong>Sync</strong> in the app and paste the pairing link (Copy above).
+                </li>
+                <li>
+                  <strong>Any phone or tablet browser:</strong> scan the QR code to open Hunt. To keep it,
+                  use <strong>Add to Home Screen</strong> in the browser&apos;s menu.
+                </li>
+                <li>Work offline whenever you like. Changes merge the next time the device reaches this laptop.</li>
+              </ol>
+            </details>
+
+            <a
+              href="/Hunt-Mobile.apk"
+              download="Hunt-Mobile.apk"
+              className="inline-flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/[0.08] hover:text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Download the Android app</span>
+            </a>
           </div>
         </div>
 
@@ -642,19 +636,10 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               status?.tone === "error" ? "text-hud-amber" : "text-hud-muted"
             }
           >
-            {status?.text ?? "Away from home Wi-Fi? Sync via snapshot file:"}
+            {status?.text ?? "Away from your Wi-Fi? Move your data with a snapshot file."}
           </span>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href="/Hunt-Mobile.apk"
-              download="Hunt-Mobile.apk"
-              className="flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1.5 font-medium text-accent hover:bg-accent/20 transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>Download Android APK</span>
-            </a>
-
             <button
               type="button"
               onClick={handleExportJson}
@@ -670,7 +655,7 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               ) : (
                 <>
                   <Download className="h-3.5 w-3.5" />
-                  <span>Export Snapshot</span>
+                  <span>Export snapshot</span>
                 </>
               )}
             </button>
@@ -692,10 +677,13 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               className="flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-neutral-300 hover:bg-white/[0.08] hover:text-white disabled:cursor-wait disabled:opacity-60 transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>Merge Snapshot</span>
+              <span>Merge snapshot</span>
             </button>
           </div>
         </div>
+        <p className="mt-4 text-xs text-hud-muted">
+          Hunt for desktop · <span data-testid="sync-modal-app-version">v{APP_VERSION}</span>
+        </p>
       </div>
     </div>
   );

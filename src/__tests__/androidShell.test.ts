@@ -219,13 +219,13 @@ describe("MainActivity.java: WebView isolation", () => {
     expect(client).toMatch(/if\s*\(\s*uri\s*!=\s*null\s*&&\s*isAllowedRequest\(uri\.toString\(\)\)\s*\)\s*return\s+null;/);
   });
 
-  it("keeps the page on file:///android_asset (localStorage origin unchanged) and allowlists only fonts", () => {
+  it("keeps the page on file:///android_asset (localStorage origin unchanged) and allowlists no network host", () => {
     expect(javaStringConstant(javaCode, "PAGE_URL")).toBe("file:///android_asset/hunt-mobile.html");
     expect(javaStringConstant(javaCode, "ASSET_URL_PREFIX")).toBe("file:///android_asset/");
-    const fonts = /FONT_URL_PREFIXES\s*=\s*\{([^}]*)\}/.exec(javaCode);
-    expect(fonts).not.toBeNull();
-    const hosts = firstCaptures(fonts?.[1] ?? "", /"([^"]*)"/g);
-    expect(hosts).toEqual(["https://fonts.googleapis.com/", "https://fonts.gstatic.com/"]);
+    // Fonts ship in assets/fonts, so the page has no reason to reach any http(s) host.
+    expect(javaCode).not.toMatch(/FONT_URL_PREFIXES/);
+    const allow = blockAfter(javaCode, /private\s+static\s+boolean\s+isAllowedRequest\(String\s+\w+\)\s*\{/);
+    expect(allow).not.toMatch(/https?:/);
   });
 
   it("uses least-privilege WebView settings", () => {
@@ -435,9 +435,9 @@ describe("build hygiene", () => {
     }
   );
 
-  it("public/ serves only the APK, the favicon, the logo, the phone page and the reminder worker", () => {
+  it("public/ serves only the APK, the favicon, the logo, the phone page with its fonts and the reminder worker", () => {
     const files = fs.readdirSync(path.join(ROOT, "public")).sort();
-    const required = ["favicon.ico", "hunt-logo.png", "hunt-mobile.html", "hunt-reminder-sw.js"];
+    const required = ["favicon.ico", "fonts", "hunt-logo.png", "hunt-mobile.html", "hunt-reminder-sw.js"];
     const allowed = new Set([...required, "Hunt-Mobile.apk"]);
     for (const file of required) expect(files).toContain(file);
     for (const file of files) expect(allowed.has(file), `unexpected file in public/: ${file}`).toBe(true);
@@ -711,7 +711,6 @@ function javaProbeSource(): string {
   const members = [
     "PAGE_URL",
     "ASSET_URL_PREFIX",
-    "FONT_URL_PREFIXES",
     "SYNC_TOKEN_RE",
     "startsWithIgnoreCase",
     "isHttpUrl",
@@ -761,14 +760,15 @@ const JAVA_CASES: Array<[JavaProbe, string | null, boolean]> = [
   ["isPageUrl", "https://example.com/", false],
   ["isPageUrl", "about:blank", false],
   ["isPageUrl", "", false],
-  // Requests: bundled assets, data:/blob:, about:blank and the two Google Fonts hosts only.
+  // Requests: bundled assets (the page and its fonts), data:/blob: and about:blank only. No network host.
   ["isAllowedRequest", PAGE, true],
   ["isAllowedRequest", "file:///android_asset/hunt-logo.png", true],
   ["isAllowedRequest", "data:image/png;base64,AAAA", true],
   ["isAllowedRequest", "blob:null/6f1c6a7e-0000-4000-8000-000000000000", true],
   ["isAllowedRequest", "about:blank", true],
-  ["isAllowedRequest", "https://fonts.googleapis.com/css2?family=Inter:wght@400", true],
-  ["isAllowedRequest", "https://fonts.gstatic.com/s/inter/v13/a.woff2", true],
+  ["isAllowedRequest", "file:///android_asset/fonts/hanken-grotesk-latin.woff2", true],
+  ["isAllowedRequest", "https://fonts.googleapis.com/css2?family=Inter:wght@400", false],
+  ["isAllowedRequest", "https://fonts.gstatic.com/s/inter/v13/a.woff2", false],
   ["isAllowedRequest", "file:///android_asset/../../data/data/com.hunt.companion/files/hunt-sync-token.txt", false],
   ["isAllowedRequest", "file:///data/data/com.hunt.companion/files/hunt-mobile-state.json", false],
   ["isAllowedRequest", "file:///android_res/raw/x", false],

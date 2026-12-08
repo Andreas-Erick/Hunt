@@ -63,7 +63,7 @@ export function FocusNeonTrack({
           />
         </div>
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] leading-none tabular-nums text-hud-muted">
+      <div className="mt-1.5 flex justify-between font-mono text-xs leading-none tabular-nums text-hud-muted">
         <span>{`${hour}h`}</span>
         <span>{`${hour + 1}h`}</span>
       </div>

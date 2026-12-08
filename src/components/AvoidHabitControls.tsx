@@ -91,7 +91,7 @@ export function useIsAvoidDay(task: Pick<Task, "habitId">): boolean {
 export function AvoidRowSlip({ title, onSlip }: { title: string; onSlip: () => void }) {
   return (
     <>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-[11px] text-neutral-300">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-xs text-neutral-300">
         <Shield className="h-3 w-3" aria-hidden="true" />
         <span>Kept so far</span>
       </span>

@@ -519,7 +519,7 @@ export function GuideLabSection() {
             <form onSubmit={handleSaveTask} noValidate className="min-w-0 space-y-4">
               <div>
                 <label htmlFor={taskTitleId} className="mb-1.5 block text-xs text-neutral-300">
-                  Task title
+                  Task name
                 </label>
                 <input
                   id={taskTitleId}
@@ -604,7 +604,7 @@ export function GuideLabSection() {
                   className={`inline-flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-xl bg-hud-cyan px-4 py-2 text-xs font-semibold text-black hover:bg-white disabled:opacity-50 ${PRESSABLE}`}
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add to Today&apos;s Queue</span>
+                  <span>Add to Today</span>
                 </button>
                 <SavedNotice text={savedNotice} />
               </div>
@@ -732,7 +732,7 @@ export function GuideLabSection() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <span className="text-xs font-medium text-white">{check.label}</span>
-                        <span className="text-[11px] text-hud-muted">{check.principle}</span>
+                        <span className="text-xs text-hud-muted">{check.principle}</span>
                       </div>
                       <p className="mt-1 break-words text-xs leading-relaxed text-neutral-300">
                         {check.detail}

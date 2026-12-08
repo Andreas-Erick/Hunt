@@ -46,15 +46,26 @@ notifications and widgets (ADR-0003).
 The script then removes the phone app, the APK and the
 reminder service worker from `out/`.
 
+The export's intermediate build still goes through
+`.next`, with the demo's base path in its script loader.
+A local Hunt server serving that folder hangs on
+"Loading Hunt..." (2026-12-08). So the script moves the
+native `.next` to `.next.native-hold` for the build and
+moves it back afterwards, keeping its `BUILD_ID` time so
+the launcher does not restart the server.
+
 Platform access sits behind `src/lib/platform.ts`
 (`HuntPlatform`), picked at build time:
 
 - `sync`: the HTTP transport to the hub, or `null`. With
   `null` a sync pass is a no-op rather than an error, and
   the page stops polling.
-- `seedIfEmpty`: the native first-run template, or
-  `buildDemoSeed` (`src/lib/demoSeed.ts`). The demo seed is
-  deterministic, and its dates are relative to the visit.
+- `seedIfEmpty`: nothing in the native app, which starts
+  empty and greets the user with a welcome (2026-12-08;
+  it used to write a starter template of three sample
+  Quests), or `buildDemoSeed` (`src/lib/demoSeed.ts`) in
+  the demo. The demo seed is deterministic, and its dates
+  are relative to the visit.
 
 The other demo stand-ins:
 

@@ -89,7 +89,7 @@ describe("view switch discard guard", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await renderShellOn("quests");
     fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Launch v2" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Launch v2" } });
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "New scope" } });
 
     fireEvent.click(navTab("Plan"));
@@ -98,7 +98,7 @@ describe("view switch discard guard", () => {
     expect(view()).toBe("quests");
     expect(navTab("Quests")).toHaveAttribute("aria-current", "page");
     expect(navTab("Plan")).not.toHaveAttribute("aria-current");
-    expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v2");
+    expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v2");
     expect(screen.getByLabelText("Description")).toHaveValue("New scope");
 
     // The logo (Home) and the Focus tab go through the same guard.
@@ -106,14 +106,14 @@ describe("view switch discard guard", () => {
     fireEvent.click(navTab("Focus"));
     expect(confirm).toHaveBeenCalledTimes(3);
     expect(view()).toBe("quests");
-    expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v2");
+    expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v2");
 
     // Accepting discards the draft and switches; nothing was written.
     confirm.mockReturnValue(true);
     fireEvent.click(navTab("Plan"));
     expect(confirm).toHaveBeenCalledTimes(4);
     await waitFor(() => expect(view()).toBe("plan"));
-    expect(screen.queryByLabelText("Quest Title")).toBeNull();
+    expect(screen.queryByLabelText("Quest name")).toBeNull();
     expect(useCommandStore.getState().discardGuard).toBeNull();
     const row = await db.quests.get("quest-0");
     expect(row?.title).toBe("Launch");
@@ -125,12 +125,12 @@ describe("view switch discard guard", () => {
     await renderShellOn("quests");
     await screen.findByRole("button", { name: "Edit quest Launch" });
     fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Research" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Research" } });
 
     fireEvent.click(navTab("Habits"));
     expect(confirm).toHaveBeenCalledWith(DISCARD_PROMPT);
     expect(view()).toBe("quests");
-    expect(screen.getByLabelText("Quest Title")).toHaveValue("Research");
+    expect(screen.getByLabelText("Quest name")).toHaveValue("Research");
 
     confirm.mockReturnValue(true);
     fireEvent.click(navTab("Habits"));
@@ -152,7 +152,7 @@ describe("view switch discard guard", () => {
     // Typing back the original value clears the guard.
     fireEvent.click(navTab("Quests"));
     fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
-    const title = screen.getByLabelText("Quest Title");
+    const title = screen.getByLabelText("Quest name");
     fireEvent.change(title, { target: { value: "Launch v2" } });
     fireEvent.change(title, { target: { value: "Launch" } });
     expect(useCommandStore.getState().discardGuard).toBeNull();
@@ -163,10 +163,10 @@ describe("view switch discard guard", () => {
     // Clicking the tab of the view already shown never asks.
     fireEvent.click(navTab("Quests"));
     fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Launch v3" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Launch v3" } });
     fireEvent.click(navTab("Quests"));
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Quest Title")).toHaveValue("Launch v3");
+    expect(screen.getByLabelText("Quest name")).toHaveValue("Launch v3");
   });
 
   it("a dirty habit edit asks before a nav tab switches views", async () => {
@@ -194,21 +194,21 @@ describe("view switch discard guard", () => {
 
     // Saved quest edit: written, and leaving afterwards does not prompt.
     fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Launch v2" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Launch v2" } });
     expect(useCommandStore.getState().discardGuard).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(screen.queryByLabelText("Quest Title")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quest name")).toBeNull());
     expect((await db.quests.get("quest-0"))?.title).toBe("Launch v2");
     expect(useCommandStore.getState().discardGuard).toBeNull();
     expect(confirm).not.toHaveBeenCalled();
 
     // Accepted Cancel on a dirty New Quest form: one prompt (the Cancel's own), none on leaving.
     fireEvent.click(screen.getByRole("button", { name: "New Quest" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Research" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Research" } });
     expect(useCommandStore.getState().discardGuard).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(confirm).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByLabelText("Quest Title")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quest name")).toBeNull());
     expect(useCommandStore.getState().discardGuard).toBeNull();
     fireEvent.click(navTab("Habits"));
     await waitFor(() => expect(view()).toBe("habits"));
@@ -243,12 +243,12 @@ describe("view switch discard guard", () => {
     });
     await renderShellOn("quests");
     fireEvent.click(await screen.findByRole("button", { name: "Edit quest Launch" }));
-    fireEvent.change(screen.getByLabelText("Quest Title"), { target: { value: "Launch v2" } });
+    fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Launch v2" } });
     expect(useCommandStore.getState().discardGuard).not.toBeNull();
 
     fireEvent.click(await screen.findByRole("button", { name: "Start focus: Draft outline" }));
     await waitFor(() => expect(view()).toBe("focus"));
-    expect(screen.queryByLabelText("Quest Title")).toBeNull();
+    expect(screen.queryByLabelText("Quest name")).toBeNull();
     expect(useCommandStore.getState().discardGuard).toBeNull();
 
     // The unmounted panel's guard no longer gates navigation.

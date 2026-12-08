@@ -108,7 +108,7 @@ describe("weekly target validation", () => {
     const saveWith = (value: string) => {
       p.openQuestEditorSheet("quest-1");
       field(p, "sheetQuestTarget").value = value;
-      click(p, sheetButton(p, "Save Changes"));
+      click(p, sheetButton(p, "Save changes"));
       return readState(p).quests[0].targetWeeklyHours;
     };
     expect(saveWith("")).toBe(25); // was silently reset to 10
@@ -155,7 +155,7 @@ describe("sheet focus", () => {
     edit.focus();
     click(p, edit);
     field(p, "sheetQuestTitle").value = "Launch v2";
-    click(p, sheetButton(p, "Save Changes"));
+    click(p, sheetButton(p, "Save changes"));
     expect(readState(p).quests[0].title).toBe("Launch v2");
     const now = p.document.activeElement;
     expect(now?.getAttribute("onclick")).toBe(opener);
@@ -188,7 +188,7 @@ describe("Focus-view session notes", () => {
   it("uses a class with a 16 px font and a cyan focus border instead of an inline outline:none", () => {
     const p = load({ seedState: baseState() });
     p.initializeFocus("tsk-1");
-    const notes = one(p, '.focus-notes textarea[aria-label="Session notes"]');
+    const notes = one(p, '.focus-notes textarea[aria-label="Notes"]');
     expect(notes.classList.contains("focus-notes-input")).toBe(true);
     expect(notes.getAttribute("style")).toBeNull();
     const css = cssText(p);
@@ -325,8 +325,9 @@ describe("heatmap scrub-to-select", () => {
   }
 
   it("a press anywhere on the grid picks the nearest day and dragging scrubs; hover without a press does nothing", () => {
+    // One task finished today: with nothing at all to review the heatmap is not drawn.
     const p = load({
-      seedState: baseState(),
+      seedState: baseState({ tasks: [task("tsk-1", "Write"), task("tsk-done", "Ship", { status: "completed", completedAt: NOW })] }),
       beforeBoot(win) {
         const base = win.Element.prototype.getBoundingClientRect;
         win.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
@@ -386,7 +387,7 @@ describe("Quests view groups tasks in one pass", () => {
     const text = (i: number) => cards[i].textContent ?? "";
     const order = (i: number, titles: string[]) => titles.map((t) => text(i).indexOf(t));
 
-    expect(text(0)).toContain("Next steps (2)");
+    expect(text(0)).toContain("Open Tasks (2)");
     const pending = order(0, ["Alpha first", "Alpha late"]);
     expect(pending.every((x) => x >= 0)).toBe(true);
     expect(pending[0]).toBeLessThan(pending[1]);
@@ -399,7 +400,7 @@ describe("Quests view groups tasks in one pass", () => {
     expect(text(0)).not.toContain("Done yesterday");
     expect(text(0)).not.toContain("No quest");
 
-    expect(text(1)).toContain("Next steps (1)");
+    expect(text(1)).toContain("Open Tasks (1)");
     expect(text(1)).toContain("Beta only");
     expect(text(1)).not.toContain("Completed today");
     expect(localKey(yesterday)).not.toBe(localKey(NOW));

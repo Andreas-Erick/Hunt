@@ -25,12 +25,12 @@ function renderComposer() {
       <button type="button">Elsewhere</button>
     </div>
   );
-  return screen.getByRole("textbox", { name: "Add quest work" });
+  return screen.getByRole("textbox", { name: "Add a task" });
 }
 
-const description = () => screen.queryByRole("textbox", { name: "Task description (optional)" });
+const description = () => screen.queryByRole("textbox", { name: "Task notes (optional)" });
 const questGroup = () => screen.queryByRole("group", { name: "Quest for new task" });
-const topButton = () => screen.queryByRole("button", { name: "Top" });
+const topButton = () => screen.queryByRole("button", { name: "Add to top" });
 const folded = async () =>
   waitFor(() => {
     expect(description()).toBeNull();
@@ -47,7 +47,7 @@ describe("TaskComposer folding", () => {
     expect(description()).toBeNull();
     expect(questGroup()).toBeNull();
     expect(topButton()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Bottom" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to bottom" })).toBeNull();
   });
 
   it("unfolds the description, quest chips and Top / Bottom when the title is focused", () => {
@@ -56,7 +56,7 @@ describe("TaskComposer folding", () => {
     expect(description()).toBeInTheDocument();
     expect(within(questGroup()!).getByRole("button", { name: "Launch" })).toHaveAttribute("aria-pressed", "true");
     expect(topButton()).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Bottom" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to bottom" })).toBeDisabled();
   });
 
   it("folds back when focus leaves an empty composer", async () => {

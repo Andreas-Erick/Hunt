@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { BTN_DANGER, BTN_GHOST, BTN_ICON, BTN_PRIMARY, BTN_SECONDARY, CHIP, FIELD } from "@/components/ui";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const COMPONENT_DIRS = ["src/components", "src/app"];
@@ -174,5 +175,60 @@ describe("UI guardrails (source scan)", () => {
       .filter((b) => !has(b.classes, /\smin-h-/))
       .map(where);
     expect(offenders, "add min-h-8 coarse:min-h-11").toEqual([]);
+  });
+
+  it("never sets text below the 12px floor", () => {
+    // The 2026-12-08 audit counted ~50 uses of 10-11px text: most of the UI was small, muted type.
+    // text-xs (12px) is the floor for anything a person reads; an icon is sized with h-/w-.
+    const tooSmall = (line: string) => {
+      const px = /text-\[(\d+(?:\.\d+)?)px\]/.exec(line);
+      const rem = /text-\[(\d*\.?\d+)rem\]/.exec(line);
+      return (px !== null && Number(px[1]) < 12) || (rem !== null && Number(rem[1]) < 0.75);
+    };
+    const offenders = sourceFiles().flatMap((file) =>
+      readFileSync(path.join(ROOT, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) => (tooSmall(line) ? [`${file}:${i + 1}`] : []))
+    );
+    expect(offenders, "use text-xs (12px) or larger").toEqual([]);
+  });
+
+  it("the shared control styles (components/ui.tsx) carry the touch and pressed rules themselves", () => {
+    // A view that uses one of these gets the rules for free; a `{BTN_PRIMARY}` class is
+    // "checked where it is defined", and this is where.
+    for (const [name, classes] of Object.entries({ BTN_PRIMARY, BTN_SECONDARY, BTN_GHOST, BTN_DANGER })) {
+      expect(has(classes, /\smin-h-8\s/), `${name}: 32px on fine pointers`).toBe(true);
+      expect(has(classes, /\scoarse:min-h-11\s/), `${name}: 44px on coarse pointers`).toBe(true);
+      expect(has(classes, /\sactive:/), `${name}: a pressed state`).toBe(true);
+      expect(has(classes, /\sdisabled:opacity-40\s/), `${name}: a disabled state`).toBe(true);
+      expect(has(classes, /\stransition-all\s/), `${name}: names its animated properties`).toBe(false);
+    }
+    expect(has(BTN_ICON, /\sh-8\s/) && has(BTN_ICON, /\scoarse:h-11\s/) && has(BTN_ICON, /\sactive:/)).toBe(true);
+    expect(has(CHIP, /\smin-h-8\s/) && has(CHIP, /\scoarse:min-h-11\s/) && has(CHIP, /\sactive:/)).toBe(true);
+    // A field shows focus with its border, and drops the global outline with a class that
+    // outranks it (`focus:`; a bare `outline-none` loses to the global :focus-visible rule).
+    expect(has(FIELD, /\sfocus:outline-none\s/) && has(FIELD, /\sfocus:border-accent\/60\s/)).toBe(true);
+    expect(has(FIELD, /\scoarse:min-h-11\s/)).toBe(true);
+  });
+
+  it("never relies on a bare outline-none to hide a field's focus ring", () => {
+    // globals.css draws `:focus-visible { outline }` with the specificity of one class and later
+    // in the sheet, so `outline-none` alone loses and a square ring shows inside a rounded field
+    // (the command palette, 2026-12-08). Use focus:outline-none or focus-visible:outline-none
+    // and show focus another way (a border, a ring).
+    const offenders = sourceFiles()
+      .filter((f) => f.endsWith(".tsx"))
+      .flatMap((file) =>
+        readFileSync(path.join(ROOT, file), "utf8")
+          .split("\n")
+          .flatMap((line, i) =>
+            /<(input|textarea|select)/.test(line) || /^\s*className=/.test(line)
+              ? /(?:^|[\s"'`])outline-none/.test(line) && /(bg-transparent|placeholder:)/.test(line)
+                ? [`${file}:${i + 1}`]
+                : []
+              : []
+          )
+      );
+    expect(offenders, "use focus:outline-none or focus-visible:outline-none on a field").toEqual([]);
   });
 });

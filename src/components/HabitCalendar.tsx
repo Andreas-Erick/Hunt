@@ -183,7 +183,7 @@ export function HabitCalendar({
         </button>
       </div>
 
-      <div className={`mt-3 ${CALENDAR_COLUMNS} text-center text-[11px] text-hud-muted`} aria-hidden="true">
+      <div className={`mt-3 ${CALENDAR_COLUMNS} text-center text-xs text-hud-muted`} aria-hidden="true">
         {HABIT_WEEKDAYS.map(({ label: w }) => (
           <span key={w}>{w}</span>
         ))}
@@ -218,7 +218,7 @@ export function HabitCalendar({
         })}
       </div>
 
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-hud-muted" aria-label="Legend">
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-hud-muted" aria-label="Legend">
         {LEGEND.map(([outcome, text]) => (
           <li key={text} className="flex items-center gap-1.5">
             <span className={`h-3 w-3 rounded ${dayLook(outcome, metClass)}`} aria-hidden="true" />

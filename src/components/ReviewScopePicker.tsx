@@ -152,7 +152,7 @@ export function ReviewScopePicker({
             } ${PRESSABLE}`}
           >
             <span>All Quests</span>
-            <span className="text-[11px] text-hud-muted">Aggregate</span>
+            <span className="text-xs text-hud-muted">Aggregate</span>
           </button>
 
           {quests.map((q) => {
@@ -177,7 +177,7 @@ export function ReviewScopePicker({
                   <span className="truncate">{q.title}</span>
                 </span>
                 {q.archived && (
-                  <span className="shrink-0 text-[10px] text-hud-muted">Done</span>
+                  <span className="shrink-0 text-xs text-hud-muted">Done</span>
                 )}
               </button>
             );
@@ -200,7 +200,7 @@ export function ReviewScopePicker({
               <span className="h-2 w-2 rounded-full bg-slate-500" />
               <span>Other work</span>
             </span>
-            <span className="text-[11px] text-hud-muted">Unassigned</span>
+            <span className="text-xs text-hud-muted">Unassigned</span>
           </button>
         </div>
       )}

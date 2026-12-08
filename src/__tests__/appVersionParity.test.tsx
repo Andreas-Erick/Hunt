@@ -77,10 +77,11 @@ describe("App version v1.18.1 display & cross-artifact parity", () => {
 
     const w = loadMobile();
     try {
-      const badge = w.document.getElementById("headerVersionBadge");
-      expect(badge?.textContent).toBe(`v${APP_VERSION}`);
+      // The phone's header carries no version; the About line at the foot of the sync sheet does.
+      expect(w.document.getElementById("headerVersionBadge")).toBeNull();
+      expect(w.document.getElementById("topHeader")?.textContent).not.toContain(APP_VERSION);
       w.openSyncSheet();
-      expect(w.document.getElementById("sheetContainer")?.textContent).toContain(`v${APP_VERSION}`);
+      expect(w.document.querySelector("#sheetContainer .sync-footer")?.textContent).toBe(`Hunt · v${APP_VERSION}`);
       expect(pageErrors(w)).toEqual([]);
     } finally {
       w.close();

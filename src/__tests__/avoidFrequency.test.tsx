@@ -57,7 +57,7 @@ describe("Avoid Habits never ask N times a week", () => {
 
   it("choosing Avoid in the new-habit form hides Times a week and falls back to every day", async () => {
     render(<HabitsView />);
-    await screen.findByText(/No habits yet/);
+    await screen.findByText(/No Habits yet/);
     fireEvent.focus(screen.getByLabelText("Add a daily habit")); // unfolds the composer
     const picker = screen.getByRole("group", { name: "Frequency for new habit" });
     fireEvent.click(within(picker).getByRole("button", { name: "Times a week" }));

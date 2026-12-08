@@ -105,12 +105,6 @@ describe("RollingNumber", () => {
     expect(visual?.textContent).toBe("3.1h");
   });
 
-  it("marks only a point or colon cell, so .display-figure can draw it in", () => {
-    const { container } = render(<RollingNumber value="12.8h" />);
-    const marked = Array.from(container.querySelectorAll("[data-fig-sep]")).map((el) => el.textContent);
-    expect(marked).toEqual(["."]);
-  });
-
   it("visualOnly leaves the accessible text to the caller", () => {
     const { container } = render(<RollingNumber value="12.8h" visualOnly />);
     expect(container.querySelector(".sr-only")).toBeNull();
@@ -136,7 +130,7 @@ describe("Home's hour figures roll", () => {
       dateKey: toLocalDateKey(now),
     });
     const { container } = render(<CommandCenterView />);
-    expect(await screen.findByText("1.5h / 19h this week")).toHaveClass("sr-only");
+    expect(await screen.findByText("1.5h of 19h in the last 7 days")).toHaveClass("sr-only");
 
     const today = screen.getByText("1.5h", { selector: ".sr-only" });
     expect(today.closest("[data-rolling-number]")).toHaveAttribute("data-rolling-number", "1.5h");

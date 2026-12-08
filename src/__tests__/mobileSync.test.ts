@@ -109,7 +109,7 @@ describe("retry policy", () => {
     expect(page().getSyncStatus().phase).toBe("attention");
 
     page().openSyncSheet();
-    expect(page().document.getElementById("syncNextTry")?.textContent).toBe("Paused, tap Sync Now");
+    expect(page().document.getElementById("syncNextTry")?.textContent).toBe("Paused. Tap Sync now to try again.");
     page().closeSheet();
 
     let edits = 0;
@@ -319,8 +319,8 @@ describe("pairing", () => {
     answerNative(page(), b.syncs[0].id, "auth");
     await vi.advanceTimersByTimeAsync(50);
     page().openSyncSheet();
-    expect(page().document.getElementById("syncStatusCard")?.textContent).toContain("Not paired, or the key was rejected");
-    expect(page().document.getElementById("syncStatusCard")?.textContent).toContain("Paste the pairing link");
+    expect(page().document.getElementById("syncStatusCard")?.textContent).toContain("This phone isn't paired with the laptop");
+    expect(page().document.getElementById("syncStatusCard")?.textContent).toContain("copy the pairing link");
 
     const input = pasteIntoAddressField(page(), link);
     expect(b.saved).toEqual([KEY]);
@@ -626,25 +626,26 @@ describe("DST-safe day steps (TZ Europe/Berlin)", () => {
     expect(p.dayKeyOffset(1)).toBe(tomorrow);
 
     // Today: the weekly hours count all 7 days (a skipped day would show 6.0h)
-    expect(p.document.querySelector(".hero-stats-pill")?.textContent).toContain("7.0h / 10h wk");
+    expect(p.document.querySelector(".hero-stats-pill")?.textContent).toContain("7.0h of 10h · last 7 days");
 
     // New Task "Tomorrow" schedules for the next calendar day
     p.openNewTaskSheet();
     const pills = Array.from(p.document.querySelectorAll("#sheetContainer .sheet-pill"));
     click(p, pills.find((b) => b.textContent?.trim() === "Tomorrow") ?? null);
     (p.document.getElementById("sheetTaskTitle") as HTMLInputElement).value = "Plan tomorrow";
-    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent?.includes("Add to Top")) ?? null);
+    click(p, Array.from(p.document.querySelectorAll("#sheetContainer button")).find((b) => b.textContent?.includes("Add to top")) ?? null);
     expect(readState(p).tasks.find((t) => t.title === "Plan tomorrow")?.scheduledDate).toBe(tomorrow);
     expect(p.document.getElementById("toastHost")?.textContent).toContain("Added for tomorrow");
 
-    // Plan: five consecutive days around today; "next day" moves to tomorrow
+    // Plan: seven consecutive days from today; tomorrow is the second, and "Later days" pages a week on
     p.switchView("plan");
-    const cards = Array.from(p.document.querySelectorAll(".plan-day-card"));
-    expect(cards.map((c) => c.getAttribute("aria-label")?.split(",").slice(0, 2).join(","))).toEqual(
-      [-2, -1, 0, 1, 2].map((o) => longLabel(keyAt(today, o)))
-    );
-    click(p, p.document.querySelector('[aria-label="Next day"]'));
+    const dayLabels = () =>
+      Array.from(p.document.querySelectorAll(".plan-day-card")).map((c) => c.getAttribute("aria-label")?.split(",").slice(0, 2).join(","));
+    expect(dayLabels()).toEqual([0, 1, 2, 3, 4, 5, 6].map((o) => longLabel(keyAt(today, o))));
+    click(p, p.document.querySelectorAll(".plan-day-card")[1]);
     expect(p.document.querySelector(".plan-day-card.active")?.getAttribute("aria-label")).toContain(longLabel(tomorrow));
+    click(p, p.document.querySelector('[aria-label="Later days"]'));
+    expect(dayLabels()).toEqual([7, 8, 9, 10, 11, 12, 13].map((o) => longLabel(keyAt(today, o))));
 
     // Review: 7 distinct consecutive days ending today, all logged hours counted
     p.switchView("telemetry");

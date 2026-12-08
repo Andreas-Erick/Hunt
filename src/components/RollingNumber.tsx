@@ -81,9 +81,7 @@ function RollingChar({ char }: { char: string }) {
   }, [gen, leaving]);
 
   return (
-    // A point or colon is marked so `.display-figure` can draw it in: in a
-    // monospaced face it would otherwise take a full digit's width ("2 . 6h").
-    <span className="inline-grid" data-fig-sep={/[.:]/.test(state.shown) ? "" : undefined}>
+    <span className="inline-grid">
       <span ref={inRef} className="col-start-1 row-start-1">
         {state.shown}
       </span>

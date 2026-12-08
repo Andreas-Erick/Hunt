@@ -67,7 +67,7 @@ export function QuestTextFields({
     <>
       <div>
         <label htmlFor={titleId} className="mb-1 block text-xs text-neutral-400">
-          Quest Title
+          Quest name
         </label>
         <input
           id={titleId}
@@ -88,7 +88,7 @@ export function QuestTextFields({
             <label htmlFor={descId} className="block text-xs text-neutral-400">
               Description
             </label>
-            <span className="text-[11px] text-hud-muted">Optional</span>
+            <span className="text-xs text-hud-muted">Optional</span>
           </div>
         ) : (
           <label htmlFor={descId} className="mb-1 block text-xs text-neutral-400">

@@ -226,11 +226,20 @@ log "1/8 aapt2 compile"
 
 # -- 2. link: manifest + resources + assets -> unaligned.apk (+ R.java) ---------
 log "2/8 aapt2 link"
+# aapt2 links only the files directly under assets/. On Windows it names a nested asset with a
+# backslash (assets/fonts<backslash>x.woff2), an entry the AssetManager cannot find as
+# "fonts/x.woff2", so the page's bundled faces would silently fall back to system fonts. The
+# subfolders (fonts/, licenses/) are added in step 5 by the zip tool instead, with
+# forward-slash names on every platform.
+ASSETS_TOP=$WORK_DIR/assets-top
+rm -rf "$ASSETS_TOP"
+mkdir -p "$ASSETS_TOP"
+find "$ASSETS_DIR" -mindepth 1 -maxdepth 1 -type f -exec cp {} "$ASSETS_TOP/" ';'
 LINK_ARGS=(link -o "$WORK_DIR/unaligned.apk"
            -I "$ANDROID_JAR"
            --manifest "$MANIFEST"
            --java "$WORK_DIR/gen"
-           -A "$ASSETS_DIR")
+           -A "$ASSETS_TOP")
 if [ -n "$VERSION_CODE" ] || [ -n "$VERSION_NAME" ]; then
   [ -n "$VERSION_CODE" ] && LINK_ARGS+=(--version-code "$VERSION_CODE")
   [ -n "$VERSION_NAME" ] && LINK_ARGS+=(--version-name "$VERSION_NAME")
@@ -259,32 +268,42 @@ mapfile -t CLASS_FILES < <(cd "$WORK_DIR/classes" && find . -type f -name '*.cla
 info "classes.dex: $(wc -c < "$WORK_DIR/dex/classes.dex") bytes"
 
 # -- 5. add classes.dex at the APK root -----------------------------------------
-log "5/8 add classes.dex to APK"
+log "5/8 add classes.dex and nested assets to APK"
 PYTHON=$(command -v python3 || command -v python || true)
 ZIP=$(command -v zip || true)
-add_dex() {
+# classes.dex, plus every file in a subfolder of assets/ (see step 2), staged under one root so
+# each tool stores it under its relative, forward-slash name.
+STAGE=$WORK_DIR/apk-add
+rm -rf "$STAGE"
+mkdir -p "$STAGE/assets"
+cp "$WORK_DIR/dex/classes.dex" "$STAGE/classes.dex"
+find "$ASSETS_DIR" -mindepth 1 -maxdepth 1 -type d -exec cp -R {} "$STAGE/assets/" ';'
+mapfile -t ADD_FILES < <(cd "$STAGE" && find . -type f | cut -c3- | LC_ALL=C sort)
+add_files() {
   case "$1" in
     jar)    [ -n "$JAR" ] && [ -f "$JAR" ] || return 2
-            ( cd "$WORK_DIR/dex" && "$JAR" --update --no-manifest --file "$WORK_DIR/unaligned.apk" classes.dex ) ;;
+            ( cd "$STAGE" && "$JAR" --update --no-manifest --file "$WORK_DIR/unaligned.apk" "${ADD_FILES[@]}" ) ;;
     python) [ -n "$PYTHON" ] || return 2
-            "$PYTHON" -I -c 'import sys, zipfile
+            ( cd "$STAGE" && "$PYTHON" -I -c 'import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED) as z:
-    z.write(sys.argv[2], "classes.dex")' "$WORK_DIR/unaligned.apk" "$WORK_DIR/dex/classes.dex" ;;
+    for name in sys.argv[2:]:
+        z.write(name, name)' "$WORK_DIR/unaligned.apk" "${ADD_FILES[@]}" ) ;;
     zip)    [ -n "$ZIP" ] || return 2
-            ( cd "$WORK_DIR/dex" && "$ZIP" -q -X "$WORK_DIR/unaligned.apk" classes.dex ) ;;
+            ( cd "$STAGE" && "$ZIP" -q -X "$WORK_DIR/unaligned.apk" "${ADD_FILES[@]}" ) ;;
     *)      die "unknown ZIP_TOOL '$1'";;
   esac
 }
 if [ "$ZIP_TOOL" = auto ]; then
   ok=0
   for t in jar python zip; do
-    if add_dex "$t"; then info "added with: $t"; ok=1; break; fi
+    if add_files "$t"; then info "added with: $t"; ok=1; break; fi
   done
   [ $ok = 1 ] || die "no tool to add classes.dex (need JDK jar, python or zip)"
 else
-  add_dex "$ZIP_TOOL" || die "ZIP_TOOL=$ZIP_TOOL failed or is unavailable"
+  add_files "$ZIP_TOOL" || die "ZIP_TOOL=$ZIP_TOOL failed or is unavailable"
   info "added with: $ZIP_TOOL"
 fi
+info "${#ADD_FILES[@]} files: ${ADD_FILES[*]}"
 
 # Sanity: classes.dex, hunt-mobile.html and the Day and Stats Widget resources present; resources.arsc must stay STORED
 # (Android 11+ refuses targetSdk>=30 APKs with a compressed resources.arsc).
@@ -294,7 +313,9 @@ list_entries() {
   else "$PYTHON" -I -c 'import sys,zipfile;print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$1"; fi
 }
 ENTRIES=$(list_entries "$WORK_DIR/unaligned.apk" | tr -d '\r')
-for e in AndroidManifest.xml resources.arsc classes.dex assets/hunt-mobile.html res/xml/day_widget_info.xml res/layout/widget_day_neon.xml res/layout/widget_day_row_neon.xml res/xml/stats_widget_info.xml res/layout/widget_stats_neon.xml; do
+# The page loads its faces from assets/fonts by relative URL; a missing file means system fonts on the phone.
+PAGE_FONTS="assets/fonts/hanken-grotesk-latin.woff2 assets/fonts/space-grotesk-latin.woff2 assets/fonts/jetbrains-mono-latin.woff2 assets/fonts/newsreader-latin.woff2"
+for e in AndroidManifest.xml resources.arsc classes.dex assets/hunt-mobile.html $PAGE_FONTS res/xml/day_widget_info.xml res/layout/widget_day_neon.xml res/layout/widget_day_row_neon.xml res/xml/stats_widget_info.xml res/layout/widget_stats_neon.xml; do
   grep -qx "$e" <<<"$ENTRIES" || die "APK is missing $e"
 done
 if command -v unzip >/dev/null 2>&1; then

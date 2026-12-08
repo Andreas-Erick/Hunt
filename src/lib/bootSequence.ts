@@ -25,7 +25,7 @@ export function bootOnce(): Promise<void> {
   if (!bootPromise) {
     const generation = ++bootGeneration;
     // A launcher `?token=` key goes into storage (and out of the address bar)
-    // before the seed check below reads it.
+    // before the first sync reads it.
     getClientSyncToken();
     // Notes typed just before a reload (inside the save debounce) come back
     // first, so the first sync already carries them.
@@ -40,8 +40,8 @@ export function bootOnce(): Promise<void> {
       )
       .then(() => {
         if (generation !== bootGeneration) return;
-        // db.ts stays Dexie-only; the platform injects the sync-side "data exists" check
-        // (native) or writes the demo's sample data (browser demo, ADR-0010).
+        // The native app starts empty (Home shows a welcome); the browser demo writes its
+        // sample data (ADR-0010).
         return currentPlatform.seedIfEmpty();
       })
       .catch((err) =>

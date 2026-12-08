@@ -273,7 +273,7 @@ afterAll(() => {
 /** Local wall-clock time in Europe/Berlin (TZ is set before any test runs). */
 const at = (y: number, m: number, d: number, h: number, min = 0) =>
   new Date(y, m, d, h, min);
-/** Monday 2026-03-30, noon: Plan shows Sat 03-28 … Wed 04-01. */
+/** Monday 2026-03-30, noon: Plan shows Mon 03-30 … Sun 04-05. */
 const monday = () => at(2026, 2, 30, 12);
 
 beforeEach(async () => {
@@ -334,17 +334,18 @@ describe("DST-safe day columns (Europe/Berlin)", () => {
     { when: "00:30 on 2026-10-25 (fall-back day)", time: [2026, 9, 25, 0, 30], today: "2026-10-25" },
     { when: "23:30 on 2026-03-28 (night before spring-forward)", time: [2026, 2, 28, 23, 30], today: "2026-03-28" },
   ] as const)(
-    "at $when Plan shows 5 and Review 7 distinct consecutive days, also after navigating",
+    "at $when Plan shows 7 and Review 7 distinct consecutive days, also after navigating",
     async ({ when, time, today }) => {
       const [y, m, d, h, min] = time;
       vi.setSystemTime(at(y, m, d, h, min));
       const errors = vi.spyOn(console, "error");
 
       render(<PlanWeekView />);
-      // Loaded: the two past columns say so instead of staying blank.
-      expect(await screen.findAllByText("Nothing planned")).toHaveLength(2);
+      // Loaded: the board opens on today, so every day has its add box.
+      expect(await screen.findAllByRole("textbox", { name: /^Add task for / })).toHaveLength(7);
+      expect(screen.queryByText("Nothing planned")).toBeNull();
       let offset = 0;
-      expectConsecutiveDays(planKeys(), 5, addDaysUtc(today, 2), `Plan ${when}`);
+      expectConsecutiveDays(planKeys(), 7, addDaysUtc(today, 6), `Plan ${when}`);
       expect(column(today).textContent).toContain(String(Number(today.slice(8))));
       for (const step of [1, 1, 1, -1, -1, -1, -1, -1, -1]) {
         fireEvent.click(
@@ -353,17 +354,17 @@ describe("DST-safe day columns (Europe/Berlin)", () => {
         offset += step;
         expectConsecutiveDays(
           planKeys(),
-          5,
-          addDaysUtc(today, offset + 2),
+          7,
+          addDaysUtc(today, offset + 6),
           `Plan ${when}, offset ${offset}`
         );
       }
       fireEvent.click(screen.getByRole("button", { name: "Today" }));
-      expectConsecutiveDays(planKeys(), 5, addDaysUtc(today, 2), `Plan ${when}, Today`);
+      expectConsecutiveDays(planKeys(), 7, addDaysUtc(today, 6), `Plan ${when}, Today`);
       cleanup();
 
       render(<TelemetryDashboardView />);
-      await screen.findByText(/Session log \(0 sessions this week\)/);
+      await screen.findByText(/Session log \(0 sessions in the last 7 days\)/);
       expectConsecutiveDays(reviewKeys(), 7, today, `Review ${when}`);
       const next = screen.getByRole("button", { name: "Next week" });
       expect(next).toBeDisabled();
@@ -379,8 +380,8 @@ describe("DST-safe day columns (Europe/Berlin)", () => {
       expect(next).toBeEnabled();
       fireEvent.click(next);
       expectConsecutiveDays(reviewKeys(), 7, addDaysUtc(today, -14), `Review ${when}, back to -2`);
-      fireEvent.click(screen.getByRole("button", { name: "This week" }));
-      expectConsecutiveDays(reviewKeys(), 7, today, `Review ${when}, This week`);
+      fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
+      expectConsecutiveDays(reviewKeys(), 7, today, `Review ${when}, Last 7 days`);
 
       expect(duplicateKeyWarnings(errors)).toEqual([]);
     }
@@ -407,8 +408,8 @@ describe("DST-safe day columns (Europe/Berlin)", () => {
         offset = name === "Today" ? 0 : offset + (name === "Next day" ? 1 : -1);
         expectConsecutiveDays(
           planKeys(),
-          5,
-          addDaysUtc(today, offset + 2),
+          7,
+          addDaysUtc(today, offset + 6),
           `seed ${seedValue}, Plan step ${step} (${name}) from ${today}`
         );
       }
@@ -418,9 +419,9 @@ describe("DST-safe day columns (Europe/Berlin)", () => {
       let week = 0;
       for (let step = 0; step < 60; step++) {
         const r = rand();
-        const name = r < 0.55 ? "Previous week" : r < 0.9 ? "Next week" : "This week";
+        const name = r < 0.55 ? "Previous week" : r < 0.9 ? "Next week" : "Last 7 days";
         fireEvent.click(screen.getByRole("button", { name }));
-        week = name === "This week" ? 0 : Math.min(0, week + (name === "Next week" ? 1 : -1));
+        week = name === "Last 7 days" ? 0 : Math.min(0, week + (name === "Next week" ? 1 : -1));
         expectConsecutiveDays(
           reviewKeys(),
           7,
@@ -447,8 +448,13 @@ describe("Plan: adding a task to a day", () => {
     render(<PlanWeekView />);
     await loaded();
 
+    // The board opens on today; a past day (two ‹ presses back) has no add box.
+    const previous = screen.getByRole("button", { name: "Previous day" });
+    fireEvent.click(previous);
+    fireEvent.click(previous);
     expect(within(column("2026-03-28")).queryByRole("textbox")).toBeNull();
     expect(within(column("2026-03-29")).queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
 
     const tue = addBox("2026-03-31", "Tuesday");
     const wed = addBox("2026-04-01", "Wednesday");
@@ -796,7 +802,7 @@ describe("Plan: keyboard reschedule (Alt+Shift+←/→)", () => {
   }
 
   it("moves a task one day at a time across spring-forward, past the right edge of the window", async () => {
-    vi.setSystemTime(at(2026, 2, 28, 12)); // Saturday: window 03-26 … 03-30
+    vi.setSystemTime(at(2026, 2, 28, 12)); // Saturday: window 03-28 … 04-03
     await seed({
       tasks: [
         makeTask("tsk-k", "Kayak", null, 1000, "2026-03-28"),
@@ -820,42 +826,54 @@ describe("Plan: keyboard reschedule (Alt+Shift+←/→)", () => {
     await press("tsk-k", "Kayak", "ArrowRight");
     await expectOnDay("tsk-k", "Kayak", "2026-03-30");
     expect(planKeys()).toEqual([
-      "2026-03-26",
-      "2026-03-27",
       "2026-03-28",
       "2026-03-29",
       "2026-03-30",
+      "2026-03-31",
+      "2026-04-01",
+      "2026-04-02",
+      "2026-04-03",
     ]);
 
-    // At the right edge: the window follows the task.
+    // On to the last visible day, then one more: at the right edge the window follows the task.
+    for (const day of ["2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03"]) {
+      await press("tsk-k", "Kayak", "ArrowRight");
+      await expectOnDay("tsk-k", "Kayak", day);
+    }
+    expectConsecutiveDays(planKeys(), 7, "2026-04-03", "window before the edge move");
     await press("tsk-k", "Kayak", "ArrowRight");
-    await expectOnDay("tsk-k", "Kayak", "2026-03-31");
-    expectConsecutiveDays(planKeys(), 5, "2026-03-31", "window after edge move");
+    await expectOnDay("tsk-k", "Kayak", "2026-04-04");
+    expectConsecutiveDays(planKeys(), 7, "2026-04-04", "window after edge move");
 
     await press("tsk-k", "Kayak", "ArrowLeft");
-    await expectOnDay("tsk-k", "Kayak", "2026-03-30");
+    await expectOnDay("tsk-k", "Kayak", "2026-04-03");
 
     expect(updateTask.mock.calls.map((c) => c[1])).toEqual([
       { scheduledDate: "2026-03-29" },
       { scheduledDate: "2026-03-30" },
       { scheduledDate: "2026-03-31" },
-      { scheduledDate: "2026-03-30" },
+      { scheduledDate: "2026-04-01" },
+      { scheduledDate: "2026-04-02" },
+      { scheduledDate: "2026-04-03" },
+      { scheduledDate: "2026-04-04" },
+      { scheduledDate: "2026-04-03" },
     ]);
     // Only the moved row was rewritten.
     expect((await dbRead(() => db.tasks.get("tsk-z")))?.updatedAt).toBe(T0);
   });
 
   it("moves back across fall-back, past the left edge of the window", async () => {
-    vi.setSystemTime(at(2026, 9, 25, 12)); // window 10-23 … 10-27
+    vi.setSystemTime(at(2026, 9, 25, 12)); // window 10-25 … 10-31
     await seed({ tasks: [makeTask("tsk-f", "Fall", null, 1000, "2026-10-26")] });
     render(<PlanWeekView />);
     await screen.findByRole("button", { name: "Fall" });
 
+    // 10-25 is the left edge (today); each move past it pulls the window back a day.
     for (const day of ["2026-10-25", "2026-10-24", "2026-10-23", "2026-10-22"]) {
       await press("tsk-f", "Fall", "ArrowLeft");
       await expectOnDay("tsk-f", "Fall", day);
     }
-    expectConsecutiveDays(planKeys(), 5, "2026-10-26", "window after edge move");
+    expectConsecutiveDays(planKeys(), 7, "2026-10-28", "window after edge move");
   });
 
   it("an undated task sits in Today and moves from there; malformed dates never reach a column or a write", async () => {
@@ -875,7 +893,7 @@ describe("Plan: keyboard reschedule (Alt+Shift+←/→)", () => {
     expect(taskRow("tsk-u").dataset.dateKey).toBe("2026-03-30");
     expect(screen.queryByText("Bad one")).toBeNull();
     expect(screen.queryByText("Bad two")).toBeNull();
-    expectConsecutiveDays(planKeys(), 5, "2026-04-01", "board with malformed dates");
+    expectConsecutiveDays(planKeys(), 7, "2026-04-05", "board with malformed dates");
 
     await press("tsk-u", "Undated", "ArrowRight");
     await expectOnDay("tsk-u", "Undated", "2026-03-31");
@@ -935,26 +953,31 @@ describe("empty and loading states", () => {
     expect(within(kpiCard("Average per focus day")).getByText("–")).toBeInTheDocument();
     expect(within(kpiCard("Quest share")).getByText("–")).toBeInTheDocument();
     expect(screen.queryByText("0.0h")).toBeNull();
-    expect(screen.queryByText("No quests yet. Create one in Quests.")).toBeNull();
+    expect(screen.queryByText("No Quests yet. Create one in Quests.")).toBeNull();
 
     expect(
-      await screen.findByText("No quests yet. Create one in Quests.")
+      await screen.findByText("No Quests yet. Create one in Quests.")
     ).toHaveClass("text-hud-muted");
     expect(within(kpiCard("Quest hours")).getByText("0.0h")).toBeInTheDocument();
-    expect(within(kpiCard("Quest share")).getByText("0%")).toBeInTheDocument();
+    // Nothing logged and nothing completed: one sentence instead of a chart of zeros and a strip of 0s.
+    expect(screen.getByTestId("review-empty")).toHaveTextContent("Nothing logged in this period");
+    expect(screen.queryByText("Quest share")).toBeNull();
+    // The seven day labels stay (the period is still readable); the bars and their "0h" do not.
+    expect(screen.getAllByTestId("review-day")).toHaveLength(7);
+    expect(screen.queryAllByTestId("review-bar")).toEqual([]);
 
     const toggle = screen.getByRole("button", {
-      name: "Session log (0 sessions this week)",
+      name: "Session log (0 sessions in the last 7 days)",
     });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("No sessions logged this week.")).toBeInTheDocument();
+    expect(screen.getByText("No sessions logged in the last 7 days.")).toBeInTheDocument();
     expect(screen.queryAllByTestId("session-row")).toEqual([]);
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     // The log collapses through HeightReveal, so it leaves after the exit animation.
-    await waitFor(() => expect(screen.queryByText("No sessions logged this week.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("No sessions logged in the last 7 days.")).toBeNull());
   });
 
   it("Review: quests without logs show their rows, not the empty copy; last week's logs do not count", async () => {
@@ -964,12 +987,12 @@ describe("empty and loading states", () => {
     });
     render(<TelemetryDashboardView />);
     expect(await screen.findByText("Launch")).toBeInTheDocument();
-    expect(screen.queryByText("No quests yet. Create one in Quests.")).toBeNull();
+    expect(screen.queryByText("No Quests yet. Create one in Quests.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Session log \(0 sessions/ }));
-    expect(screen.getByText("No sessions logged this week.")).toBeInTheDocument();
+    expect(screen.getByText("No sessions logged in the last 7 days.")).toBeInTheDocument();
   });
 
-  it("Plan: empty past days say 'Nothing planned' once loaded", async () => {
+  it("Plan: empty past days (one ‹ away) say 'Nothing planned' once loaded", async () => {
     await seed({
       tasks: [
         makeTask("tsk-p", "Past job", null, 1000, "2026-03-29"),
@@ -980,6 +1003,10 @@ describe("empty and loading states", () => {
       ],
     });
     render(<PlanWeekView />);
+    // Back two days: Sat 03-28 and Sun 03-29 come into view.
+    const previous = screen.getByRole("button", { name: "Previous day" });
+    fireEvent.click(previous);
+    fireEvent.click(previous);
     expect(screen.queryByText("Nothing planned")).toBeNull();
     await screen.findByRole("button", { name: "Past job" });
     expect(within(column("2026-03-28")).getByText("Nothing planned")).toHaveClass(
@@ -1031,7 +1058,7 @@ describe("Review reads only the shown week", () => {
     expect(within(kpiCard("Average per focus day")).getByText("0.8h")).toBeInTheDocument();
     expect(screen.getByText("15% of target")).toHaveClass("text-hud-muted");
     fireEvent.click(
-      screen.getByRole("button", { name: "Session log (3 sessions this week)" })
+      screen.getByRole("button", { name: "Session log (3 sessions in the last 7 days)" })
     );
     expect(screen.getAllByTestId("session-row").map((r) => r.dataset.logId)).toEqual([
       "log-today-other",
@@ -1072,7 +1099,7 @@ describe("Review reads only the shown week", () => {
     render(<TelemetryDashboardView />);
     expect(await within(kpiCard("Quest hours")).findByText("1.0h")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Session log (1 sessions this week)" })
+      screen.getByRole("button", { name: "Session log (1 sessions in the last 7 days)" })
     );
 
     // The live query still holds this week's rows while the previous week is
@@ -1080,7 +1107,7 @@ describe("Review reads only the shown week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(within(kpiCard("Quest hours")).getByText("–")).toBeInTheDocument();
     expect(screen.queryByText("0.0h")).toBeNull();
-    expect(screen.queryByText("No sessions logged this week.")).toBeNull();
+    expect(screen.queryByText("No sessions logged in the last 7 days.")).toBeNull();
     expect(screen.queryAllByTestId("session-row")).toEqual([]);
 
     expect(await within(kpiCard("Quest hours")).findByText("2.0h")).toBeInTheDocument();
@@ -1088,9 +1115,9 @@ describe("Review reads only the shown week", () => {
       "log-7d",
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "This week" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
     expect(within(kpiCard("Quest hours")).getByText("–")).toBeInTheDocument();
-    expect(screen.queryByText("No sessions logged this week.")).toBeNull();
+    expect(screen.queryByText("No sessions logged in the last 7 days.")).toBeNull();
     expect(await within(kpiCard("Quest hours")).findByText("1.0h")).toBeInTheDocument();
   });
 });
@@ -1176,7 +1203,7 @@ describe("accessibility and interaction states", () => {
   it("Review: every button has an accessible name with the session log open", async () => {
     render(<TelemetryDashboardView />);
     const toggle = await screen.findByRole("button", {
-      name: "Session log (1 sessions this week)",
+      name: "Session log (1 sessions in the last 7 days)",
     });
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "Hide session log" })).toHaveAttribute(
@@ -1187,7 +1214,7 @@ describe("accessibility and interaction states", () => {
     const buttons = screen.getAllByRole("button");
     expect(buttons.length).toBeGreaterThanOrEqual(5);
     for (const button of buttons) expect(button).toHaveAccessibleName();
-    for (const name of ["Previous week", "Next week", "This week", "Delete session"]) {
+    for (const name of ["Previous week", "Next week", "Last 7 days", "Delete session"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
   });
@@ -1210,7 +1237,7 @@ describe("accessibility and interaction states", () => {
     expect(other).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("Plan: titles are native buttons that start focus", async () => {
+  it("Plan: a title is a native button that renames in place; only the play button starts focus", async () => {
     const initializeFocus = vi.fn(async () => undefined);
     useCommandStore.setState({ initializeFocus });
     render(<PlanWeekView />);
@@ -1218,6 +1245,19 @@ describe("accessibility and interaction states", () => {
     expect(title.tagName).toBe("BUTTON");
     expect(title).toHaveAttribute("type", "button");
     fireEvent.click(title);
+    expect(initializeFocus).not.toHaveBeenCalled();
+
+    const field = await screen.findByRole("textbox", { name: "Rename Alpha" });
+    expect(field).toHaveFocus();
+    expect(taskRow("tsk-a")).toHaveAttribute("draggable", "false");
+    fireEvent.change(field, { target: { value: "Alpha, renamed" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByRole("button", { name: "Alpha, renamed" })).toBeInTheDocument();
+    expect((await dbRead(() => db.tasks.get("tsk-a")))?.title).toBe("Alpha, renamed");
+
+    fireEvent.click(
+      within(taskRow("tsk-a")).getByRole("button", { name: "Start focus: Alpha, renamed" })
+    );
     expect(initializeFocus).toHaveBeenCalledWith("tsk-a");
   });
 
@@ -1257,7 +1297,7 @@ describe("accessibility and interaction states", () => {
     }
     const input = screen.getByRole("textbox", { name: "Add task for Monday" });
     expect(input).toHaveClass("placeholder:text-hud-muted");
-    expect(input.closest(".border-dashed")).toHaveClass("focus-within:border-white/40");
+    expect(input.closest(".rounded-xl")).toHaveClass("focus-within:border-white/40");
 
     const doneTitle = screen.getByText("Finished thing");
     expect(doneTitle).toHaveClass("text-hud-muted", "line-through", "break-words");

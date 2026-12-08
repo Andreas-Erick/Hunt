@@ -126,8 +126,10 @@ describe("root layout fonts", () => {
     const css = fs.readFileSync(path.join(ROOT, "src", "app", "globals.css"), "utf8");
     expect(css).not.toMatch(/--font-space-grotesk\s*:/);
     expect(css).not.toMatch(/--font-jetbrains-mono\s*:/);
-    expect(css).toContain("--font-body: var(--font-space-grotesk)");
-    expect(css).toContain("--font-body: var(--font-hanken-grotesk)");
+    // One body face in both looks; a look changes its heading face.
+    expect(css.match(/--font-body: var\(--font-hanken-grotesk\)/g)).toHaveLength(2);
+    expect(css).toContain("--font-heading: var(--font-space-grotesk)");
+    expect(css).toContain("--font-heading: var(--font-newsreader)");
   });
 });
 
@@ -273,7 +275,7 @@ describe("MobileSyncModal", () => {
       .mockImplementation(() => undefined);
     try {
       render(<MobileSyncModal isOpen onClose={() => undefined} />);
-      fireEvent.click(screen.getByRole("button", { name: /Export Snapshot/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Export snapshot/ }));
       await waitFor(() => expect(anchorClick).toHaveBeenCalledTimes(1));
       const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
       expect(anchor.download).toBe("hunt-sync-2026-01-01.json");

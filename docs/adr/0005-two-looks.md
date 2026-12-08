@@ -88,4 +88,23 @@ page never flashes the other look.
   the glows, the Focus track and the mono figures. The phone keeps the
   `--label-case` and `--label-track` tokens, now `none` and
   `0` in both looks.
+- One body face (2026-12-08). The desktop set everything
+  in Space Grotesk while the phone used Inter for body
+  text, so the two apps read as different products, and
+  most small text sat in a display face. Now the body face
+  is Hanken Grotesk in both looks and on both devices. A
+  look changes only its heading face (Space Grotesk in
+  Neon, Newsreader in Dawn), and Neon keeps JetBrains Mono
+  for small clock times and key caps. This supersedes the
+  two points above about figures: `.display-figure` uses
+  the body face with tabular digits in both looks, and so
+  does Neon's Focus clock (Dawn's clock stays in its
+  serif; both read the `--font-chrono` token). Mono figures at display size drew a slashed zero
+  ("0.0h", "0/0"), which read as a terminal, and the
+  flagged 1 that sent Neon to the mono face was Space
+  Grotesk's, which no longer draws figures.
+- The phone bundles its faces as `woff2` files beside the
+  page (`public/fonts/`, mirrored in the Android assets)
+  and requests nothing from a font host, so it looks the
+  same offline. A test keeps the two folders identical.
 - Two devices can show different looks. That is intended.

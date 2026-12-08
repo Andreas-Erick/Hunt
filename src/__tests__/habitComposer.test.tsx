@@ -12,13 +12,13 @@ resetStoreAroundEachTest();
 // use, and fold back only once it is left with nothing typed or chosen.
 
 const title = () => screen.getByRole("textbox", { name: "Add a daily habit" });
-const description = () => screen.queryByRole("textbox", { name: "Habit description (optional)" });
+const description = () => screen.queryByRole("textbox", { name: "Habit notes (optional)" });
 const kinds = () => screen.queryByRole("radiogroup", { name: "Habit Kind" });
 const frequency = () => screen.queryByRole("group", { name: "Frequency for new habit" });
 
 async function renderComposer() {
   render(<HabitsView />);
-  await screen.findByText(/No habits yet/);
+  await screen.findByText(/No Habits yet/);
 }
 
 const expectFolded = () =>

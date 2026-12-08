@@ -73,11 +73,12 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
 
   it("uses dynamic viewport units (dvh/svh) and @container queries in hunt-mobile.html without orphan vh traps", () => {
     expect(MOBILE_HTML).toContain("min-height: 100dvh;");
+    // The phone's bottom sheet: at most 90% of the screen, and never under the keyboard.
     expect(MOBILE_HTML).toContain(
-      "max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 28px);"
+      "max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));"
     );
     expect(MOBILE_HTML).toContain(
-      "max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 28px));"
+      "max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));"
     );
     expect(MOBILE_HTML).toContain("min-height: 82dvh;");
     expect(MOBILE_HTML).toContain("min-height: 78dvh;");
@@ -142,13 +143,15 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
       dateKey: todayKey,
     });
 
-    // 1. PlanWeekView: max-w-[1440px] cap + intrinsic auto-fit 5-day board
+    // 1. PlanWeekView: max-w-[1440px] cap + a 7-day board that stacks on a phone-width screen
+    //    and from `sm` up sits in one row sized to whole days (it scrolls sideways for the rest).
     const plan = render(<PlanWeekView />);
     const dayCol = await screen.findAllByTestId("day-column");
-    expect(dayCol).toHaveLength(5);
-    expect(dayCol[0].parentElement?.className).toContain(
-      "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]"
-    );
+    expect(dayCol).toHaveLength(7);
+    const board = dayCol[0].parentElement as HTMLElement;
+    expect(board).toHaveClass("grid-cols-1", "sm:grid-flow-col", "sm:overflow-x-auto");
+    expect(board.className).toContain("xl:auto-cols-[calc((100%-3rem)/5)]");
+    for (const col of dayCol) expect(col).toHaveClass("min-w-0");
     expect(plan.container.firstElementChild?.className).toContain("max-w-[1440px]");
     plan.unmount();
 

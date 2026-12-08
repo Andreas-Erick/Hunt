@@ -105,15 +105,16 @@ describe("Home: Next up card", () => {
     expect(filledPrimaries(container)[0]).toHaveAccessibleName("Start focus: Write the pitch");
   });
 
-  it("shows the time already spent on the Start focus button and starts focus on that task", async () => {
+  it("shows the time already spent as a label beside Start focus, never as a clock inside it", async () => {
     const initializeFocus = vi.fn(async () => undefined);
     useCommandStore.setState({ initializeFocus });
     await db.quests.bulkAdd([quest("q-0", "Launch", 0)]);
     await db.tasks.bulkAdd([task("tsk-a", "Draft", "q-0", 1000, { accumulatedSeconds: 50 * 60 })]);
     render(<CommandCenterView />);
     const start = await screen.findByRole("button", { name: "Start focus: Draft" });
-    expect(start).toHaveTextContent("Start focus· 50:00");
-    expect(within(start).getByText("· 50:00")).toHaveClass("tabular-nums");
+    // "Start focus · 50:00" read as a 50-minute countdown; the button now says only what it does.
+    expect(start).toHaveTextContent(/^Start focus$/);
+    expect(within(nextUp()).getByText("50m logged")).toHaveClass("tabular-nums");
 
     fireEvent.click(start);
     expect(initializeFocus).toHaveBeenCalledWith("tsk-a");
@@ -130,7 +131,10 @@ describe("Home: Next up card", () => {
     const { container } = render(<CommandCenterView />);
 
     const pause = await screen.findByRole("button", { name: "Pause focus: Draft" });
-    expect(pause).toHaveTextContent(/Pause· 01:0\d/);
+    expect(pause).toHaveTextContent(/^Pause$/);
+    // The live clock sits beside the button, in the slot the "logged" label uses when paused.
+    const live = within(nextUp()).getByText(/^01:0\d$/);
+    expect(live.closest("[data-slot-state]")).toHaveAttribute("data-slot-state", "live");
     expect(screen.queryByRole("button", { name: "Start focus: Draft" })).toBeNull();
     // The hidden Start keeps the slot's size but is out of reach.
     const hiddenStart = container.querySelector('[data-slot-state="start"]');
@@ -172,7 +176,7 @@ describe("Home: Next up card", () => {
   it("keeps the empty-queue copy when there is nothing to put up next", async () => {
     await db.quests.bulkAdd([quest("q-0", "Launch", 0)]);
     render(<CommandCenterView />);
-    expect(await screen.findByText("No quest tasks queued. Add your most important work above.")).toBeInTheDocument();
+    expect(await screen.findByText("No Quest tasks queued")).toBeInTheDocument();
     expect(screen.queryByText("Next up")).toBeNull();
   });
 

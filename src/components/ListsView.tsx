@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useShallow } from "zustand/react/shallow";
 import { Eraser, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -11,6 +11,7 @@ import { useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { ChecklistItemsEditor } from "./TaskChecklist";
+import { BTN_PRIMARY, CARD, EmptyState } from "./ui";
 
 const ACTION_BUTTON =
   "flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-neutral-300 transition-[color,background-color,opacity] duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:opacity-80 disabled:pointer-events-none disabled:opacity-30";
@@ -28,6 +29,22 @@ export function ListsView() {
   // Set synchronously by the first create; drops activations that arrive
   // before React re-renders with the cleared input.
   const creatingRef = useRef(false);
+  // The Lists that existed when a create started. Once the new List is drawn,
+  // the caret moves into its "Add an item" field: a List is named, then filled.
+  const idsBeforeCreateRef = useRef<Set<string> | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const before = idsBeforeCreateRef.current;
+    if (!before || !lists) return;
+    const created = lists.find((l) => !before.has(l.id));
+    if (!created) return;
+    idsBeforeCreateRef.current = null;
+    const card = Array.from(
+      gridRef.current?.querySelectorAll<HTMLElement>('[data-testid="list-card"]') ?? []
+    ).find((el) => el.dataset.listId === created.id);
+    card?.querySelector<HTMLInputElement>('input[aria-label="New item"]')?.focus();
+  }, [lists]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,10 +56,12 @@ export function ListsView() {
     setNewTitle("");
     hudAudio.playClick();
     let created = false;
+    idsBeforeCreateRef.current = new Set((lists ?? []).map((l) => l.id));
     try {
       created = await createList(title);
     } finally {
       creatingRef.current = false;
+      if (!created) idsBeforeCreateRef.current = null;
       // Give the name back unless something new was typed meanwhile.
       if (!created) setNewTitle((current) => (current === "" ? title : current));
     }
@@ -54,14 +73,14 @@ export function ListsView() {
         <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
           Lists
         </h1>
-        <p className="mt-2 max-w-[65ch] text-sm text-neutral-400">
+        <p className="mt-2 max-w-[65ch] text-sm text-hud-muted">
           Shopping and reference lists, kept apart from your day. No dates, no Quests.
         </p>
       </div>
 
       <form
         onSubmit={handleCreate}
-        className="mb-8 flex flex-col gap-3 rounded-2xl border border-dashed border-white/[0.15] bg-surface/60 p-4 transition-colors focus-within:border-white/40 sm:flex-row sm:items-center"
+        className="mb-8 flex flex-col gap-2 rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-2 transition-colors focus-within:border-white/40 sm:flex-row sm:items-center"
       >
         <input
           type="text"
@@ -70,12 +89,12 @@ export function ListsView() {
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder="Name a new List..."
           aria-label="New List name"
-          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-base text-white placeholder:text-hud-muted focus:outline-none"
+          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-sm text-white placeholder:text-hud-muted focus:outline-none"
         />
         <button
           type="submit"
           disabled={!newTitle.trim()}
-          className="flex min-h-8 coarse:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-black transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className={BTN_PRIMARY}
         >
           <Plus className="h-3.5 w-3.5" />
           <span>New List</span>
@@ -85,11 +104,11 @@ export function ListsView() {
       {lists === undefined ? (
         <div aria-busy="true" className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
       ) : lists.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/[0.08] py-16 text-center text-sm text-hud-muted">
-          No Lists yet. Name one above, then add its items.
-        </div>
+        <EmptyState title="No Lists yet">
+          Name one above, then add its items: a shopping list, a packing list.
+        </EmptyState>
       ) : (
-        <div className="grid gap-3.5 md:grid-cols-2">
+        <div ref={gridRef} className="grid items-start gap-3.5 md:grid-cols-2">
           {lists.map((list) => (
             <ListCard key={list.id} list={list} />
           ))}
@@ -111,7 +130,8 @@ function ListCard({ list }: { list: List }) {
     <section
       aria-labelledby={titleId}
       data-testid="list-card"
-      className="cq-card min-w-0 space-y-2 rounded-2xl border border-white/[0.08] bg-surface p-4 sm:p-5"
+      data-list-id={list.id}
+      className={`cq-card min-w-0 space-y-2 p-4 sm:p-5 ${CARD}`}
     >
       <h2 id={titleId} className="sr-only">
         {list.title}
@@ -120,10 +140,10 @@ function ListCard({ list }: { list: List }) {
         <ListChecks className="h-4 w-4 shrink-0 text-hud-muted" aria-hidden="true" />
         {/* Keyed by the stored title: a rename saved here or synced in resets the field. */}
         <ListTitleField key={list.title} list={list} onRename={(title) => void renameList(list.id, title)} />
-        {/* Monospace: ticking an item changes a digit, which must not narrow the title field beside it. */}
+        {/* Tabular digits: ticking an item changes a digit, which must not narrow the title field beside it. */}
         <span
           aria-label={`${progress.done} of ${progress.total} ticked`}
-          className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-hud-muted"
+          className={`shrink-0 whitespace-nowrap text-xs tabular-nums text-hud-muted ${progress.total === 0 ? "invisible" : ""}`}
         >
           <span aria-hidden="true">
             {progress.done}/{progress.total}
@@ -141,7 +161,9 @@ function ListCard({ list }: { list: List }) {
 
       <ChecklistItemsEditor items={listItemsOf(list)} onEdit={edit} newItemLabel="New item" addLabel="Add item" />
 
-      {/* Untick all keeps items; Clear ticked deletes them, so it sits on the opposite edge. */}
+      {/* Untick all keeps items; Clear ticked deletes them, so it sits on the opposite edge.
+          An empty List has nothing to untick or clear, so the row waits for its first item. */}
+      {progress.total > 0 && (
       <div className="flex flex-wrap justify-between gap-2 pt-1">
         <button
           type="button"
@@ -163,6 +185,7 @@ function ListCard({ list }: { list: List }) {
           Clear ticked
         </ConfirmDeleteButton>
       </div>
+      )}
     </section>
   );
 }
