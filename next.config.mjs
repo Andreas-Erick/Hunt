@@ -16,8 +16,9 @@ const webDemoConfig = WEB_DEMO
   ? {
       output: "export",
       basePath: webBasePath(),
-      // Next 16 writes a static export into distDir itself. out/ keeps it apart from the .next
-      // build a local Hunt server is serving.
+      // The exported site lands in out/. The intermediate build still goes through .next, so
+      // scripts/build-web-demo.mjs sets the native build aside first and restores it after
+      // (a demo build left in .next makes the local Hunt server hang on "Loading Hunt...").
       distDir: "out",
       // `/demos/hunt/` loads index.html on every static host, with or without the slash.
       trailingSlash: true,
