@@ -359,7 +359,9 @@ export function TopTelemetryBar() {
             >
               <Search className="h-4 w-4 text-accent" aria-hidden="true" />
               <span className="hidden xl:inline">Search</span>
-              <span aria-hidden="true" className="hidden xl:[@media(pointer:fine)]:inline-flex items-center gap-1">
+              {/* The keys only on wide headers (they stay in the title), so the eight tabs keep room
+                  at laptop widths: at 1280px they fit by only ~10px, less than Linux text rendering adds. */}
+              <span aria-hidden="true" className="hidden min-[1440px]:[@media(pointer:fine)]:inline-flex items-center gap-1">
                 {shortcutKeys.map((k) => (
                   <Kbd key={k}>{k}</Kbd>
                 ))}

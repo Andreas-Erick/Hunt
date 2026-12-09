@@ -660,6 +660,7 @@ test.describe("desktop top bar: tabs fit, and the active tab survives a rail rou
         if (launcher) await expect(page.locator("header").getByRole("button", { name: "Exit Hunt" })).toBeVisible();
 
         const check = async (when: string) => {
+          await settle(page); // measured in the webfont, never a wider fallback
           const m = await page.evaluate(() => {
             const nav = document.querySelector("header nav") as HTMLElement;
             const guide = Array.from(nav.querySelectorAll("button")).find((b) => b.textContent === "Guide")!;
