@@ -120,12 +120,17 @@ export function ReviewScopePicker({
         aria-label={`Filter review scope: ${scopeTitle}`}
         className={`flex max-w-full coarse:min-h-11 items-center gap-2 rounded-full border border-white/10 bg-surface px-3.5 py-2 text-xs font-medium text-neutral-200 hover:border-white/25 ${PRESSABLE}`}
       >
-        {scopeStyle ? (
-          <span className={`h-2 w-2 shrink-0 rounded-full ${scopeStyle.bg}`} />
-        ) : (
-          <Filter className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
-        )}
-        <span className="max-w-[160px] truncate">
+        {/* One 14px box for the dot or the funnel, so the pill keeps its width. */}
+        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+          {scopeStyle ? (
+            <span className={`h-2 w-2 rounded-full ${scopeStyle.bg}`} />
+          ) : (
+            <Filter className="h-3.5 w-3.5 text-neutral-400" />
+          )}
+        </span>
+        {/* One fixed width (longer names truncate): picking a scope, or the Quests
+            arriving a moment after the view opens, never resizes the pill or the toolbar. */}
+        <span className="w-[8.5rem] truncate text-left">
           {value === "ALL" ? "All Quests" : scopeTitle}
         </span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-hud-muted" />
@@ -137,7 +142,7 @@ export function ReviewScopePicker({
           role="listbox"
           aria-label="Quest filter options"
           onKeyDown={handleListKeyDown}
-          className="hunt-popover-enter origin-top-left lg:origin-top-right absolute left-0 lg:left-auto lg:right-0 z-30 mt-2 max-h-[min(22rem,70dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-white/12 bg-raised p-1 shadow-2xl"
+          className="hunt-popover-enter origin-top-left lg:origin-top-right absolute left-0 lg:left-auto lg:right-0 z-30 mt-2 max-h-[min(22rem,70dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-white/[0.12] bg-raised p-1 shadow-2xl"
         >
           <button
             type="button"

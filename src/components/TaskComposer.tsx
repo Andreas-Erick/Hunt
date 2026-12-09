@@ -127,7 +127,7 @@ export function TaskComposer({
         }
       }}
       onKeyDown={onKeyDownAny}
-      className="rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-1.5 transition-colors focus-within:border-white/40"
+      className="relative rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-1.5 transition-colors focus-within:border-white/40"
     >
       <input
         ref={(el) => {
@@ -148,6 +148,10 @@ export function TaskComposer({
         className="min-h-8 coarse:min-h-11 w-full bg-transparent px-1 py-1 text-sm text-white placeholder:text-hud-muted focus:outline-none"
       />
 
+      {/* The options float over the page under the title field, like a menu: opening
+          or folding them never pushes the Next up card and the queue (CODING_STANDARDS:
+          Layout shifts). */}
+      <div className="absolute inset-x-0 top-full z-20 mt-1.5">
       <HeightReveal show={expanded}>
         <div
           // A click on a chip or Top / Bottom keeps focus in the title, so the
@@ -155,9 +159,10 @@ export function TaskComposer({
           onMouseDown={(e) => {
             if ((e.target as HTMLElement).closest("button")) e.preventDefault();
           }}
-          className="pb-2"
+          data-testid="task-composer-options"
+          className="rounded-xl border border-white/[0.12] bg-raised px-4 pb-3 pt-1 shadow-2xl"
         >
-          <div className="mt-1 border-t border-white/[0.05] pt-1">
+          <div className="pt-1">
             <input
               type="text"
               maxLength={MAX_LONG_TEXT_LENGTH}
@@ -244,6 +249,7 @@ export function TaskComposer({
           </div>
         </div>
       </HeightReveal>
+      </div>
     </div>
   );
 }

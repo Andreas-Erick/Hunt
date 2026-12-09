@@ -24,6 +24,8 @@ import { TelemetryDashboardView } from "@/components/TelemetryDashboardView";
 import { GuideView } from "@/components/GuideView";
 import { RegionErrorBoundary } from "@/components/RegionErrorBoundary";
 import { DemoBanner } from "@/components/DemoBanner";
+import { NavDropZone, SideRail } from "@/components/SideRail";
+import { useNavDragging, useRailActive } from "@/lib/navPlacement";
 
 const AUTO_SYNC_INTERVAL_MS = 5000;
 /** visibilitychange + focus usually fire together; one sync covers both. */
@@ -92,6 +94,8 @@ export default function HomePage() {
   const actionError = useCommandStore((s) => s.actionError);
   const clearActionError = useCommandStore((s) => s.clearActionError);
   const [bootPhase, setBootPhase] = useState<BootPhase>("booting");
+  const railDocked = useRailActive();
+  const navDragging = useNavDragging();
   const booted = bootPhase !== "booting";
   const dbError = bootPhase === "db_error";
 
@@ -169,20 +173,25 @@ export default function HomePage() {
   }
 
   const view = VIEWS[activeView];
+  // Focus stays distraction-free: no rail, like no top bar.
+  const showRail = railDocked && activeView !== "focus";
 
   // Pure CSS `.hunt-view-enter` wrappers guarantee resting DOM opacity is ALWAYS 1
   // (eliminating the Framer Motion inline `style="opacity: 0"` rAF stall on fullscreen launch).
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen min-h-[100dvh] bg-base text-neutral-100">
+      <div className={`min-h-screen min-h-[100dvh] bg-base text-neutral-100 ${showRail ? "flex" : ""}`}>
+        {showRail && <SideRail />}
+        <div className={showRail ? "min-w-0 flex-1" : undefined}>
         {/* Focus is full-height and distraction-free, so it drops the banner like the top bar. */}
         {IS_WEB_DEMO && activeView !== "focus" && <DemoBanner />}
         <TopTelemetryBar />
 
         {(dbError || actionError) && (
-          // Pinned under the header (to the top in Focus, which hides the header).
+          // Floats under the header (at the top in Focus, which hides the header): out of
+          // flow, so a notice appearing or being dismissed never pushes the page.
           <div
-            className={`sticky z-20 ${
+            className={`fixed right-0 z-20 ${showRail ? "left-[88px]" : "left-0"} ${
               activeView === "focus"
                 ? "top-0"
                 : "sticky-page-notice top-16 sm:top-20"
@@ -212,6 +221,8 @@ export default function HomePage() {
             </RegionErrorBoundary>
           </div>
         </main>
+        </div>
+        <NavDropZone from={navDragging} />
       </div>
     </MotionConfig>
   );

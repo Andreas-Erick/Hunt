@@ -27,12 +27,14 @@
   --c-ink: 255 255 255;
   --c-black: 0 0 0;
   --c-muted: 140 150 168;
-  --c-neutral-100: 245 245 245;
-  --c-neutral-200: 229 229 229;
-  --c-neutral-300: 212 212 212;
-  --c-neutral-400: 163 163 163;
-  --c-neutral-500: 115 115 115;
-  --c-neutral-600: 82 82 82;
+  /* Neutral inks lean toward the grounds' cool hue (H~255) at the old lightness,
+     so body text and labels sit in the same family as --c-muted. */
+  --c-neutral-100: 243 245 248;
+  --c-neutral-200: 227 230 236;
+  --c-neutral-300: 209 213 221;
+  --c-neutral-400: 161 167 179;
+  --c-neutral-500: 113 119 132;
+  --c-neutral-600: 80 85 97;
   --c-slate-200: 226 232 240;
   --c-slate-300: 203 213 225;
   --c-slate-400: 148 163 184;
@@ -84,6 +86,13 @@
   --glow-card-success: 0 0 26px -10px rgba(0, 255, 157, 0.35);
   --glow-card-warning: 0 0 24px -10px rgba(255, 184, 0, 0.2);
   --glow-lift-success: 0 12px 32px -12px rgba(0, 255, 157, 0.32);
+
+  /* Lighting: a 1px top catchlight on top-level cards, and the strength of the
+     Focus stage's quest-coloured light (.focus-stage-light). */
+  --card-rim: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --stage-light-base: 0.09;
+  /* Modal backdrop, alpha included: a light look needs a lighter, ink-tinted veil. */
+  --scrim: rgb(0 0 0 / 0.75);
 
   /* Faces (next/font variables from layout.tsx). The body face is Hanken
      Grotesk in both looks and on both devices; a look changes only its heading
@@ -162,6 +171,179 @@
   --glow-card-warning: none;
   --glow-lift-success: none;
 
+  --card-rim: inset 0 1px 0 rgb(237 230 216 / 0.05);
+  --stage-light-base: 0.07;
+
+  --font-body: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
+  --font-heading: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+  --font-numeric: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
+  --font-chrono: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+}
+
+/* Ember (the default look): graphite grounds, warm ivory ink and one signal
+   orange taken from the logo's dot. Quest colours are softened so the orange
+   stays the only loud colour. Desktop only: the phone page and the widgets
+   draw Neon or Dawn. */
+:root[data-theme="ember"] {
+  color-scheme: dark;
+
+  --c-void: 9 10 12;
+  --c-base: 14 15 18;
+  --c-sunken: 17 18 22;
+  --c-surface: 21 23 28;
+  --c-raised: 27 29 35;
+  --c-raised-2: 33 35 42;
+  --c-edge: 48 50 58;
+  --c-edge-2: 62 64 73;
+
+  --c-ink: 243 241 236;
+  --c-black: 26 14 5;
+  --c-muted: 142 149 163;
+  --c-neutral-100: 241 240 237;
+  --c-neutral-200: 226 226 223;
+  --c-neutral-300: 207 208 210;
+  --c-neutral-400: 162 166 174;
+  --c-neutral-500: 114 119 129;
+  --c-neutral-600: 81 85 95;
+  --c-slate-200: 226 228 233;
+  --c-slate-300: 201 206 216;
+  --c-slate-400: 152 159 173;
+  --c-slate-500: 107 114 128;
+
+  --c-accent: 255 138 61;
+  --c-accent-hi: 255 163 102;
+  --c-success: 127 203 155;
+  --c-success-hi: 155 216 177;
+  --c-warning: 232 176 75;
+  --c-warning-hi: 238 194 112;
+  --c-danger: 240 106 106;
+  --c-now: 255 138 61;
+
+  --q-cyan: 110 193 228;
+  --q-cyan-hi: 145 208 236;
+  --q-emerald: 127 203 155;
+  --q-emerald-hi: 155 216 177;
+  --q-amber: 232 176 75;
+  --q-amber-hi: 238 194 112;
+  --q-purple: 176 156 230;
+  --q-purple-hi: 196 181 238;
+  --q-rose: 232 140 170;
+  --q-rose-hi: 239 166 191;
+  --q-sky: 112 196 190;
+  --q-sky-hi: 145 210 205;
+  --q-orange: 240 150 100;
+  --q-orange-hi: 244 172 130;
+  --q-lime: 180 205 100;
+  --q-lime-hi: 198 218 135;
+  --q-slate: 107 114 128;
+
+  /* No neon glows; the primary action keeps one soft orange lift. */
+  --glow-cyan: none;
+  --glow-cyan-strong: 0 10px 28px -12px rgba(255, 138, 61, 0.55);
+  --glow-emerald: none;
+  --glow-amber: none;
+  --glow-purple: none;
+  --glow-rose: none;
+  --glow-sky: none;
+  --glow-orange: none;
+  --glow-lime: none;
+  --glow-crimson: none;
+  --glow-dot-success: none;
+  --glow-dot-now: 0 0 0 4px rgba(255, 138, 61, 0.18);
+  --glow-card-accent: 0 18px 40px -24px rgba(255, 138, 61, 0.35);
+  --glow-card-success: none;
+  --glow-card-warning: none;
+  --glow-lift-success: none;
+
+  --card-rim: inset 0 1px 0 rgb(255 255 255 / 0.055);
+  --stage-light-base: 0.11;
+
+  --font-body: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), "Segoe UI", system-ui, sans-serif;
+  --font-numeric: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
+  --font-chrono: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
+}
+
+/* Journal: daylight paper, white cards, near-black ink and print-ink quest
+   colours, with Newsreader titles. The ramps are inverted: `white` utilities
+   resolve to dark ink (so `border-white/10` is a dark hairline) and `black`
+   ones to white (so `bg-black/30` wells read as white fields and text on a
+   filled button is white). Desktop only, like Ember. */
+:root[data-theme="journal"] {
+  color-scheme: light;
+
+  --c-void: 233 228 216;
+  --c-base: 244 241 234;
+  --c-sunken: 239 235 226;
+  --c-surface: 255 255 255;
+  --c-raised: 250 248 243;
+  --c-raised-2: 241 237 228;
+  --c-edge: 221 215 202;
+  --c-edge-2: 207 200 184;
+
+  --c-ink: 27 28 31;
+  --c-black: 255 255 255;
+  --c-muted: 104 98 86;
+  --c-neutral-100: 27 28 31;
+  --c-neutral-200: 38 38 40;
+  --c-neutral-300: 58 56 52;
+  --c-neutral-400: 88 84 76;
+  --c-neutral-500: 112 107 97;
+  --c-neutral-600: 140 134 122;
+  --c-slate-200: 38 40 46;
+  --c-slate-300: 58 60 66;
+  --c-slate-400: 92 90 84;
+  --c-slate-500: 112 107 97;
+
+  --c-accent: 43 94 140;
+  --c-accent-hi: 33 77 117;
+  --c-success: 52 112 76;
+  --c-success-hi: 42 94 63;
+  --c-warning: 154 95 31;
+  --c-warning-hi: 128 78 24;
+  --c-danger: 176 62 55;
+  --c-now: 194 84 27;
+
+  --q-cyan: 43 94 140;
+  --q-cyan-hi: 33 77 117;
+  --q-emerald: 52 112 76;
+  --q-emerald-hi: 42 94 63;
+  --q-amber: 154 95 31;
+  --q-amber-hi: 128 78 24;
+  --q-purple: 107 79 160;
+  --q-purple-hi: 88 64 134;
+  --q-rose: 168 70 110;
+  --q-rose-hi: 140 56 91;
+  --q-sky: 36 112 114;
+  --q-sky-hi: 28 93 95;
+  --q-orange: 180 86 30;
+  --q-orange-hi: 152 71 24;
+  --q-lime: 92 116 30;
+  --q-lime-hi: 75 95 24;
+  --q-slate: 112 107 97;
+
+  --glow-cyan: none;
+  --glow-cyan-strong: none;
+  --glow-emerald: none;
+  --glow-amber: none;
+  --glow-purple: none;
+  --glow-rose: none;
+  --glow-sky: none;
+  --glow-orange: none;
+  --glow-lime: none;
+  --glow-crimson: none;
+  --glow-dot-success: none;
+  --glow-dot-now: 0 0 0 4px rgba(194, 84, 27, 0.16);
+  --glow-card-accent: 0 18px 40px -26px rgba(60, 50, 30, 0.35);
+  --glow-card-success: none;
+  --glow-card-warning: none;
+  --glow-lift-success: none;
+
+  /* Paper has no catchlight: cards sit on a soft printed shadow instead. */
+  --card-rim: 0 1px 0 rgb(221 215 202), 0 14px 32px -24px rgb(60 50 30 / 0.3);
+  --stage-light-base: 0.07;
+  --scrim: rgb(40 34 24 / 0.38);
+
   --font-body: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
   --font-heading: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
   --font-numeric: var(--font-hanken-grotesk), "Segoe UI", system-ui, sans-serif;
@@ -191,17 +373,16 @@ body {
   font-family: var(--font-heading);
 }
 
-:root[data-theme="dawn"] :where(h1, h2) {
+:root[data-theme="dawn"] :where(h1, h2),
+:root[data-theme="journal"] :where(h1, h2) {
   font-weight: 500;
   letter-spacing: -0.01em;
 }
 
-:root[data-theme="dawn"] .font-mono {
+:root[data-theme="dawn"] .font-mono,
+:root[data-theme="ember"] .font-mono,
+:root[data-theme="journal"] .font-mono {
   font-variant-numeric: tabular-nums lining-nums;
-}
-
-:root[data-theme="dawn"] .animate-scanline {
-  display: none;
 }
 
 /* Day timeline session blocks. DayTimeline sets --q to the quest's channels.
@@ -217,7 +398,9 @@ body {
   );
 }
 
-:root[data-theme="dawn"] .timeline-block {
+:root[data-theme="dawn"] .timeline-block,
+:root[data-theme="ember"] .timeline-block,
+:root[data-theme="journal"] .timeline-block {
   border-color: rgb(var(--q) / 0.16);
   background-image: none;
   background-color: rgb(var(--q) / 0.14);
@@ -269,35 +452,59 @@ body {
   }
 }
 
+/* Selected text keeps the ink colour; only the wash carries the accent. */
 ::selection {
-  background: rgb(var(--c-accent) / 0.25);
-  color: rgb(var(--c-accent));
+  background: rgb(var(--c-accent) / 0.3);
+  color: rgb(var(--c-ink));
 }
 
-/* Custom Tactical Scrollbar */
+/* Scrollbars are quiet chrome: a thin neutral pill that takes the accent only
+   while dragged, so the accent stays on the moments that matter. */
+html {
+  scrollbar-color: rgb(var(--c-ink) / 0.16) transparent;
+  /* The scrollbar's lane is always reserved, so moving between a tall view and a
+     short one (or opening a drawer at the fold) never slides the page sideways. */
+  scrollbar-gutter: stable;
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgb(var(--c-void));
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-accent) / 0.45);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: rgb(var(--c-ink) / 0.16);
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--c-accent) / 0.7);
+  background-color: rgb(var(--c-ink) / 0.28);
 }
 
-:root[data-theme="dawn"] ::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-accent) / 0.55);
+::-webkit-scrollbar-thumb:active {
+  background-color: rgb(var(--c-accent) / 0.7);
 }
 
-:root[data-theme="dawn"] ::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--c-accent) / 0.8);
+/* Focus stage light (WOW-01): a static wash of the quest's colour behind the
+   clock. FocusHudView sets --q to the quest's channels; paused dims it. No
+   animation and no blur, so it costs nothing per frame. */
+.focus-stage-light {
+  --stage-light: var(--stage-light-base);
+  background-image: radial-gradient(
+    ellipse 60% 45% at 50% 46%,
+    rgb(var(--q) / var(--stage-light)),
+    transparent 70%
+  );
+}
+
+.focus-stage-light.is-paused {
+  --stage-light: calc(var(--stage-light-base) * 0.4);
 }
 
 @layer utilities {

@@ -30,19 +30,21 @@ export function HabitEndDateField({
           aria-describedby={`${id}-hint`}
           className="min-h-8 coarse:min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-neutral-200 focus:border-accent focus:outline-none"
         />
-        {value && (
-          <button
-            type="button"
-            onClick={() => {
-              hudAudio.playClick();
-              onChange("");
-            }}
-            aria-label="Clear end date"
-            className="min-h-8 coarse:min-h-11 rounded-lg px-3 py-1.5 text-xs text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
-          >
-            Clear
-          </button>
-        )}
+        {/* Always laid out, so picking a date never pushes the hint. */}
+        <button
+          type="button"
+          onClick={() => {
+            hudAudio.playClick();
+            onChange("");
+          }}
+          disabled={!value}
+          tabIndex={value ? undefined : -1}
+          aria-hidden={value ? undefined : true}
+          aria-label="Clear end date"
+          className={`min-h-8 coarse:min-h-11 rounded-lg px-3 py-1.5 text-xs text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80 ${value ? "" : "invisible"}`}
+        >
+          Clear
+        </button>
         <span id={`${id}-hint`} className="text-xs text-hud-muted">
           Optional. After it, the habit moves to Ended with its history.
         </span>

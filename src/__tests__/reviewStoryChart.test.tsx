@@ -98,7 +98,7 @@ describe("Review headline", () => {
     expect(within(hero).getByText("of 20h")).toBeInTheDocument();
     expect(within(hero).getByText("15% of target")).toBeInTheDocument();
     expect(screen.getByTestId("review-target-fill")).toHaveClass("bg-accent");
-    expect(screen.getByTestId("review-target-fill")).toHaveStyle({ width: "15%" });
+    expect(screen.getByTestId("review-target-fill")).toHaveStyle({ transform: "translateX(-85%)" });
     // No equal-box KPI cards: the figures sit in one strip under the chart.
     expect(screen.queryByText("Daily average")).toBeNull();
     expect(screen.queryByText("Quest work vs Other")).toBeNull();

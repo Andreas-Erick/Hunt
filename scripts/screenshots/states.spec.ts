@@ -10,7 +10,7 @@ import { NOW, desktopView, openDesktop, openPhone, shooter } from "./harness";
  * first-run and empty states, and the widths where layouts change, which is where a
  * regression usually hides. Look at the diff of this folder before merging a UI change.
  *
- * HUNT_SHOTS_LOOK=dawn captures the Dawn look; HUNT_SHOTS_OUT writes elsewhere.
+ * HUNT_SHOTS_LOOK=neon|dawn|journal captures that look (Ember otherwise); HUNT_SHOTS_OUT writes elsewhere.
  * A step that cannot find its control fails the run: a renamed control is a change to review.
  */
 

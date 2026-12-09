@@ -17,6 +17,8 @@ import { TaskNotesField } from "./TaskNotesField";
 import { TaskChecklistEditor } from "./TaskChecklist";
 import { canHoldChecklist, checklistOf } from "@/lib/checklist";
 import { useTodayDateKey } from "./useTodayDateKey";
+import { HeightReveal } from "./HeightReveal";
+import { Kbd } from "./ui";
 
 /**
  * Space inside these keeps its native meaning (activate the focused control,
@@ -24,6 +26,10 @@ import { useTodayDateKey } from "./useTodayDateKey";
  */
 const NATIVE_SPACE_TARGETS =
   'button, a, input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/** How long .focus-chrono-wake runs (globals.css); the flag clears after it. */
+const CHRONO_WAKE_MS = 700;
+const STAGE_TRANSITION = { duration: 0.25, ease: [0.22, 1, 0.36, 1] } as const;
 
 export function FocusHudView() {
   const {
@@ -100,6 +106,21 @@ export function FocusHudView() {
   // (or while the next task is being started) must not complete it as well.
   const completingRef = useRef(false);
   const [completing, setCompleting] = useState(false);
+  // Set by Start focus only: the dimmed idle clock wakes once into the running
+  // one (the phone's focusClockWakePending). A revisit or a task switch does not
+  // replay it, so the clock never blinks in on its own.
+  const [wakeClock, setWakeClock] = useState(false);
+  // The last banner shown, kept while it slides out after Dismiss clears it.
+  const [shownFeedback, setShownFeedback] = useState(lastCompletedFeedback);
+  if (lastCompletedFeedback && lastCompletedFeedback !== shownFeedback) {
+    setShownFeedback(lastCompletedFeedback);
+  }
+
+  useEffect(() => {
+    if (!wakeClock) return;
+    const timer = setTimeout(() => setWakeClock(false), CHRONO_WAKE_MS);
+    return () => clearTimeout(timer);
+  }, [wakeClock]);
 
   useEffect(() => {
     if (!isRunning || !sessionStartedAt) {
@@ -176,7 +197,7 @@ export function FocusHudView() {
     return (
       <div
         aria-busy="true"
-        className="flex min-h-screen min-h-[100dvh] flex-col items-center justify-center bg-base px-6 text-center"
+        className="focus-stage-shell mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-[1440px] flex-col bg-base px-4 py-6 sm:px-14 sm:py-10 text-center"
       />
     );
   }
@@ -193,16 +214,18 @@ export function FocusHudView() {
 
         <div className="my-auto flex flex-col items-center justify-center">
         <div role="status" aria-live="polite" className="w-full max-w-lg">
-          {lastCompletedFeedback && (
+          {/* Slides in and out, so dismissing it never jumps the block below. */}
+          <HeightReveal show={!!lastCompletedFeedback}>
+          {shownFeedback && (
             <div className="mb-8 flex items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-left text-xs text-success">
               <span className="min-w-0 break-words">
                 Completed{" "}
                 <strong className="font-semibold text-white">
-                  {lastCompletedFeedback.taskTitle}
+                  {shownFeedback.taskTitle}
                 </strong>{" "}
                 ·{" "}
                 <span className="font-mono tabular-nums">
-                  {formatChronoMMSS(lastCompletedFeedback.loggedSeconds).formatted}
+                  {formatChronoMMSS(shownFeedback.loggedSeconds).formatted}
                 </span>{" "}
                 logged
               </span>
@@ -210,17 +233,18 @@ export function FocusHudView() {
                 type="button"
                 onClick={clearFeedback}
                 aria-label="Dismiss"
-                className="-my-1.5 -mr-2 shrink-0 rounded-lg p-1.5 coarse:p-3.5 text-neutral-400 transition-colors duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:opacity-80"
+                className="-my-1.5 -mr-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-lg p-1.5 coarse:p-3.5 text-neutral-400 transition-colors duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:opacity-80"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}
+          </HeightReveal>
         </div>
 
-        {lastCompletedFeedback && topQueuedTask && (
+        <HeightReveal show={!!lastCompletedFeedback && !!topQueuedTask}>
           <p className="mb-5 text-sm font-medium text-hud-muted">Up next</p>
-        )}
+        </HeightReveal>
 
         {topQueuedTask ? (
           <div className="flex w-full max-w-3xl flex-col items-center">
@@ -262,6 +286,7 @@ export function FocusHudView() {
               type="button"
               onClick={() => {
                 hudAudio.playLockOn();
+                setWakeClock(true);
                 initializeFocus(topQueuedTask.id);
               }}
               className="flex min-w-[148px] items-center justify-center gap-2.5 rounded-xl bg-accent px-7 py-3.5 text-sm font-semibold text-black transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-accent-hi active:scale-[0.98]"
@@ -297,7 +322,10 @@ export function FocusHudView() {
   const topBarLabel = `Focus · ${linkedQuest ? linkedQuest.title : "Other work"}`;
 
   return (
-    <div className="focus-stage-shell mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-[1440px] flex-col justify-between bg-base px-4 py-6 sm:px-14 sm:py-10">
+    <div
+      style={{ ["--q" as string]: `var(${style.cssVar})` }}
+      className={`focus-stage-shell focus-stage-light ${isRunning ? "" : "is-paused"} mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-[1440px] flex-col bg-base px-4 py-6 sm:px-14 sm:py-10`}
+    >
       {/* Top Bar: "● FOCUS · QUEST NAME" on Left, "←" Back Arrow on Right */}
       <div className="flex w-full items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-neutral-400">
@@ -335,8 +363,11 @@ export function FocusHudView() {
         key={activeTask.id}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="mx-auto my-auto flex w-full max-w-3xl flex-col items-center text-center"
+        transition={STAGE_TRANSITION}
+        // Anchored from the top (about centred for the usual stage on a tall screen),
+        // not my-auto: opening notes or a checklist grows the stage downward and never
+        // moves the title, clock or buttons. Short screens (max-height 560px) get 1rem.
+        className="mx-auto mt-[clamp(1rem,calc(50dvh-19rem),14rem)] flex w-full max-w-3xl flex-col items-center pb-6 text-center"
       >
         {/* Quest Pill */}
         <div
@@ -363,7 +394,7 @@ export function FocusHudView() {
         {/* Giant Tabular-Nums Timer */}
         <div
           data-testid="focus-timer"
-          className="focus-fluid-chrono focus-chrono-wake my-6 sm:my-8 max-w-full select-none font-chrono text-7xl font-medium leading-none tracking-tight text-white tabular-nums sm:text-[8.5rem] md:text-[9.5rem]"
+          className={`focus-fluid-chrono ${wakeClock ? "focus-chrono-wake" : ""} my-6 sm:my-8 max-w-full select-none font-chrono text-7xl font-medium leading-none tracking-tight text-white tabular-nums sm:text-[8.5rem] md:text-[9.5rem]`}
         >
           {chrono.formatted}
         </div>
@@ -428,7 +459,7 @@ export function FocusHudView() {
               onFocus={() => setNotesOpenForTaskId(activeTask.id)}
               placeholder="Session notes..."
               aria-label="Session notes"
-              className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-center text-xs leading-relaxed text-neutral-300 placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none"
+              className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-left text-sm leading-relaxed text-neutral-300 placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none"
             />
           ) : (
             <button
@@ -459,9 +490,9 @@ export function FocusHudView() {
         </div>
       </motion.div>
 
-      {/* Bottom Spacer / Subtle Keyboard Hint */}
-      <div className="text-center text-xs text-hud-muted">
-        Press Space to pause or resume
+      {/* Bottom Spacer / Subtle Keyboard Hint (mt-auto holds it at the foot) */}
+      <div className="mt-auto text-center text-xs text-hud-muted">
+        Press <Kbd>Space</Kbd> to pause or resume
       </div>
     </div>
   );

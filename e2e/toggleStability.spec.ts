@@ -340,3 +340,78 @@ for (const viewport of [
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Desktop header and Home controls whose own label or state changes in place
+// ---------------------------------------------------------------------------
+
+/** Boxes of the given elements, keyed by a stable label, in page coordinates. */
+async function boxes(page: Page, selector: string): Promise<Map<string, DOMRect>> {
+  const list = await page.locator(selector).evaluateAll((els) =>
+    els.map((el, i) => {
+      const r = el.getBoundingClientRect();
+      return [el.getAttribute("data-testid") ?? el.getAttribute("aria-label") ?? `${el.textContent?.trim()}#${i}`, r.toJSON()] as const;
+    })
+  );
+  return new Map(list.map(([k, r]) => [k, r as DOMRect]));
+}
+
+function moved(before: Map<string, DOMRect>, after: Map<string, DOMRect>, skip: (key: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const [key, a] of before) {
+    if (skip(key)) continue;
+    const b = after.get(key);
+    if (!b) continue;
+    const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
+    if (d > TOLERANCE_PX) out.push(`${key}: moved/resized ${d.toFixed(1)}px`);
+  }
+  return out;
+}
+
+test.describe("desktop 1440x900: header and Home controls move nothing else", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("nav tabs, the look menu and the day-view switch keep their neighbours in place", async ({ page }) => {
+    await openDesktop(page, "Home");
+    const failures: string[] = [];
+    const header = "header nav button, header [data-testid], header button[aria-label]";
+
+    // Nav tabs: the active tab's style must not widen it (no weight change).
+    for (const tab of ["Plan", "Quests", "Habits", "Review", "Home"]) {
+      const before = await boxes(page, header);
+      await page.locator("header nav button", { hasText: new RegExp(`^${tab}$`) }).click();
+      await page.waitForTimeout(250);
+      failures.push(...moved(before, await boxes(page, header), () => false).map((m) => `nav ${tab}: ${m}`));
+    }
+
+    // Look menu: every look keeps the trigger (and the cluster beside it) the same size.
+    for (const look of ["journal", "neon", "dawn", "ember"]) {
+      const before = await boxes(page, header);
+      await page.getByTestId("look-switch").click();
+      await page.locator(`[data-look="${look}"]`).click();
+      await page.waitForTimeout(250);
+      failures.push(...moved(before, await boxes(page, header), () => false).map((m) => `look ${look}: ${m}`));
+    }
+
+    // Day-view switch: its label swaps, its box and the session count beside it stay put.
+    for (let i = 0; i < 2; i++) {
+      const sw = page.getByTestId("day-view-switch");
+      const before = await sw.evaluate((el) => {
+        const row = el.parentElement!;
+        return Array.from(row.children).map((c) => c.getBoundingClientRect().toJSON());
+      });
+      await sw.click();
+      await page.waitForTimeout(250);
+      const after = await page.getByTestId("day-view-switch").evaluate((el) =>
+        Array.from(el.parentElement!.children).map((c) => c.getBoundingClientRect().toJSON())
+      );
+      before.forEach((a, k) => {
+        const b = after[k];
+        const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.width - b.width));
+        if (d > TOLERANCE_PX) failures.push(`day-view switch press ${i + 1}: item ${k} moved ${d.toFixed(1)}px`);
+      });
+    }
+
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+});

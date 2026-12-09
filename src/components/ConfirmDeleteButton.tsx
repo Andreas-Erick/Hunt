@@ -16,6 +16,20 @@ export const ROW_DELETE_CLASS =
   "-m-2 coarse:-m-3 shrink-0 rounded-md p-2 coarse:p-3 text-hud-muted opacity-0 hoverless:opacity-60 hover:bg-danger/10 hover:text-danger group-hover:opacity-100 focus-visible:opacity-100 data-[state=armed]:opacity-100 [transition-property:color,opacity,background-color]";
 /** Keeps the caller's flex gap between an icon and its label inside the live span. */
 const LABEL_CLASS = "flex items-center gap-[inherit]";
+/**
+ * The armed label of an icon-only delete: a chip beside the icon, out of flow,
+ * so arming never widens the button or reflows the row. It only reads: clicks
+ * pass through it, because it can sit over the row's other buttons (Play, Edit),
+ * and a press aimed at one of those must never confirm a delete. The icon itself
+ * (outlined while armed) is the one confirming target, as it was before.
+ */
+const ICON_ARMED_CHIP =
+  "pointer-events-none absolute right-full top-1/2 z-10 mr-1.5 -translate-y-1/2 whitespace-nowrap rounded-md border border-danger/30 bg-raised px-2 py-1 text-xs font-medium shadow-card-rim";
+
+/** True when the idle content has no words of its own (just an icon). */
+function isIconOnly(children: React.ReactNode): boolean {
+  return React.Children.toArray(children).every((c) => typeof c !== "string" && typeof c !== "number");
+}
 
 export interface ConfirmDeleteButtonProps {
   /**
@@ -60,7 +74,7 @@ export function ConfirmDeleteButton({
   confirmLabel = "Confirm delete?",
   children,
   className = "",
-  armedClassName = "text-hud-crimson font-medium",
+  armedClassName = "text-hud-crimson",
   disarmAfterMs = CONFIRM_DELETE_DISARM_MS,
   disabled = false,
 }: ConfirmDeleteButtonProps) {
@@ -149,6 +163,39 @@ export function ConfirmDeleteButton({
     if (armedRef.current) disarm();
   };
 
+  const iconOnly = isIconOnly(children);
+  // Neither form changes the button's box when it arms (CODING_STANDARDS: Layout shifts):
+  // an icon keeps its icon and shows the words as a chip beside it; a labelled button
+  // holds the wider of its two labels in one stacked cell.
+  const content = iconOnly ? (
+    <>
+      <span className={armed && armedClassName ? `${LABEL_CLASS} ${armedClassName}` : LABEL_CLASS}>
+        {children}
+      </span>
+      <span
+        aria-live="polite"
+        className={armed ? `${ICON_ARMED_CHIP} ${armedClassName}` : "sr-only"}
+      >
+        {armed ? confirmLabel : ""}
+      </span>
+    </>
+  ) : (
+    <span aria-live="polite" className="inline-grid min-w-0">
+      <span
+        className={`col-start-1 row-start-1 ${LABEL_CLASS} ${armed ? "invisible" : ""}`}
+        aria-hidden={armed || undefined}
+      >
+        {children}
+      </span>
+      <span
+        className={`col-start-1 row-start-1 ${LABEL_CLASS} ${armedClassName} ${armed ? "" : "invisible"}`}
+        aria-hidden={!armed || undefined}
+      >
+        {confirmLabel}
+      </span>
+    </span>
+  );
+
   return (
     <button
       type="button"
@@ -159,14 +206,9 @@ export function ConfirmDeleteButton({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
-      className={className ? `${BASE_CLASS} ${className}` : BASE_CLASS}
+      className={`relative ${BASE_CLASS} ${className}`}
     >
-      <span
-        aria-live="polite"
-        className={armed && armedClassName ? `${LABEL_CLASS} ${armedClassName}` : LABEL_CLASS}
-      >
-        {armed ? confirmLabel : children}
-      </span>
+      {content}
     </button>
   );
 }

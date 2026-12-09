@@ -22,6 +22,7 @@ import { describeReviewScope, ReviewScopePicker } from "./ReviewScopePicker";
 import { ReviewPeriodChart } from "./ReviewPeriodChart";
 import { ReviewHero, ReviewStatStrip } from "./ReviewSummary";
 import { CARD } from "./ui";
+import { StableSlot } from "./StableSlot";
 import { SessionHistoryLog } from "./SessionHistoryLog";
 import { useTodayDateKey } from "./useTodayDateKey";
 
@@ -159,7 +160,7 @@ export function TelemetryDashboardView() {
       {/* HEADER: Horizon Title + Scope Picker + Period Navigation          */}
       {/* ================================================================= */}
       <div className="mb-8 flex flex-col justify-between gap-5 sm:gap-6 lg:flex-row lg:items-end">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[clamp(1.625rem,2.2vw+1rem,2.25rem)] font-medium leading-tight tracking-tight text-white">
             {windowSpec.heading}
           </h1>
@@ -168,7 +169,9 @@ export function TelemetryDashboardView() {
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+        {/* Every control here has a fixed width, so changing the period or the filter
+            never re-wraps the toolbar (and never moves the page below it). */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3 lg:shrink-0 lg:flex-nowrap">
           {/* Quest Scope Filter Dropdown */}
           <ReviewScopePicker
             quests={quests ?? []}
@@ -176,16 +179,23 @@ export function TelemetryDashboardView() {
             onChange={handleScopeChange}
           />
 
-          {effectiveScope !== "ALL" && (
-            <button
-              type="button"
-              onClick={() => handleScopeChange("ALL")}
-              className={`flex coarse:min-h-11 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-2 text-xs text-neutral-300 hover:border-white/30 hover:text-white ${PRESSABLE}`}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clear filter</span>
-            </button>
-          )}
+          {/* The slot is kept with no filter, so setting one never pushes the controls after it. */}
+          <StableSlot
+            active={effectiveScope !== "ALL" ? "clear" : null}
+            states={{
+              clear: (
+                <button
+                  type="button"
+                  onClick={() => handleScopeChange("ALL")}
+                  aria-label="Clear filter"
+                  title="Clear filter"
+                  className={`-ml-1 flex h-8 w-8 coarse:h-11 coarse:w-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-neutral-300 hover:border-white/30 hover:text-white ${PRESSABLE}`}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ),
+            }}
+          />
 
           {/* Horizon Segmented Selector */}
           <div
@@ -203,7 +213,7 @@ export function TelemetryDashboardView() {
                   onClick={() => handleHorizonChange(opt.id)}
                   className={`min-h-8 coarse:min-h-11 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-medium ${
                     active
-                      ? "bg-white/12 text-white"
+                      ? "bg-white/[0.12] text-white"
                       : "text-hud-muted hover:text-neutral-200"
                   } ${PRESSABLE}`}
                 >
@@ -214,7 +224,7 @@ export function TelemetryDashboardView() {
           </div>
 
           {/* Period Stepper */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
             <button
               type="button"
               onClick={() => setPeriodOffset((w) => w - 1)}
@@ -224,7 +234,10 @@ export function TelemetryDashboardView() {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-[96px] sm:min-w-[120px] text-center text-xs sm:text-sm text-neutral-200 tabular-nums">
+            <span
+              title={windowSpec.rangeLabel}
+              className="w-[8.5rem] sm:w-[11rem] truncate text-center text-xs sm:text-sm text-neutral-200 tabular-nums"
+            >
               {windowSpec.rangeLabel}
             </span>
             <button
@@ -241,7 +254,7 @@ export function TelemetryDashboardView() {
             <button
               type="button"
               onClick={() => setPeriodOffset(0)}
-              className={`sm:ml-1 flex coarse:min-h-11 items-center gap-2 rounded-full border border-white/10 bg-surface px-3.5 sm:px-4 py-2 text-xs font-medium text-neutral-200 hover:border-white/25 ${PRESSABLE}`}
+              className={`sm:ml-1 flex min-w-[8.75rem] coarse:min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-surface px-3.5 sm:px-4 py-2 text-xs font-medium text-neutral-200 hover:border-white/25 ${PRESSABLE}`}
             >
               <Calendar className="h-3.5 w-3.5 text-neutral-400" />
               <span>{windowSpec.currentLabel}</span>
@@ -279,15 +292,15 @@ export function TelemetryDashboardView() {
             />
           </div>
 
-          {/* An empty period has no figures to support: the chart says so in one sentence. */}
-          {!periodIsEmpty && (
+          {/* An empty period has no figures to support, so the strip shows dashes. It
+              stays mounted so paging between an empty and an active period moves nothing. */}
           <div className="mt-6 border-t border-white/[0.08] pt-5">
             <ReviewStatStrip
               report={report}
               window={windowSpec}
               scope={effectiveScope}
-              loading={loading}
-              tasksLoading={completedTasks === undefined}
+              loading={loading || periodIsEmpty}
+              tasksLoading={completedTasks === undefined || periodIsEmpty}
               streak={
                 heatmapLogs === undefined
                   ? null
@@ -295,7 +308,6 @@ export function TelemetryDashboardView() {
               }
             />
           </div>
-          )}
         </section>
 
         {/* Right (5 cols): HOURS & TASKS BY QUEST. Quest share sits in the stat strip;
@@ -369,9 +381,10 @@ export function TelemetryDashboardView() {
                       </span>
                     </div>
                     <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.05]">
+                      {/* A full-width bar slid left: transform only, no layout per frame. */}
                       <div
-                        className={`h-full rounded-full ${style.bg} transition-[width] duration-500 ease-out`}
-                        style={{ width: `${widthPct}%` }}
+                        className={`h-full w-full rounded-full ${style.bg} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+                        style={{ transform: `translateX(${widthPct - 100}%)` }}
                       />
                     </div>
                   </button>

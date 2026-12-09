@@ -6,6 +6,7 @@ import { QUEST_ACCENT_KEYS, type Quest, type QuestAccent } from "@/lib/domainTyp
 import { QUEST_ACCENT_STYLES } from "@/lib/questAccents";
 import { MAX_LONG_TEXT_LENGTH, MAX_QUEST_TITLE_LENGTH } from "@/lib/syncTypes";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { BTN_PRIMARY } from "./ui";
 
 /** Native `pattern` (matched against the whole value): at least one non-space character. */
 const NON_BLANK_PATTERN = ".*\\S.*";
@@ -190,11 +191,15 @@ export function WeeklyTargetField({
   );
 }
 
-/** Armed text of a quest's Delete: deleting moves its tasks to Other work. */
-function deleteQuestConfirmLabel(openTaskCount: number): string {
-  if (openTaskCount === 0) return "Delete quest?";
+/**
+ * What deleting a quest does to its open tasks, said beside Delete before it is
+ * pressed (null: nothing to move). The armed label stays a short "Delete quest?"
+ * so the button that reserves it never grows wide.
+ */
+function deleteQuestConsequence(openTaskCount: number): string | null {
+  if (openTaskCount === 0) return null;
   const tasks = openTaskCount === 1 ? "open task moves" : "open tasks move";
-  return `Delete quest? ${openTaskCount} ${tasks} to Other work`;
+  return `Deleting it: ${openTaskCount} ${tasks} to Other work`;
 }
 
 /**
@@ -264,18 +269,22 @@ export function QuestEditDrawer({
         className="flex items-center gap-2 pt-1 text-xs text-neutral-400"
       />
 
-      {/* Delete sits apart on the left (mr-auto): arming widens it into free
-          space instead of pushing Save sideways under the cursor. */}
+      {/* Delete sits apart on the left, its consequence beside it (mr-auto pushes
+          Cancel and Save to the right edge). Arming keeps the button's box. */}
       <div className="flex w-full flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
         <ConfirmDeleteButton
           label="Delete quest"
-          confirmLabel={deleteQuestConfirmLabel(openTaskCount)}
+          confirmLabel="Delete quest?"
           onConfirm={() => onDelete(quest.id)}
-          className="mr-auto flex min-h-8 coarse:min-h-11 min-w-0 max-w-full items-center gap-1 rounded-lg border border-danger/30 bg-danger/10 px-3 py-1.5 text-left text-xs text-danger hover:bg-danger/20 data-[state=armed]:bg-danger/20"
+          className="flex min-h-8 coarse:min-h-11 min-w-0 max-w-full items-center gap-1 rounded-lg border border-danger/30 bg-danger/10 px-3 py-1.5 text-left text-xs text-danger hover:bg-danger/20 data-[state=armed]:bg-danger/20"
         >
           <Trash2 className="h-3.5 w-3.5 shrink-0" />
-          <span>Delete</span>
+          Delete
         </ConfirmDeleteButton>
+        {/* Always shown (not only when armed), so arming changes nothing around it. */}
+        <span data-testid="quest-delete-consequence" className="mr-auto min-w-0 text-xs text-hud-muted">
+          {deleteQuestConsequence(openTaskCount)}
+        </span>
         <button
           type="button"
           onClick={onCancel}
@@ -287,7 +296,7 @@ export function QuestEditDrawer({
           type="submit"
           disabled={saving}
           aria-busy={saving}
-          className="flex min-h-8 coarse:min-h-11 items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-neutral-200 transition-colors duration-150 ease-out active:opacity-80 disabled:opacity-60"
+          className={BTN_PRIMARY}
         >
           <Check className="h-3.5 w-3.5" />
           <span>Save</span>

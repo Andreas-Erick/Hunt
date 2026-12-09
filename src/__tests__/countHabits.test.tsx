@@ -25,6 +25,16 @@ async function resetAll() {
   });
 }
 
+/**
+ * Today's progress text of a Count row. The amount sits in its own fixed-width
+ * span (so "9 / 10" → "10 / 10" never grows the pill), so read the whole button.
+ */
+async function expectProgress(row: HTMLElement, text: string): Promise<void> {
+  await waitFor(() =>
+    expect(within(row).getByRole("button", { name: /^Set today's total for / }).textContent).toBe(text)
+  );
+}
+
 const JOG: Habit = {
   id: "hab-jog",
   title: "Jog",
@@ -64,7 +74,7 @@ describe("Count Habits — desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Habit" }));
 
     const row = await screen.findByTestId("habit-row");
-    expect(within(row).getByText("0 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "0 / 3 miles");
     const [habit] = await db.habits.toArray();
     expect(habit).toMatchObject({ title: "Jog", kind: "count", target: 3, unit: "miles" });
   });
@@ -96,17 +106,17 @@ describe("Count Habits — desktop", () => {
     const plus = within(row).getByRole("button", { name: "Add 1 to Jog" });
 
     fireEvent.click(plus);
-    expect(await within(row).findByText("1 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "1 / 3 miles");
     expect((await todayRow())?.status).toBe("queued");
 
     fireEvent.click(plus);
     fireEvent.click(plus);
-    expect(await within(row).findByText("3 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "3 / 3 miles");
     expect(await screen.findByText("1d streak")).toBeInTheDocument();
     expect(screen.getByText("1 / 1")).toBeInTheDocument(); // done today
 
     fireEvent.click(plus); // going over is allowed and shown
-    expect(await within(row).findByText("4 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "4 / 3 miles");
   });
 
   it("a long press on +1 types an exact total, below the target too", async () => {
@@ -127,7 +137,7 @@ describe("Count Habits — desktop", () => {
     const amount = within(row).getByLabelText("Today's total for Jog");
     fireEvent.change(amount, { target: { value: "2.5" } });
     fireEvent.submit(amount);
-    expect(await within(row).findByText("2.5 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "2.5 / 3 miles");
     expect((await todayRow())?.amount).toBe(2.5);
   });
 
@@ -139,7 +149,7 @@ describe("Count Habits — desktop", () => {
     const amount = within(row).getByLabelText("Today's total for Jog");
     fireEvent.change(amount, { target: { value: "5" } });
     fireEvent.submit(amount);
-    expect(await within(row).findByText("5 / 3 miles")).toBeInTheDocument();
+    await expectProgress(row, "5 / 3 miles");
   });
 
   it("shows the Kind read-only when the Habit is edited", async () => {

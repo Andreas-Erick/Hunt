@@ -126,8 +126,8 @@ describe("root layout fonts", () => {
     const css = fs.readFileSync(path.join(ROOT, "src", "app", "globals.css"), "utf8");
     expect(css).not.toMatch(/--font-space-grotesk\s*:/);
     expect(css).not.toMatch(/--font-jetbrains-mono\s*:/);
-    // One body face in both looks; a look changes its heading face.
-    expect(css.match(/--font-body: var\(--font-hanken-grotesk\)/g)).toHaveLength(2);
+    // One body face in every look (Neon, Dawn, Ember, Journal); a look changes its heading face.
+    expect(css.match(/--font-body: var\(--font-hanken-grotesk\)/g)).toHaveLength(4);
     expect(css).toContain("--font-heading: var(--font-space-grotesk)");
     expect(css).toContain("--font-heading: var(--font-newsreader)");
   });

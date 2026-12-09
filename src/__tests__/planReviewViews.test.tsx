@@ -959,9 +959,10 @@ describe("empty and loading states", () => {
       await screen.findByText("No Quests yet. Create one in Quests.")
     ).toHaveClass("text-hud-muted");
     expect(within(kpiCard("Quest hours")).getByText("0.0h")).toBeInTheDocument();
-    // Nothing logged and nothing completed: one sentence instead of a chart of zeros and a strip of 0s.
+    // Nothing logged and nothing completed: one sentence instead of a chart of zeros, and a
+    // strip of dashes (not 0s) that stays mounted so paging periods moves nothing.
     expect(screen.getByTestId("review-empty")).toHaveTextContent("Nothing logged in this period");
-    expect(screen.queryByText("Quest share")).toBeNull();
+    expect(within(kpiCard("Quest share")).getByText("–")).toBeInTheDocument();
     // The seven day labels stay (the period is still readable); the bars and their "0h" do not.
     expect(screen.getAllByTestId("review-day")).toHaveLength(7);
     expect(screen.queryAllByTestId("review-bar")).toEqual([]);
@@ -1206,10 +1207,9 @@ describe("accessibility and interaction states", () => {
       name: "Session log (1 sessions in the last 7 days)",
     });
     fireEvent.click(toggle);
-    expect(screen.getByRole("button", { name: "Hide session log" })).toHaveAttribute(
-      "aria-expanded",
-      "true"
-    );
+    // The label stays put when it opens (the chevron would jump otherwise); aria-expanded says open.
+    expect(toggle).toHaveAccessibleName("Session log (1 sessions in the last 7 days)");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     const buttons = screen.getAllByRole("button");
     expect(buttons.length).toBeGreaterThanOrEqual(5);
@@ -1349,7 +1349,8 @@ describe("long unbroken text", () => {
   it("Plan wraps titles and truncates single-line pills with the full text as a tooltip", async () => {
     render(<PlanWeekView />);
     const title = await screen.findByRole("button", { name: longTask });
-    expect(title).toHaveClass("break-words", "block", "w-full", "text-left");
+    // Same box as the rename field (a transparent border), so renaming moves nothing.
+    expect(title).toHaveClass("break-words", "text-left", "border", "border-transparent", "px-1.5", "-mx-[7px]");
     expect(screen.getByText(longDone)).toHaveClass("break-words");
 
     // Quests load in their own live query, so they can render after the tasks.

@@ -10,6 +10,7 @@ import { reads } from "@/lib/reads";
 import { useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { HeightReveal } from "./HeightReveal";
 import { ChecklistItemsEditor } from "./TaskChecklist";
 import { BTN_PRIMARY, CARD, EmptyState } from "./ui";
 
@@ -162,8 +163,8 @@ function ListCard({ list }: { list: List }) {
       <ChecklistItemsEditor items={listItemsOf(list)} onEdit={edit} newItemLabel="New item" addLabel="Add item" />
 
       {/* Untick all keeps items; Clear ticked deletes them, so it sits on the opposite edge.
-          An empty List has nothing to untick or clear, so the row waits for its first item. */}
-      {progress.total > 0 && (
+          An empty List has nothing to untick or clear, so the row slides in with its first item. */}
+      <HeightReveal show={progress.total > 0}>
       <div className="flex flex-wrap justify-between gap-2 pt-1">
         <button
           type="button"
@@ -185,7 +186,7 @@ function ListCard({ list }: { list: List }) {
           Clear ticked
         </ConfirmDeleteButton>
       </div>
-      )}
+      </HeightReveal>
     </section>
   );
 }

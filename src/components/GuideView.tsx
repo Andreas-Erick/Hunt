@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -101,6 +101,9 @@ export function GuideView() {
   const tabRefs = useRef<Partial<Record<GuideTabId, HTMLButtonElement | null>>>({});
   const ids = useId();
 
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const scrollToTabsPending = useRef(false);
+
   const selectTab = (next: GuideTabId, moveFocus = false) => {
     hudAudio.playClick();
     setActiveTab(next);
@@ -108,6 +111,23 @@ export function GuideView() {
       tabRefs.current[next]?.focus();
     }
   };
+
+  /** "Next: …" sits at the foot of a long panel: open the next one from its top. */
+  const goToNextTab = (next: GuideTabId) => {
+    scrollToTabsPending.current = true;
+    selectTab(next);
+  };
+
+  useEffect(() => {
+    if (!scrollToTabsPending.current) return;
+    scrollToTabsPending.current = false;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Optional call: jsdom and very old engines have no scrollIntoView, and a
+    // missed scroll only leaves the reader where they were.
+    tablistRef.current?.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [activeTab]);
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     const count = GUIDE_TABS.length;
@@ -144,6 +164,7 @@ export function GuideView() {
 
       {/* Accessible Chapter Tabs */}
       <div
+        ref={tablistRef}
         role="tablist"
         aria-label="Guide sections"
         className="mb-8 flex flex-wrap gap-2"
@@ -193,7 +214,7 @@ export function GuideView() {
               ))}
             </div>
 
-            <NextTabLink label="Next: Tasks" onClick={() => selectTab("tasks")} />
+            <NextTabLink label="Next: Tasks" onClick={() => goToNextTab("tasks")} />
           </div>
         )}
 
@@ -205,7 +226,7 @@ export function GuideView() {
               ))}
             </div>
 
-            <NextTabLink label="Next: Weekly System" onClick={() => selectTab("system")} />
+            <NextTabLink label="Next: Weekly System" onClick={() => goToNextTab("system")} />
           </div>
         )}
 

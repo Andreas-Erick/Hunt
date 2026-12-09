@@ -15,6 +15,7 @@ import {
 } from "@/lib/habitKind";
 import { hudAudio } from "@/lib/hudAudio";
 import { useCommandStore } from "@/store/useCommandStore";
+import { BTN_PRIMARY } from "./ui";
 
 /** How long a press on +1 is held before it opens exact entry instead. */
 export const LONG_PRESS_MS = 500;
@@ -289,6 +290,12 @@ export function CountProgressButton({
   amount: number;
   onOpen: () => void;
 }) {
+  const label = countProgressLabel(habit, amount);
+  const amountText = formatCountAmount(amount);
+  // The amount gets a slot as wide as the target (tabular digits are 1ch each), so
+  // "9 / 10" becoming "10 / 10" never grows the pill or moves what follows.
+  const targetChars = formatCountAmount(countTargetOf(habit)).length;
+  const rest = label.startsWith(amountText) ? label.slice(amountText.length) : null;
   return (
     <button
       type="button"
@@ -297,7 +304,16 @@ export function CountProgressButton({
       title="Type today's total"
       className="-my-1 min-h-8 coarse:min-h-11 min-w-0 max-w-full break-words rounded-full px-2 py-1 text-left text-xs tabular-nums text-neutral-300 transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
     >
-      {countProgressLabel(habit, amount)}
+      {rest === null ? (
+        label
+      ) : (
+        <>
+          <span className="inline-block text-right" style={{ minWidth: `${targetChars}ch` }}>
+            {amountText}
+          </span>
+          {rest}
+        </>
+      )}
     </button>
   );
 }
@@ -359,10 +375,7 @@ export function CountAmountForm({
       >
         Cancel
       </button>
-      <button
-        type="submit"
-        className="flex min-h-8 coarse:min-h-11 items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black transition-colors duration-150 ease-out hover:bg-neutral-200 active:opacity-80"
-      >
+      <button type="submit" className={BTN_PRIMARY}>
         <Check className="h-3.5 w-3.5" />
         <span>Set total</span>
       </button>

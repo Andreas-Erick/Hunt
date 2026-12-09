@@ -707,9 +707,11 @@ describe("FocusHudView", () => {
         expect(button).toHaveAccessibleName();
       }
       expect(screen.getByText("Running")).toHaveClass("text-hud-muted");
-      expect(screen.getByText("Press Space to pause or resume")).toHaveClass(
-        "text-hud-muted"
+      const spaceHint = screen.getByText(
+        (_, el) => el?.textContent === "Press Space to pause or resume" && el.tagName === "DIV"
       );
+      expect(spaceHint).toHaveClass("text-hud-muted");
+      expect(within(spaceHint).getByText("Space").tagName).toBe("KBD");
       expect(
         screen.getByRole("textbox", { name: "Session notes" })
       ).toHaveClass("placeholder:text-hud-muted");
@@ -1159,12 +1161,13 @@ describe("QuestMatrixPanel", () => {
       const del = within(editForm("Launch")).getByRole("button", {
         name: "Delete quest",
       });
+      // The consequence is said before the press, beside the button; the armed label stays short.
+      expect(within(editForm("Launch")).getByTestId("quest-delete-consequence")).toHaveTextContent(
+        "Deleting it: 2 open tasks move to Other work"
+      );
       fireEvent.click(del);
       expect(del).toHaveAttribute("data-state", "armed");
-      expect(del).toHaveAccessibleName(
-        "Delete quest? 2 open tasks move to Other work"
-      );
-      expect(del).toHaveTextContent("Delete quest? 2 open tasks move to Other work");
+      expect(del).toHaveAccessibleName("Delete quest?");
       expect(del).toHaveClass("data-[state=armed]:bg-danger/20");
       // deleteQuest writes its tombstone synchronously; none means no delete started.
       expect(window.localStorage.getItem(TOMBSTONE_KEY)).toBeNull();
@@ -1191,13 +1194,17 @@ describe("QuestMatrixPanel", () => {
       render(<QuestMatrixPanel />);
       fireEvent.click(await screen.findByRole("button", { name: "Edit quest Write" }));
       const del = within(editForm("Write")).getByRole("button", { name: "Delete quest" });
+      expect(within(editForm("Write")).getByTestId("quest-delete-consequence")).toHaveTextContent(
+        "Deleting it: 1 open task moves to Other work"
+      );
       fireEvent.click(del);
-      expect(del).toHaveAccessibleName("Delete quest? 1 open task moves to Other work");
+      expect(del).toHaveAccessibleName("Delete quest?");
 
       fireEvent.click(editToggle("Empty"));
       const delEmpty = within(editForm("Empty")).getByRole("button", {
         name: "Delete quest",
       });
+      expect(within(editForm("Empty")).getByTestId("quest-delete-consequence")).toBeEmptyDOMElement();
       fireEvent.click(delEmpty);
       expect(delEmpty).toHaveAccessibleName("Delete quest?");
       expect(await inAct(() => db.quests.count())).toBe(3);
@@ -1467,7 +1474,8 @@ describe("QuestMatrixPanel", () => {
       expect(quickAdd).toHaveClass("placeholder:text-hud-muted");
       expect(
         within(editForm("Launch")).getByRole("button", { name: "Save" })
-      ).toHaveClass("transition-colors", "duration-150", "active:opacity-80");
+      // The shared primary recipe (its hover shows in every look).
+      ).toHaveClass("bg-accent", "hover:bg-accent-hi", "duration-150", "active:opacity-80");
     });
 
     it("Quest Hours (7d) count today and the 6 days before, not older logs", async () => {
@@ -1563,15 +1571,15 @@ describe("QuestMatrixPanel", () => {
       expect(emptyComplete).toHaveAttribute("data-state", "armed");
       expect(emptyComplete).toHaveAccessibleName("Complete quest?");
 
-      // Quest with 2 open tasks announces how many open tasks move to Other work
+      // Quest with 2 open tasks says how many move to Other work before the press;
+      // the armed label stays short so the button never grows wide.
       const launchComplete = screen.getByRole("button", {
-        name: "Complete quest Launch",
+        name: "Complete quest Launch, 2 open tasks move to Other work",
       });
+      expect(launchComplete).toHaveAttribute("title", "Complete quest Launch, 2 open tasks move to Other work");
       fireEvent.click(launchComplete);
       expect(launchComplete).toHaveAttribute("data-state", "armed");
-      expect(launchComplete).toHaveAccessibleName(
-        "Complete quest? 2 open tasks move to Other work"
-      );
+      expect(launchComplete).toHaveAccessibleName("Complete quest?");
 
       // Rapid double-click second event (detail=2) is ignored while armed
       fireEvent.click(launchComplete, { detail: 2 });

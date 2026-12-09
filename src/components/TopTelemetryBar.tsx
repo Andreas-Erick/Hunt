@@ -5,14 +5,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { reads } from "@/lib/reads";
 import { useShallow } from "zustand/react/shallow";
 import {
+  GripVertical,
   Volume2,
   VolumeX,
   Radio,
   Search,
   Smartphone,
-  Sunrise,
   TriangleAlert,
-  Zap,
 } from "lucide-react";
 import { formatChronoMMSS } from "@/lib/dateUtils";
 import { IS_WEB_DEMO } from "@/lib/webDemo";
@@ -25,7 +24,6 @@ import {
 import { useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
 import {
-  LOOK_LABEL,
   applyLook,
   readLook,
   saveLook,
@@ -35,9 +33,18 @@ import {
   DesktopWindowControls,
   useIsDesktopLauncher,
 } from "./DesktopWindowControls";
-import { CommandPalette, Kbd, PALETTE_VIEWS } from "./CommandPalette";
+import { CommandPalette, PALETTE_VIEWS } from "./CommandPalette";
+import { Kbd } from "./ui";
 import { DemoPhoneSheet } from "./DemoPhoneSheet";
 import { HuntLogo } from "./HuntLogo";
+import { LookMenu } from "./LookMenu";
+import {
+  NAV_DRAG_TYPE,
+  setNavDragging,
+  setNavPlacement,
+  useRailActive,
+  useRailCapable,
+} from "@/lib/navPlacement";
 import { MobileSyncModal } from "./MobileSyncModal";
 import { RegionErrorBoundary } from "./RegionErrorBoundary";
 import { usePhoneLink, useServerLink } from "./SyncStatus";
@@ -76,8 +83,15 @@ function ActiveSessionPill() {
         Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000))
       );
     updateDelta();
-    const id = setInterval(updateDelta, 1000);
-    return () => clearInterval(id);
+    // Skipped while the window is hidden, like the other tickers; caught up on return.
+    const id = setInterval(() => {
+      if (!document.hidden) updateDelta();
+    }, 1000);
+    document.addEventListener("visibilitychange", updateDelta);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", updateDelta);
+    };
   }, [isRunning, sessionStartedAt]);
 
   if (!activeTask) return null;
@@ -136,33 +150,11 @@ function PhoneSyncButton({ onOpen }: { onOpen: () => void }) {
       />
       <Smartphone className="h-4 w-4 text-accent" />
       <span className="hidden xl:inline">Phone</span>
-      {server.state === "error" && (
-        <TriangleAlert className="h-3.5 w-3.5 text-warning" />
-      )}
-    </button>
-  );
-}
-
-/**
- * Switches this device between the Neon and Dawn looks (ADR-0005). The icon
- * and label name the look you are on; the accessible name says what a press does.
- * The look itself lives in TopTelemetryBar, which the command palette also sets.
- */
-function LookSwitch({ look, onSetLook }: { look: Look; onSetLook: (look: Look) => void }) {
-  const next: Look = look === "neon" ? "dawn" : "neon";
-  const Icon = look === "dawn" ? Sunrise : Zap;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSetLook(next)}
-      title={`Look: ${LOOK_LABEL[look]}. Switch to ${LOOK_LABEL[next]}`}
-      aria-label={`Switch to the ${LOOK_LABEL[next]} look`}
-      data-testid="look-switch"
-      className="inline-flex items-center justify-center gap-2 coarse:min-h-11 coarse:min-w-11 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2 sm:p-2.5 text-xs text-neutral-300 hover:border-white/15 hover:text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
-    >
-      <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
-      <span className="hidden xl:inline">{LOOK_LABEL[look]}</span>
+      {/* The warning's box is always there, so it appearing never pushes the header. */}
+      <TriangleAlert
+        className={`h-3.5 w-3.5 text-warning ${server.state === "error" ? "" : "invisible"}`}
+        aria-hidden="true"
+      />
     </button>
   );
 }
@@ -172,23 +164,26 @@ export function TopTelemetryBar() {
   const setActiveView = useCommandStore((s) => s.setActiveView);
 
   const [muted, setMuted] = useState(false);
-  const [look, setLook] = useState<Look>("neon");
+  // Read on first render, not in an effect: the bar only ever renders on the client (the page
+  // shows "Loading Hunt..." until boot), and a corrected-later value redraws the Look trigger
+  // and the Search keycaps a frame after launch, shifting the header's right cluster.
+  const [look, setLook] = useState<Look>(() => readLook());
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [appleKeys, setAppleKeys] = useState(false);
+  const [appleKeys] = useState(() => {
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    return isApplePlatform(nav.userAgentData?.platform ?? nav.platform);
+  });
   const navRef = useRef<HTMLElement>(null);
   const isDesktopLauncher = useIsDesktopLauncher();
   const inFocus = activeView === "focus";
+  const railActive = useRailActive();
+  const railCapable = useRailCapable();
 
   useEffect(() => {
     setMuted(hudAudio.syncFromStorage());
-    const saved = readLook();
     // Re-applies so theme-color matches; the head script already set data-theme.
-    applyLook(saved);
-    setLook(saved);
-    // After mount, so the server-rendered chip (Ctrl) never mismatches on a Mac.
-    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-    setAppleKeys(isApplePlatform(nav.userAgentData?.platform ?? nav.platform));
+    applyLook(readLook());
   }, []);
 
   // Ctrl/Cmd+K toggles the palette, from any field too (it types nothing). Focus hides
@@ -248,9 +243,13 @@ export function TopTelemetryBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-base/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-base/95">
         <div className="top-telemetry-shell mx-auto flex h-16 sm:h-20 max-w-[1440px] items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-6 lg:px-12 xl:px-16">
-          {/* Left: HUNT Logo + Clean Navigation Tabs (the version lives in the Guide) */}
+          {/* Left: HUNT Logo + Clean Navigation Tabs (the version lives in the Guide).
+              With the tabs docked on the left (SideRail) the rail carries both. */}
+          {railActive ? (
+            <div className="min-w-0 flex-1" />
+          ) : (
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-7">
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -264,14 +263,50 @@ export function TopTelemetryBar() {
                   className="transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-105"
                 />
                 {/* From lg up: between sm and lg the eight tabs need the room to show whole. */}
-                <span className="hidden lg:inline font-display text-lg font-semibold tracking-tight text-white">
+                {/* A fixed width: the wordmark changes face with the look, and the tabs after it must not move. */}
+                <span className="hidden lg:inline-block w-[2.75rem] font-display text-lg font-semibold tracking-tight text-white">
                   Hunt
                 </span>
               </button>
             </div>
 
+            {railCapable && (
+              <button
+                type="button"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(NAV_DRAG_TYPE, "top");
+                  e.dataTransfer.effectAllowed = "move";
+                  // Next tick: changing the page during dragstart cancels the drag in Chromium.
+                  setTimeout(() => setNavDragging("top"), 0);
+                }}
+                onDragEnd={() => setNavDragging(null)}
+                onClick={() => {
+                  hudAudio.playClick();
+                  setNavPlacement("rail");
+                }}
+                aria-label="Dock the tabs on the left"
+                title="Drag the tabs to the left edge, or click, to dock them as a side rail"
+                data-testid="nav-grip"
+                className="-mr-2 hidden lg:inline-flex h-10 w-8 shrink-0 cursor-grab items-center justify-center rounded-md text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:cursor-grabbing"
+              >
+                <GripVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+
             <nav
               ref={navRef}
+              draggable={railCapable || undefined}
+              onDragStart={
+                railCapable
+                  ? (e) => {
+                      e.dataTransfer.setData(NAV_DRAG_TYPE, "top");
+                      e.dataTransfer.effectAllowed = "move";
+                      setTimeout(() => setNavDragging("top"), 0);
+                    }
+                  : undefined
+              }
+              onDragEnd={railCapable ? () => setNavDragging(null) : undefined}
               className="scroll-shadow-x -my-1 flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar px-1 py-1 [--scroll-shadow-cover:rgb(var(--c-base))] [--scroll-shadow-cover-clear:rgb(var(--c-base)_/_0)]"
             >
               {NAV_ITEMS.map((item) => {
@@ -287,9 +322,9 @@ export function TopTelemetryBar() {
                       hudAudio.playClick();
                       setActiveView(item.id);
                     }}
-                    className={`inline-flex min-h-10 coarse:min-h-11 shrink-0 items-center rounded-lg px-2 lg:px-3.5 text-xs lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
+                    className={`inline-flex min-h-10 coarse:min-h-11 shrink-0 items-center rounded-lg px-2 lg:px-3.5 text-xs font-medium lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
                       isActive
-                        ? "bg-white/[0.09] font-medium text-white"
+                        ? "bg-white/[0.09] text-white"
                         : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200"
                     }`}
                   >
@@ -299,6 +334,7 @@ export function TopTelemetryBar() {
               })}
             </nav>
           </div>
+          )}
 
           {/* Right: Active Running Session Pill + Phone/Tablet Sync + Sound Toggle + Desktop Window Controls */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -335,7 +371,7 @@ export function TopTelemetryBar() {
             {/* The tabs come first: Look shows from md and sound from lg. Below
                 that both are in the command palette (the Search button). */}
             <span className="hidden md:inline-flex">
-              <LookSwitch look={look} onSetLook={handleSetLook} />
+              <LookMenu look={look} onSetLook={handleSetLook} />
             </span>
 
             <button
@@ -387,6 +423,11 @@ export function TopTelemetryBar() {
           onSetLook={handleSetLook}
           muted={muted}
           onToggleSound={handleToggleMute}
+          nav={
+            railCapable
+              ? { railActive, onToggle: () => setNavPlacement(railActive ? "top" : "rail") }
+              : undefined
+          }
         />
       </RegionErrorBoundary>
     </>

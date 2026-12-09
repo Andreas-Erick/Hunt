@@ -58,9 +58,11 @@ export function SessionHistoryLog({
         aria-expanded={open}
         className={`-mx-2 flex items-center gap-1.5 coarse:min-h-11 rounded-lg px-2 py-2 text-sm font-medium text-hud-muted hover:bg-white/[0.04] hover:text-neutral-300 ${PRESSABLE}`}
       >
-        {open
-          ? "Hide session log"
-          : `Session log (${loaded ? logs.length : "–"} sessions ${sessionUnitLabel})`}
+        {/* One label in both states: the chevron and aria-expanded say open or shut,
+            so the chevron never jumps sideways. */}
+        <span className="tabular-nums">
+          Session log ({loaded ? logs.length : "–"} sessions {sessionUnitLabel})
+        </span>
         <ChevronDown
           aria-hidden="true"
           className={`h-4 w-4 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
@@ -68,7 +70,7 @@ export function SessionHistoryLog({
       </button>
 
       <HeightReveal show={open}>
-        <div className="mt-4 rounded-2xl border border-white/[0.08] bg-surface px-4 sm:px-6 py-2">
+        <div className="mt-4 rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim px-4 sm:px-6 py-2">
           {loaded && logs.length === 0 && (
             <p className="py-3.5 text-sm text-hud-muted">
               No sessions logged {sessionUnitLabel}.

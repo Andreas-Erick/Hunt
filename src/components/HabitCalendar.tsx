@@ -43,6 +43,15 @@ const ACTION_BUTTON =
  * 44px days still fit; on a narrower screen the gap shrinks first, so each day stays 44px wide.
  */
 const CALENDAR_COLUMNS = "grid grid-cols-7 gap-x-[clamp(0px,calc((100%_-_308px)/6),8px)]";
+/** Every month is laid out as six weeks, so stepping months never changes the grid's height. */
+const CALENDAR_CELLS = 6 * 7;
+
+/** The month's days padded with empty, non-interactive cells to six full weeks. */
+function padCells<T>(cells: readonly (T | null)[]): (T | null)[] {
+  const padded: (T | null)[] = [...cells];
+  while (padded.length < CALENDAR_CELLS) padded.push(null);
+  return padded;
+}
 
 function monthDate(monthKey: string): Date {
   const [y, m] = monthKey.split("-").map(Number);
@@ -61,7 +70,7 @@ function dayLook(outcome: HabitOutcome | null, metClass: string): string {
     case "open":
       return "border border-white/50 text-white";
     default:
-      return "border border-transparent bg-white/[0.03] text-hud-muted/60";
+      return "border border-transparent bg-white/[0.03] text-hud-muted";
   }
 }
 
@@ -189,8 +198,8 @@ export function HabitCalendar({
         ))}
       </div>
       <div className={`mt-1 ${CALENDAR_COLUMNS} gap-y-2`}>
-        {month.weeks.flat().map((d, i) => {
-          if (!d) return <span key={`blank-${i}`} />;
+        {padCells(month.weeks.flat()).map((d, i) => {
+          if (!d) return <span key={`blank-${i}`} aria-hidden="true" className="h-11" />;
           const label = `${dayName(d)}: ${d.outcome ? OUTCOME_LABEL[d.outcome] : "no Outcome"}`;
           const look = `flex h-11 w-full items-center justify-center rounded-lg text-xs tabular-nums ${dayLook(d.outcome, metClass)}`;
           if (!d.correctable) {

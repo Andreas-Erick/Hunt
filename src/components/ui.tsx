@@ -46,7 +46,17 @@ export const FIELD =
 export const FIELD_LABEL = "block text-xs font-medium text-hud-muted";
 
 /** The one card surface: a view's top-level panel. Never put a CARD inside a CARD. */
-export const CARD = "rounded-2xl border border-white/[0.08] bg-surface";
+export const CARD = "rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim";
+
+// The body face in every look (not the look's numeric face): a keycap that changed
+// width with the look resized the Search button and moved the header beside it.
+const KBD =
+  "inline-flex min-w-5 items-center justify-center rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-sans text-xs leading-none tabular-nums text-hud-muted";
+
+/** A keyboard shortcut keycap, e.g. <Kbd>Ctrl</Kbd> or <Kbd>Space</Kbd>. */
+export function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className={KBD}>{children}</kbd>;
+}
 
 /** A section heading inside a view ("Up next", "Completed"). */
 export const SECTION_LABEL = "text-sm font-semibold text-hud-muted";

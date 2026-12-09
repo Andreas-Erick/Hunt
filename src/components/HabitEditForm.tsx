@@ -13,6 +13,7 @@ import { EditHabitQuestPicker } from "./HabitQuestPicker";
 import { HabitEndDateField } from "./HabitEndDateField";
 import { HabitFrequencyPicker, isHabitFrequencyValid } from "./HabitFrequencyPicker";
 import { HabitReminderTimes } from "./HabitReminderTimes";
+import { BTN_PRIMARY } from "./ui";
 import { confirmDiscard, confirmLeaveDirty, useDiscardGuard } from "./useDiscardGuard";
 
 /**
@@ -161,7 +162,7 @@ export function HabitEditForm({
             type="submit"
             disabled={saving || !title.trim() || !isHabitFrequencyValid(frequency)}
             aria-busy={saving}
-            className="flex min-h-8 coarse:min-h-11 items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-neutral-200 transition-colors duration-150 ease-out active:opacity-80 disabled:opacity-50"
+            className={BTN_PRIMARY}
           >
             <Check className="h-3.5 w-3.5" />
             <span>Save</span>

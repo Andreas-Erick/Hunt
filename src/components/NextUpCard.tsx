@@ -175,7 +175,9 @@ export function NextUpCard({
           {task.title}
         </button>
 
-        {!isExpanded && task.notes && (
+        {/* Stays while the drawer is open: removing it on open moved the Start row up
+            just as the drawer pushed everything below down. */}
+        {task.notes && (
           <p className="mt-2 max-w-[70ch] line-clamp-3 break-words text-sm leading-relaxed text-hud-muted">
             {task.notes}
           </p>

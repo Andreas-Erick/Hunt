@@ -9,6 +9,9 @@ const quest = (key: string) => ({ DEFAULT: token(`q-${key}`), hi: token(`q-${key
 
 const config: Config = {
   darkMode: "class",
+  // `hover:` only where a pointer can hover: on the touch tablets a tapped control
+  // would otherwise keep its hover tint until the next tap elsewhere.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -49,6 +52,8 @@ const config: Config = {
         warning: { DEFAULT: token("c-warning"), hi: token("c-warning-hi") },
         danger: token("c-danger"),
         now: token("c-now"),
+        // Modal backdrop with its own alpha per look (no opacity modifier).
+        scrim: "var(--scrim)",
         // Quest colours, keyed like the stored accentColor values
         q: {
           cyan: quest("cyan"),
@@ -101,16 +106,7 @@ const config: Config = {
         "card-success": "var(--glow-card-success)",
         "card-warning": "var(--glow-card-warning)",
         "lift-success": "var(--glow-lift-success)",
-      },
-      animation: {
-        "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "scanline": "scanline 8s linear infinite",
-      },
-      keyframes: {
-        scanline: {
-          "0%": { transform: "translateY(-100%)" },
-          "100%": { transform: "translateY(1000%)" },
-        },
+        "card-rim": "var(--card-rim)",
       },
     },
     // `text-base` must stay the 16px font size only. With the `base` ground in the text

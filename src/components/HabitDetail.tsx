@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { Habit, Quest } from "@/lib/domainTypes";
@@ -18,6 +18,19 @@ const TABS = [
   { id: "edit", label: "Edit" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+
+/** The bottom sheet's exit: short, accelerating away (MOTION-POLISH-01). */
+const SHEET_EXIT_MS = 140;
+const SHEET_EXIT_EASE = "cubic-bezier(0.4, 0, 1, 1)";
+
+/** True when the dialog shows as a bottom sheet (below sm) and motion is allowed. */
+function sheetExitPlays(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return (
+    window.matchMedia("(max-width: 639.98px)").matches &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 /**
  * A Habit's detail screen: a dialog with one tab per view of the Habit
@@ -47,17 +60,58 @@ export function HabitDetail({
   const ids = useId();
   const [tab, setTab] = useState<TabId>("calendar");
   const [editDirty, setEditDirty] = useState(false);
-  const onClose = () => {
-    if (confirmDiscard(tab === "edit" && editDirty)) close();
+  // A bottom sheet slides away before it unmounts; the desktop modal closes at once.
+  const [closing, setClosing] = useState(false);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (exitTimer.current !== null) clearTimeout(exitTimer.current);
+    },
+    []
+  );
+  const dismiss = () => {
+    if (exitTimer.current !== null) return;
+    if (!sheetExitPlays()) {
+      close();
+      return;
+    }
+    setClosing(true);
+    exitTimer.current = setTimeout(close, SHEET_EXIT_MS);
   };
-  const selectTab = (next: TabId) => {
-    if (next === tab || !confirmDiscard(tab === "edit" && editDirty)) return;
+  const onClose = () => {
+    if (confirmDiscard(tab === "edit" && editDirty)) dismiss();
+  };
+  /** Switches tab (asking first over unsaved edits); false when it stayed. */
+  const selectTab = (next: TabId): boolean => {
+    if (next === tab) return true;
+    if (!confirmDiscard(tab === "edit" && editDirty)) return false;
     setEditDirty(false);
     setTab(next);
+    return true;
   };
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const pressOnBackdrop = useRef(false);
   const { dialogRef, onKeyDown } = useModalDialog<HTMLDivElement>({ onClose, initialFocusRef: closeRef });
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+
+  /** Arrow keys, Home and End move between the tabs (roving tabindex), as in the Guide. */
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const count = TABS.length;
+    const target =
+      e.key === "ArrowRight"
+        ? TABS[(index + 1) % count]
+        : e.key === "ArrowLeft"
+        ? TABS[(index - 1 + count) % count]
+        : e.key === "Home"
+        ? TABS[0]
+        : e.key === "End"
+        ? TABS[count - 1]
+        : null;
+    if (!target) return;
+    e.preventDefault();
+    if (selectTab(target.id)) tabRefs.current[target.id]?.focus();
+  };
+  const exitTransition = `opacity ${SHEET_EXIT_MS}ms ${SHEET_EXIT_EASE}, transform ${SHEET_EXIT_MS}ms ${SHEET_EXIT_EASE}`;
 
   // Portalled to <body>: a Habit card is a size container, which would trap a fixed overlay.
   return createPortal(
@@ -69,7 +123,8 @@ export function HabitDetail({
         if (e.target === e.currentTarget && pressOnBackdrop.current) onClose();
         pressOnBackdrop.current = false;
       }}
-      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-start sm:p-4 sm:pt-[8vh]"
+      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-scrim backdrop-blur-sm sm:items-start sm:p-4 sm:pt-[8vh]"
+      style={closing ? { opacity: 0, pointerEvents: "none", transition: exitTransition } : undefined}
     >
       <div
         ref={dialogRef}
@@ -77,9 +132,12 @@ export function HabitDetail({
         aria-modal="true"
         aria-labelledby={`${ids}-title`}
         onKeyDown={onKeyDown}
-        className="hunt-panel-enter max-h-[100dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-white/[0.1] bg-surface px-3 pb-5 pt-3 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:px-5"
+        // As a bottom sheet it keeps one height for every tab (the body scrolls inside),
+        // so switching Calendar / Statistics / Edit never jumps the title and tabs.
+        className="hunt-panel-enter flex h-[min(92dvh,44rem)] w-full max-w-md flex-col rounded-t-2xl border border-white/[0.1] bg-surface shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+        style={closing ? { transform: "translateY(12px)", transition: exitTransition } : undefined}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 px-3 pt-3 sm:px-5">
           <h2
             id={`${ids}-title`}
             className="min-w-0 break-words pt-1.5 text-base font-semibold leading-snug text-white [overflow-wrap:anywhere]"
@@ -97,16 +155,21 @@ export function HabitDetail({
           </button>
         </div>
 
-        <div role="tablist" aria-label="Habit views" className="mt-2 flex gap-2 border-b border-white/[0.08]">
-          {TABS.map((t) => (
+        <div role="tablist" aria-label="Habit views" className="mx-3 mt-2 flex shrink-0 gap-2 border-b border-white/[0.08] sm:mx-5">
+          {TABS.map((t, index) => (
             <button
               key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
               id={`${ids}-tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
               aria-controls={`${ids}-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
               onClick={() => selectTab(t.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
               className={`-mb-px min-h-9 border-b-2 px-3 text-sm transition-[color,border-color,opacity] duration-150 ease-out active:opacity-80 coarse:min-h-11 ${
                 tab === t.id ? "border-accent text-white" : "border-transparent text-hud-muted hover:text-white"
               }`}
@@ -116,6 +179,7 @@ export function HabitDetail({
           ))}
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5 sm:px-5">
         {tab === "calendar" && (
           <div id={`${ids}-panel-calendar`} role="tabpanel" aria-labelledby={`${ids}-tab-calendar`} className="pt-4">
             <HabitCalendar
@@ -141,9 +205,10 @@ export function HabitDetail({
         )}
         {tab === "edit" && (
           <div id={`${ids}-panel-edit`} role="tabpanel" aria-labelledby={`${ids}-tab-edit`} className="pt-4">
-            <HabitEditForm habit={habit} todayKey={todayKey} quests={quests} onDirtyChange={setEditDirty} onSaved={close} onCancel={close} />
+            <HabitEditForm habit={habit} todayKey={todayKey} quests={quests} onDirtyChange={setEditDirty} onSaved={dismiss} onCancel={dismiss} />
           </div>
         )}
+        </div>
       </div>
     </div>,
     document.body

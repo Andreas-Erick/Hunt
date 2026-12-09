@@ -224,8 +224,8 @@
 
     /* FAB clearance: the last row ends 8 px above the FAB's top edge in every layout
        (--fab-clear = FAB bottom + FAB height + 8 px - .screen-body's bottom padding). While toasts are
-       up the FAB lifts by the real toast-stack height (--toast-stack, set in syncToastBodyClass), and
-       the page gains the same extra room so the last row can still scroll clear of it. */
+       up the page gains the real toast-stack height (--toast-stack, set in syncToastBodyClass) as extra
+       room so the last row can still scroll clear of them. The FAB never moves: toasts sit above it. */
     body {
       --fab-clear: 120px; /* phone portrait: FAB 84 + 52, screen-body 24 */
       padding-bottom: calc(var(--fab-clear) + var(--toast-lift, 0px) + var(--safe-bottom));
@@ -389,14 +389,18 @@
 
     /* Header sync chip: calm states. Offline is a normal mode of an offline-first app, not an error. */
     #syncChipBtn {
-      /* stable width: "Synced · now" <-> "Syncing…" must not shift the header on every tap */
-      min-width: 108px;
+      /* stable width: "Synced · now" <-> "Syncing…" must not shift the header on every tap. The dot is
+         pinned at the start and the label fills a fixed slot after it, so neither moves as the text changes. */
+      min-width: 116px;
       max-width: 172px;
-      justify-content: center;
+      justify-content: flex-start;
+      font-variant-numeric: tabular-nums;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
     #headerSyncText {
+      flex: 1 1 auto;
       min-width: 0;
+      text-align: left;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -426,6 +430,26 @@
       display: flex;
       gap: 8px;
       flex-shrink: 0;
+    }
+    /* Review header: the middle chip fits its longest label ("Last 7 days"), so ‹ never moves between
+       periods, and the heading stays on one line (never wraps and pushes the page down). */
+    .review-step-current {
+      min-width: 86px;
+    }
+    .review-hero-head {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .review-hero-head .hero-eyebrow,
+    .review-hero-head .hero-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 420px) {
+      .review-hero-head .hero-title {
+        font-size: clamp(20px, 5vw + 2px, 23px);
+      }
     }
 
     .icon-circle-btn {
@@ -476,9 +500,10 @@
     .dot-indicator.attention {
       background: var(--amber);
     }
+    /* opacity only: the dot keeps one box size in every sync state */
     @keyframes syncPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.78); }
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
     }
 
     /* Main Content Container */
@@ -659,6 +684,11 @@
       cursor: pointer;
       overflow-wrap: anywhere; /* a long unbroken title wraps instead of widening the card */
       text-wrap: balance;
+      display: -webkit-box; /* at most four lines: a very long title never pushes the actions away */
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+      overflow: hidden;
     }
 
     .spotlight-notes:has(+ .spotlight-logged) {
@@ -1064,9 +1094,6 @@
       cursor: pointer;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
     }
-    body.has-toast .fab-add {
-      transform: translate3d(0, calc(-1 * var(--toast-stack, 48px)), 0);
-    }
 
     /* Bottom Navigation Bar (5 Primary Destinations) */
     .bottom-nav-bar {
@@ -1160,9 +1187,13 @@
       overscroll-behavior: contain;
       box-shadow: 0 -12px 48px -12px rgb(var(--c-black) / 0.78);
     }
-    body.sheet-typing .bottom-sheet {
-      max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
-      max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+    /* Phones only, and only while the on-screen keyboard is actually up (updateKeyboardClass /
+       __huntSetIme): a focus with no keyboard must not shrink the sheet. Tablets top-anchor it. */
+    @media (max-width: 767.98px) {
+      body.sheet-typing.keyboard-open .bottom-sheet {
+        max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+        max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+      }
     }
     .quest-meta-grid {
       display: grid;
@@ -1235,6 +1266,8 @@
       font: inherit; font-size: 14px; cursor: pointer;
     }
     .habit-tab[aria-selected="true"] { color: var(--white); border-bottom-color: var(--cyan); }
+    /* one stable panel height: switching tabs or 5- vs 6-row months never resizes the bottom-anchored sheet */
+    .habit-panels { min-height: min(600px, 62dvh); }
     .habit-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .habit-cal-title { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--white); }
     .habit-cal-nav {
@@ -1251,7 +1284,7 @@
     .habit-cal-day {
       display: flex; align-items: center; justify-content: center; min-width: 0;
       height: var(--touch-min); border-radius: 10px; border: 1px solid transparent;
-      background: rgb(var(--c-ink) / 0.03); color: rgb(var(--p-muted) / 0.6);
+      background: rgb(var(--c-ink) / 0.03); color: var(--dim); /* >= 4.5:1 in both looks */
       font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; padding: 0;
     }
     button.habit-cal-day { cursor: pointer; transition: transform 150ms ease-out, opacity 150ms ease-out; }
@@ -1376,6 +1409,9 @@
     .reminder-notice[hidden] {
       display: none;
     }
+    .reminder-notice.idle {
+      visibility: hidden; /* no reminder set: the row stays reserved */
+    }
     .reminder-notice-text {
       flex: 1 1 auto;
       min-width: 0;
@@ -1469,6 +1505,8 @@
       gap: 2px;
       min-width: 0;
     }
+    /* delete stands apart from the move buttons, so a slip on ↓ never removes an item */
+    .checklist-delete { margin-left: 10px; }
     /* wide enough for up/down/delete inline: the "⋯" toggle is not needed */
     .checklist-more-btn { display: none; }
     @media (max-width: 420px) {
@@ -2173,12 +2211,13 @@
       cursor: pointer;
     }
 
-    /* Toasts: sleek compact floating capsules anchored just above the bottom tab bar */
+    /* Toasts: compact floating capsules anchored permanently above the FAB (its bottom + height + 8 px),
+       so a toast never pushes the FAB around. */
     .toast-host {
       position: fixed;
       left: calc(12px + var(--safe-left));
       right: calc(12px + var(--safe-right));
-      bottom: calc(78px + var(--safe-bottom));
+      bottom: calc(144px + var(--safe-bottom));
       z-index: 70;
       display: flex;
       flex-direction: column;
@@ -2431,10 +2470,19 @@
       line-height: 1.45;
       text-align: center;
       margin-top: 10px;
+      min-height: 1.45em; /* the line is reserved even when empty, so a result never pushes the sheet */
       color: var(--muted);
     }
-    .sync-result:empty {
-      display: none;
+    .sync-details-link {
+      margin-top: 2px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--cyan);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
     }
     .sync-result .ok { color: var(--emerald); }
     .sync-result .warn { color: var(--amber); }
@@ -2588,7 +2636,7 @@
         padding: 0 16px;
       }
       .toast-host {
-        bottom: calc(60px + var(--safe-bottom));
+        bottom: calc(62px + var(--touch-min) + 8px + var(--safe-bottom)); /* above the FAB */
       }
       .focus-stage,
       .focus-idle-stage {
@@ -3200,10 +3248,6 @@
         max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
         max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
       }
-      body.sheet-typing .bottom-sheet {
-        max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap)));
-        max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap)));
-      }
       .bottom-sheet {
         max-width: 640px;
         border-radius: 24px;
@@ -3405,7 +3449,10 @@
       .queue-item-card.completed.just-completed .task-check-ring.done polyline {
         animation: none !important;
       }
-      /* transitions too (e.g. the FAB's 48 px slide above a toast), as on desktop */
+      .bottom-sheet.entering {
+        will-change: auto; /* no glide, so no compositor layer */
+      }
+      /* transitions too, as on desktop */
       *,
       *::before,
       *::after {
@@ -6276,8 +6323,13 @@ var HuntCore = (() => {
       const notice = document.getElementById("taskReminderNotice");
       if (!notice) return;
       const clear = document.getElementById("taskReminderClear");
-      const problem = clear && !clear.hidden ? reminderPermissionProblem() : "";
+      // laid out while the grants have a problem; only shown while a reminder is set (no shift on pick/clear)
+      const problem = reminderPermissionProblem();
+      const idle = !(clear && !clear.hidden);
       notice.hidden = !problem;
+      notice.classList.toggle("idle", idle);
+      if (idle) notice.setAttribute("aria-hidden", "true");
+      else notice.removeAttribute("aria-hidden");
       const text = notice.querySelector(".reminder-notice-text");
       if (text) text.textContent = problem;
     }
@@ -7180,8 +7232,8 @@ var HuntCore = (() => {
     }
 
     // Everything the chip (and the Focus-view indicator) shows, derived from scheduler + device meta.
-    // compact: shorter offline label while the live timer pill shares the header (360 px screens).
-    function syncChipModel(compact) {
+    // Every label is short enough for the header beside the live timer pill (360 px screens).
+    function syncChipModel() {
       const phase = getSyncPhase();
       const pending = pendingChangeCount();
       let label;
@@ -7190,7 +7242,7 @@ var HuntCore = (() => {
       // "pending" (e.g. the 5 s Undo hold after a delete): nothing is being sent yet, so keep the last label
       else if (phase === "ok" || phase === "pending") label = syncMeta.lastOkAt ? "Synced · " + relativeShort(syncMeta.lastOkAt) : "Synced";
       else if (phase === "attention") label = "Check sync";
-      else if (pending) label = compact ? pending + " unsynced" : "Offline · " + pending + " unsynced";
+      else if (pending) label = pending + " unsynced"; // one short label: the chip keeps its width
       else label = "On phone";
       const dot = { connecting: "connecting", syncing: "syncing", pending: "online", ok: "online", attention: "attention" }[phase] || "offline";
       return { phase, label, dot, pending };
@@ -7231,18 +7283,16 @@ var HuntCore = (() => {
     // Renders the header chip, the Focus-view indicator and an open sync sheet from sync meta.
     // Touches the DOM only where something visibly changed (idle syncs cause zero mutations).
     function updateSyncIndicator() {
-      const pill = document.getElementById("activeHeaderPill");
-      const compact = !!(pill && pill.firstElementChild);
-      paintSyncIndicator("headerSyncDot", "headerSyncText", "syncChipBtn", syncChipModel(compact));
+      paintSyncIndicator("headerSyncDot", "headerSyncText", "syncChipBtn", syncChipModel());
       if (document.getElementById("focusSyncText")) {
-        paintSyncIndicator("focusSyncDot", "focusSyncText", "focusSyncBtn", syncChipModel(false));
+        paintSyncIndicator("focusSyncDot", "focusSyncText", "focusSyncBtn", syncChipModel());
       }
       if (isSyncSheetOpen()) refreshSyncSheet();
     }
 
     // Markup for the Focus view's indicator (rendered with the view, then kept current in place).
     function focusSyncIndicatorHtml() {
-      const m = syncChipModel(false);
+      const m = syncChipModel();
       return `<button class="focus-sync-btn" id="focusSyncBtn" data-phase="${m.phase}" onclick="openSyncSheet()" aria-label="Sync status: ${escapeHtml(m.label)}. Open sync settings">
           <span id="focusSyncDot" class="dot-indicator ${m.dot}" data-phase="${m.phase}"></span><span id="focusSyncText">${escapeHtml(m.label)}</span>
         </button>`;
@@ -7649,7 +7699,7 @@ var HuntCore = (() => {
       if (!body) return;
       body.classList.toggle("has-toast", toasts.length > 0);
       if (toasts.length) {
-        // the FAB lifts by the live stack (1 or more toasts, 8 px apart) plus an 8 px gap
+        // the page's bottom room grows by the live stack (1 or more toasts, 8 px apart) plus an 8 px gap
         const stack = toasts.reduce((h, t) => h + (t.el.offsetHeight || 40), 0) + 8 * (toasts.length - 1);
         body.style.setProperty("--toast-stack", (stack + 8) + "px");
       }
@@ -8583,12 +8633,21 @@ var HuntCore = (() => {
           : null;
       }
       lockBackgroundScroll();
+      // Re-rendering the same open sheet (a tab, day or month change) keeps its scroll position.
+      const prevSheet = wasOpen && sc.dataset.sheet === kind ? sc.querySelector(".bottom-sheet") : null;
+      const keepScroll = prevSheet ? prevSheet.scrollTop : 0;
       sc.dataset.sheet = kind;
       sc.style.display = "flex";
       sc.innerHTML = `<div class="sheet-kb-lift"><div class="bottom-sheet${wasOpen ? "" : " entering"}" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">${innerHtml}</div></div>`;
+      if (keepScroll) {
+        const nextSheet = sc.querySelector(".bottom-sheet");
+        if (nextSheet) nextSheet.scrollTop = keepScroll;
+      }
       const sheetEl = sc.querySelector(".bottom-sheet.entering");
       if (sheetEl) {
-        sheetEl.addEventListener("animationend", () => sheetEl.classList.remove("entering"), { once: true });
+        // Reduced motion: no animation runs, so animationend never fires; drop the layer hint now.
+        if (prefersReducedMotionMobile()) sheetEl.classList.remove("entering");
+        else sheetEl.addEventListener("animationend", () => sheetEl.classList.remove("entering"), { once: true });
       }
       ["topHeader", "apkPairBannerHost", "mainContainer", "fabBtn", "bottomNav"].forEach(id => {
         const bgEl = document.getElementById(id);
@@ -8898,7 +8957,7 @@ var HuntCore = (() => {
             <button class="checklist-icon-btn checklist-more-btn" aria-label="More for ${text}" aria-expanded="${open ? "true" : "false"}" onclick="toggleChecklistRowTools(this, ${jsArg(it.id)})">${SVG_MORE}</button>
             <button class="checklist-icon-btn checklist-tool" aria-label="Move ${text} up" ${i === 0 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i - 1)})">↑</button>
             <button class="checklist-icon-btn checklist-tool" aria-label="Move ${text} down" ${i === items.length - 1 ? "disabled" : ""} onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'move', ${jsArg(it.id)}, ${jsArg(i + 1)})">↓</button>
-            <button class="checklist-icon-btn checklist-tool" aria-label="Delete ${text}" onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'remove', ${jsArg(it.id)})">✕</button>
+            <button class="checklist-icon-btn checklist-tool checklist-delete" aria-label="Delete ${text}" onclick="editChecklistRow(${jsArg(owner)}, ${jsArg(ownerId)}, 'remove', ${jsArg(it.id)})">✕</button>
           </div>`;
       }).join("");
     }
@@ -9131,7 +9190,10 @@ var HuntCore = (() => {
       const tomorrowKey = dayKeyOffset(1);
       const dayKey = task.scheduledDate || todayKey;
       const otherDay = dayKey !== todayKey && dayKey !== tomorrowKey;
-      const reminderProblem = task.scheduledDate && !task.habitId && isReminderTime(task.reminderTime) ? reminderPermissionProblem() : "";
+      // The notice's row is laid out whenever the grants have a problem; with no reminder set it is only
+      // hidden (visibility), so picking a time never pushes the footer down.
+      const reminderProblem = task.scheduledDate && !task.habitId ? reminderPermissionProblem() : "";
+      const reminderNoticeIdle = !isReminderTime(task.reminderTime);
 
       showSheet("task:" + task.id, `
           ${sheetHeaderHtml("Edit Task")}
@@ -9173,7 +9235,7 @@ var HuntCore = (() => {
             <input type="time" class="sheet-input" aria-label="Reminder time" value="${escapeHtml(isReminderTime(task.reminderTime) ? task.reminderTime : "")}" onchange="setTaskReminder(${jsArg(task.id)}, this.value)" />
             <button id="taskReminderClear" class="text-action" aria-label="Clear reminder" ${isReminderTime(task.reminderTime) ? "" : "hidden"} onclick="setTaskReminder(${jsArg(task.id)}, '')">Clear</button>
           </div>
-          <div id="taskReminderNotice" class="reminder-notice" role="status" ${reminderProblem ? "" : "hidden"}>
+          <div id="taskReminderNotice" class="reminder-notice${reminderNoticeIdle ? " idle" : ""}" role="status" ${reminderProblem ? "" : "hidden"} ${reminderNoticeIdle ? `aria-hidden="true"` : ""}>
             <span class="reminder-notice-text">${escapeHtml(reminderProblem)}</span>
             <button class="text-action" onclick="allowReminders()">Allow</button>
           </div>` : ""}
@@ -9729,9 +9791,10 @@ var HuntCore = (() => {
         detail = info.detail;
         if (phase === "offline") detail += " Your tasks and focus sessions are saved on this phone and merge automatically when you reconnect.";
       }
-      const healthy = isSyncHealthy(phase);
+      // A sync round with a reachable laptop is still healthy: no "Last synced" line flashes in and out.
+      const healthy = isSyncHealthy(phase) || (phase === "syncing" && isLaptopReachable);
       // One headline says it all when things are fine: "Synced with your laptop · just now".
-      if (healthy && syncMeta.lastOkAt) headline += " · " + relativeLong(syncMeta.lastOkAt);
+      if (isSyncHealthy(phase) && syncMeta.lastOkAt) headline += " · " + relativeLong(syncMeta.lastOkAt);
       const lines = [];
       if (!healthy) {
         lines.push(syncMeta.lastOkAt
@@ -9753,7 +9816,11 @@ var HuntCore = (() => {
         if (tried.length) lines.push(`<span class="sub">Tried ${shortList(tried)}</span>`);
         if (notTried.length) lines.push(`<span class="sub">Not tried: ${shortList(notTried)}</span>`);
       }
-      if (phase === "offline" || phase === "attention") lines.push(`<span class="sub" id="syncNextTry"></span>`);
+      if (phase === "offline" || phase === "attention") {
+        lines.push(`<span class="sub" id="syncNextTry"></span>`);
+        // details never spring open under the user's hands; this opens them on request
+        lines.push(`<button type="button" class="sync-details-link hit-target pressable" onclick="openSyncDetailsFromCard()">Check connection details ›</button>`);
+      }
       const pending = model.pending;
       if (pending) lines.push(`${pending} change${pending === 1 ? "" : "s"} on this phone waiting to sync`);
       else if (syncMeta.lastOkAt && phase !== "connecting") lines.push(`<span class="sub">Everything on this phone is on your laptop too.</span>`);
@@ -9799,6 +9866,15 @@ var HuntCore = (() => {
       if (!body) return;
       playClickSound();
       setSyncDetailsOpen(body.hidden);
+    }
+
+    function openSyncDetailsFromCard() {
+      playClickSound();
+      setSyncDetailsOpen(true);
+      const toggle = document.getElementById("syncDetailsToggle");
+      if (toggle && typeof toggle.scrollIntoView === "function") {
+        toggle.scrollIntoView({ block: "start", behavior: prefersReducedMotionMobile() ? "auto" : "smooth" });
+      }
     }
 
     // Native reports routes it never started as "skipped_*" (skipped_no_vpn: Tailscale address while
@@ -9847,7 +9923,7 @@ var HuntCore = (() => {
     // Updates the open sync sheet in place (no re-open, no slide-up, the URL field keeps its text/caret).
     function refreshSyncSheet() {
       if (!isSyncSheetOpen()) return;
-      const model = syncChipModel(false);
+      const model = syncChipModel();
       const dot = document.getElementById("syncSheetDot");
       if (dot && dot.className !== "dot-indicator " + model.dot) dot.className = "dot-indicator " + model.dot;
       const card = document.getElementById("syncStatusCard");
@@ -9856,10 +9932,10 @@ var HuntCore = (() => {
       setTextIfChanged(document.getElementById("syncNextTry"), nextTryText());
       setHtmlIfChanged(document.getElementById("syncDetailLines"), syncDetailLinesHtml(model));
       setHtmlIfChanged(document.getElementById("syncRoutePills"), routePillsHtml());
-      // Details open by themselves when sync stops being healthy (and on a first open in that state);
-      // they never close under the user's hands.
+      // Details open by themselves only on a first open in an unhealthy state; while the sheet is open
+      // they never open or close under the user's hands (the status card links to them instead).
       const healthyNow = isSyncHealthy(model.phase) || model.phase === "syncing" || (model.phase === "connecting" && !!getLaptopBaseUrl());
-      if (!healthyNow && syncSheetUi.wasHealthy !== false) setSyncDetailsOpen(true);
+      if (!healthyNow && syncSheetUi.wasHealthy === null) setSyncDetailsOpen(true);
       syncSheetUi.wasHealthy = healthyNow;
       const input = document.getElementById("modalLaptopUrl");
       const url = getLaptopBaseUrl();
@@ -9988,7 +10064,7 @@ var HuntCore = (() => {
             return `<button class="sheet-pill weekday-pill ${on ? "selected" : ""}" aria-label="${d.name}" aria-pressed="${on}" onclick="toggleHabitWeekday(${jsArg(d.day)})">${d.label}</button>`;
           }).join("")}
         </div>
-        ${chosen.length ? "" : `<div style="margin:-8px 0 16px;font-size:12px;color:var(--dim);">Pick at least one day</div>`}` : "";
+        <div style="margin:-8px 0 16px;font-size:12px;color:var(--dim);${chosen.length ? "visibility:hidden;" : ""}"${chosen.length ? ` aria-hidden="true"` : ""}>Pick at least one day</div>` : "";
       const times = habitFrequencyDraft.type === "perWeek" ? habitFrequencyDraft.times : null;
       const timesRow = times !== null ? `
         <div class="sheet-pill-group" role="group" aria-label="Times per Habit Week">
@@ -10733,7 +10809,7 @@ var HuntCore = (() => {
       showSheet("habitDetail:" + h.id, `
           ${sheetHeaderHtml(escapeHtml(h.title))}
           <div class="habit-tabs" role="tablist" aria-label="Habit views">${tabs}</div>
-          ${statistics}${edit}
+          <div class="habit-panels">${statistics}${edit}
           ${habitDetail.tab !== "calendar" ? "" : `<div id="habitPanel-calendar" role="tabpanel" aria-labelledby="habitTab-calendar" style="--habit-hex:${hex};">
             <div class="habit-cal-head">
               <button class="habit-cal-nav pressable" aria-label="Previous month" ${month.prevMonthKey ? "" : "disabled"} onclick="shiftHabitDetailMonth(${jsArg(month.prevMonthKey || "")})">‹</button>
@@ -10746,7 +10822,7 @@ var HuntCore = (() => {
             <div class="habit-cal-daybox${isCount ? " count" : ""}">${dayBox}</div>
             <div class="sheet-label" style="margin-top:14px;">Notes</div>
             <div style="font-size:14px;color:var(--text-2);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;">${h.notes ? escapeHtml(h.notes) : `<span style="color:var(--muted);">No notes.</span>`}</div>
-          </div>`}
+          </div>`}</div>
       `);
     }
 
@@ -12178,7 +12254,7 @@ ${planStepsHtml}
 
               <div class="focus-footer">
                 ${focusSyncIndicatorHtml()}
-                ${af.isRunning ? `<span aria-hidden="true">·</span><span>Screen stays awake</span>` : ""}
+                <span aria-hidden="true"${af.isRunning ? "" : ` style="visibility:hidden;"`}>·</span><span${af.isRunning ? "" : ` aria-hidden="true" style="visibility:hidden;"`}>Screen stays awake</span>
               </div>
             </div>
           `;
@@ -12767,9 +12843,9 @@ ${planStepsHtml}
                 `).join("")}
               </div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;">
-              <span data-hm-readout>${inspectedCell ? `${escapeHtml(inspectedCell.shortLbl)} · ${formatTelemetryDuration(inspectedCell.sec, "0.0h")} · ${inspectedCell.tasks} ${inspectedCell.tasks === 1 ? "task" : "tasks"}` : "Tap a day to inspect"}</span>
-              <span style="display:inline-flex;align-items:center;gap:3px;color:var(--dim);font-size:12px;">
+            <div style="display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;">
+              <span data-hm-readout style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${inspectedCell ? `${escapeHtml(inspectedCell.shortLbl)} · ${formatTelemetryDuration(inspectedCell.sec, "0.0h")} · ${inspectedCell.tasks} ${inspectedCell.tasks === 1 ? "task" : "tasks"}` : "Tap a day to inspect"}</span>
+              <span style="display:inline-flex;flex-shrink:0;align-items:center;gap:3px;color:var(--dim);font-size:12px;">
                 Less
                 ${hmLevelBg.map(bg => `<span style="width:8px;height:8px;border-radius:2px;background:${bg};"></span>`).join("")}
                 More
@@ -12780,13 +12856,13 @@ ${planStepsHtml}
 
         container.innerHTML = `
           <div class="hero-bar">
-            <div>
+            <div class="review-hero-head">
               <div class="hero-eyebrow">${escapeHtml(win.rangeLabel)}</div>
               <h1 class="hero-title">${escapeHtml(win.heading)}</h1>
             </div>
             <div class="step-chip-row">
               <button class="sync-chip step-chip" aria-label="${escapeHtml(win.prevLabel)}" onclick="reviewWeekOffset--;reviewSessionLimit=REVIEW_SESSION_PAGE;renderApp();">‹</button>
-              <button class="sync-chip step-chip" onclick="reviewWeekOffset=0;reviewSessionLimit=REVIEW_SESSION_PAGE;renderApp();" ${safeOffset === 0 ? "disabled" : ""}>${escapeHtml(win.currentLabel)}</button>
+              <button class="sync-chip step-chip review-step-current" onclick="reviewWeekOffset=0;reviewSessionLimit=REVIEW_SESSION_PAGE;renderApp();" ${safeOffset === 0 ? "disabled" : ""}>${escapeHtml(win.currentLabel)}</button>
               <button class="sync-chip step-chip" aria-label="${escapeHtml(win.nextLabel)}" onclick="if(reviewWeekOffset<0){reviewWeekOffset++;reviewSessionLimit=REVIEW_SESSION_PAGE;renderApp();}" ${safeOffset < 0 ? "" : "disabled"}>›</button>
             </div>
           </div>

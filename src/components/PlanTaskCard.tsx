@@ -14,6 +14,13 @@ import { useIsAvoidDay } from "./AvoidHabitControls";
 import { TaskTitleField } from "./TaskTitleField";
 
 const PRESSABLE = "transition-colors duration-150 ease-out active:opacity-80";
+/**
+ * One box for the title and its rename field: same border width, padding and
+ * line, pulled out by the border + padding so the text stays aligned with the
+ * Quest label. Renaming only colours the border; nothing moves.
+ */
+const TITLE_BOX =
+  "-mx-[7px] w-[calc(100%+14px)] min-w-0 rounded-md border px-1.5 py-0.5 text-sm font-medium leading-snug coarse:min-h-11";
 const MOVE_BUTTON = `flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs text-hud-muted hover:text-white ${PRESSABLE}`;
 
 /**
@@ -84,13 +91,14 @@ export function PlanTaskCard({
 
       {renaming ? (
         <TaskTitleField
+          multiline
           taskId={task.id}
           title={task.title}
           autoFocus
           aria-label={`Rename ${task.title}`}
           onBlur={() => setRenaming(false)}
           onDone={() => setRenaming(false)}
-          className="w-full min-w-0 cursor-text rounded-md border border-accent/60 bg-black/40 px-1.5 py-0.5 text-sm font-medium text-white focus:outline-none coarse:min-h-11"
+          className={`${TITLE_BOX} cursor-text border-accent/60 bg-black/40 text-white focus:outline-none`}
         />
       ) : (
         <button
@@ -100,7 +108,7 @@ export function PlanTaskCard({
           onClick={() => setRenaming(true)}
           title="Rename"
           aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-          className={`block w-full cursor-text break-words [text-wrap:pretty] text-left text-sm font-medium leading-snug text-white hover:text-accent ${PRESSABLE}`}
+          className={`${TITLE_BOX} flex cursor-text items-center break-words border-transparent [text-wrap:pretty] text-left text-white hover:text-accent ${PRESSABLE}`}
         >
           {task.title}
         </button>

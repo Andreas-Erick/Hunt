@@ -39,7 +39,7 @@ function DemoPhoneSheetContent({ onClose }: { onClose: () => void }) {
         pressOnBackdropRef.current = false;
         if (onBackdrop) onClose();
       }}
-      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 p-3 sm:p-4 backdrop-blur-sm outline-none sm:items-center"
+      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-scrim p-3 sm:p-4 backdrop-blur-sm outline-none sm:items-center"
     >
       <div className="hunt-panel-enter relative my-auto w-full max-w-md rounded-2xl border border-white/[0.1] bg-surface p-4 sm:p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">

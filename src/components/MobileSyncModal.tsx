@@ -23,6 +23,7 @@ import { toLocalDateKey } from "@/lib/dateUtils";
 import { APP_VERSION } from "@/lib/version";
 import { formatAgo, usePhoneLink, useServerLink } from "./SyncStatus";
 import { useModalDialog } from "./useModalDialog";
+import { StableSlot } from "./StableSlot";
 
 interface MobileSyncModalProps {
   isOpen: boolean;
@@ -385,7 +386,7 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
         pressOnBackdropRef.current = false;
         if (onBackdrop) onClose();
       }}
-      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 p-3 sm:p-4 backdrop-blur-sm outline-none sm:items-center"
+      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-scrim p-3 sm:p-4 backdrop-blur-sm outline-none sm:items-center"
     >
       <div className="hunt-panel-enter relative my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.1] bg-surface p-4 sm:p-8 shadow-2xl">
         {/* Top Modal Header */}
@@ -583,17 +584,11 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
                 title={token ? "Copy the pairing link" : "Copy the address"}
                 className="flex min-h-8 coarse:min-h-11 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-neutral-300 hover:text-white transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
               >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-success" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copy</span>
-                  </>
-                )}
+                {/* Both labels share one cell: the button never changes width. */}
+                <StableSlot active={copied ? "copied" : "copy"} states={{
+                  copy: <span className="flex items-center gap-1"><Copy className="h-3.5 w-3.5" /><span>Copy</span></span>,
+                  copied: <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-success" /><span>Copied</span></span>,
+                }} />
               </button>
             </div>
 
@@ -632,9 +627,10 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
           <span
             role="status"
             aria-live="polite"
-            className={
+            // Wraps in its own column, so a long message never pushes the buttons to a new row.
+            className={`min-w-0 flex-1 basis-64 break-words ${
               status?.tone === "error" ? "text-hud-amber" : "text-hud-muted"
-            }
+            }`}
           >
             {status?.text ?? "Away from your Wi-Fi? Move your data with a snapshot file."}
           </span>
@@ -647,17 +643,10 @@ function MobileSyncModalContent({ onClose }: { onClose: () => void }) {
               aria-busy={exporting}
               className="flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-neutral-300 hover:bg-white/[0.08] hover:text-white disabled:cursor-wait disabled:opacity-60 transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.98]"
             >
-              {exported ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-success" />
-                  <span>Saved</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Export snapshot</span>
-                </>
-              )}
+              <StableSlot active={exported ? "saved" : "export"} states={{
+                export: <span className="flex items-center gap-1.5"><Download className="h-3.5 w-3.5" /><span>Export snapshot</span></span>,
+                saved: <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" /><span>Saved</span></span>,
+              }} />
             </button>
 
             <input

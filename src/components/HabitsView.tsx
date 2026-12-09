@@ -256,8 +256,12 @@ export function HabitsView() {
           </p>
         </div>
 
-        {habits !== undefined && current.length > 0 && (
-          <div className="flex items-baseline gap-2 tabular-nums">
+        {/* Its line is held (hidden) while the Habits load, so the tally arriving moves nothing. */}
+        {(habits === undefined || current.length > 0) && (
+          <div
+            className={`flex items-baseline gap-2 tabular-nums ${habits === undefined ? "invisible" : ""}`}
+            aria-hidden={habits === undefined ? true : undefined}
+          >
             <span className="display-figure text-2xl font-medium tracking-tight text-white">
               <RollingNumber value={`${todayTally.done} / ${todayTally.asked}`} />
             </span>
@@ -290,7 +294,7 @@ export function HabitsView() {
             setComposerFocused(false);
           }
         }}
-        className="mb-8 rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-2 transition-colors focus-within:border-white/40"
+        className="relative mb-8 rounded-xl border border-white/[0.1] bg-surface/60 px-4 py-2 transition-colors focus-within:border-white/40"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
@@ -313,14 +317,18 @@ export function HabitsView() {
           </button>
         </div>
 
-        {atHabitCap && (
+        <HeightReveal show={atHabitCap}>
           <p role="status" className="mt-2 text-xs text-warning">
             Hunt syncs up to {MAX_SYNC_HABITS} Habits. Delete one, ended ones included, to add another.
           </p>
-        )}
+        </HeightReveal>
 
+        {/* The options float over the list under the title row, like a menu: typing a
+            habit never pushes the habit cards down (CODING_STANDARDS: Layout shifts). */}
+        <div className="absolute inset-x-0 top-full z-20 mt-1.5">
         <HeightReveal show={composerOpen}>
-          <div className="mt-2 border-t border-white/[0.05] pt-2">
+          <div data-testid="habit-composer-options" className="rounded-xl border border-white/[0.12] bg-raised px-4 pb-3 pt-1 shadow-2xl">
+          <div className="pt-1">
             <input
               type="text"
               maxLength={MAX_LONG_TEXT_LENGTH}
@@ -349,7 +357,9 @@ export function HabitsView() {
             otherSelected={otherSelected}
             onSelect={chooseQuest}
           />
+          </div>
         </HeightReveal>
+        </div>
       </form>
 
       {/* Habits List */}
@@ -403,7 +413,7 @@ export function HabitsView() {
                 key={habit.id}
                 data-testid="habit-row"
                 data-habit-id={habit.id}
-                className="cq-card group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.15]"
+                className="cq-card group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim transition-colors hover:border-white/[0.15]"
               >
                 <div
                   className={`absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r-full ${style.bg} ${

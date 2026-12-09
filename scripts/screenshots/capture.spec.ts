@@ -10,7 +10,7 @@ import { NOW, desktopView, openDesktop, openPhone, shooter } from "./harness";
  * screen and state, for reviewing a UI change, comes from `npm run screenshots:states`.
  */
 
-// HUNT_SHOTS_LOOK=dawn captures the Dawn look (ADR-0005); HUNT_SHOTS_OUT writes elsewhere
+// HUNT_SHOTS_LOOK=neon|dawn|journal captures that look (Ember otherwise, ADR-0005); HUNT_SHOTS_OUT writes elsewhere
 // (e.g. a scratch folder for review) instead of overwriting the README images.
 const OUT = process.env.HUNT_SHOTS_OUT ?? path.resolve(__dirname, "..", "..", "docs", "screenshots");
 const shoot = shooter(OUT);
@@ -27,7 +27,7 @@ test.describe("desktop", () => {
     await expect(page.getByText("15 minutes of vocabulary").first()).toBeVisible();
     await shoot(page, "desktop-habits");
     await desktopView(page, "Review");
-    await expect(page.locator('button[aria-haspopup="listbox"]')).toBeVisible();
+    await expect(page.locator('button[aria-haspopup="listbox"][aria-label^="Filter review scope"]')).toBeVisible();
     await shoot(page, "desktop-review");
   });
 

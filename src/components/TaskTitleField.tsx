@@ -15,6 +15,12 @@ interface TaskTitleFieldProps extends NativeInputProps {
   title: string;
   /** Called after Enter or Escape handed the field back (e.g. to close an inline editor). */
   onDone?: () => void;
+  /**
+   * Wraps like the title it replaces (a textarea that sizes to its text), so an inline
+   * rename of a two-line title keeps its lines instead of collapsing the card to one.
+   * Enter still saves; it never inserts a line break.
+   */
+  multiline?: boolean;
 }
 
 /**
@@ -23,7 +29,7 @@ interface TaskTitleFieldProps extends NativeInputProps {
  * title), so the field shows the stored one again. A title that changes
  * elsewhere (the phone, via sync) replaces the draft only while it is unedited.
  */
-export function TaskTitleField({ taskId, title, onDone, onBlur, onKeyDown, ...inputProps }: TaskTitleFieldProps) {
+export function TaskTitleField({ taskId, title, onDone, onBlur, onKeyDown, multiline = false, ...inputProps }: TaskTitleFieldProps) {
   const updateTask = useCommandStore((s) => s.updateTask);
   const [draft, setDraft] = useState(title);
   const dirtyRef = useRef(false);
@@ -43,21 +49,20 @@ export function TaskTitleField({ taskId, title, onDone, onBlur, onKeyDown, ...in
     void updateTask(taskId, { title: next });
   };
 
-  return (
-    <input
-      type="text"
-      {...inputProps}
-      value={draft}
-      maxLength={MAX_TASK_TITLE_LENGTH}
-      onChange={(e) => {
-        dirtyRef.current = true;
-        setDraft(e.target.value);
-      }}
-      onBlur={(e) => {
-        commit();
-        onBlur?.(e);
-      }}
-      onKeyDown={(e) => {
+  const shared = {
+    value: draft,
+    maxLength: MAX_TASK_TITLE_LENGTH,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      dirtyRef.current = true;
+      // A pasted line break never reaches the title.
+      setDraft(e.target.value.replace(/[\r\n]+/g, " "));
+    },
+    onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      commit();
+      // The caller's handlers are typed for the input; the textarea event has the same shape.
+      onBlur?.(e as React.FocusEvent<HTMLInputElement>);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         // Enter that confirms an IME composition is not a save.
         if (e.key === "Enter" && !e.nativeEvent.isComposing) {
           e.preventDefault();
@@ -71,8 +76,20 @@ export function TaskTitleField({ taskId, title, onDone, onBlur, onKeyDown, ...in
         } else if (e.key === "Escape") {
           onDone?.();
         }
-        onKeyDown?.(e);
-      }}
-    />
-  );
+        onKeyDown?.(e as React.KeyboardEvent<HTMLInputElement>);
+    },
+  };
+
+  if (multiline) {
+    const { className, ...rest } = inputProps;
+    return (
+      <textarea
+        {...(rest as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
+        {...shared}
+        rows={1}
+        className={`resize-none overflow-hidden [field-sizing:content] ${className ?? ""}`}
+      />
+    );
+  }
+  return <input type="text" {...inputProps} {...shared} />;
 }

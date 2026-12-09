@@ -41,7 +41,8 @@ export function CompletionToast() {
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
+            // Leaves faster than it arrives, and stops catching clicks as soon as it goes.
+            exit={{ opacity: 0, y: 8, pointerEvents: "none", transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-xl border border-success/30 bg-raised px-5 py-3.5 text-sm text-success shadow-2xl"
           >

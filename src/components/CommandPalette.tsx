@@ -3,6 +3,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  PanelLeft,
+  PanelTop,
   BookOpen,
   CalendarDays,
   ChartColumn,
@@ -14,11 +16,9 @@ import {
   Plus,
   Repeat,
   Search,
-  Sunrise,
   Volume2,
   VolumeX,
   X,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { reads } from "@/lib/reads";
@@ -26,10 +26,12 @@ import { toLocalDateKey } from "@/lib/dateKeys";
 import { isMissedHabitTask } from "@/lib/dateUtils";
 import { compareRank } from "@/lib/syncTypes";
 import { hudAudio } from "@/lib/hudAudio";
-import { LOOK_LABEL, type Look } from "@/lib/lookPreference";
+import { LOOKS, LOOK_LABEL, type Look } from "@/lib/lookPreference";
+import { LOOK_ICON } from "./lookIcons";
 import { rankPaletteCommands } from "@/lib/commandPalette";
 import { useCommandStore, type HudView } from "@/store/useCommandStore";
 import { useModalDialog } from "./useModalDialog";
+import { Kbd } from "./ui";
 
 /** Every view, in top-bar order: the top bar's nav tabs and the palette's "Go to" rows. */
 export const PALETTE_VIEWS: ReadonlyArray<{ id: HudView; label: string; icon: LucideIcon }> = [
@@ -48,7 +50,8 @@ type PaletteAction =
   | { kind: "focus"; taskId: string }
   | { kind: "addTask"; title: string }
   | { kind: "look"; look: Look }
-  | { kind: "sound" };
+  | { kind: "sound" }
+  | { kind: "nav" };
 
 interface PaletteCommand {
   id: string;
@@ -67,6 +70,8 @@ export interface CommandPaletteProps {
   onSetLook: (look: Look) => void;
   muted: boolean;
   onToggleSound: () => void;
+  /** Desktop only: where the view tabs are, and the switch between top bar and side rail. */
+  nav?: { railActive: boolean; onToggle: () => void };
 }
 
 /**
@@ -79,20 +84,13 @@ export function CommandPalette(props: CommandPaletteProps) {
   return <CommandPaletteContent {...props} />;
 }
 
-const KBD_CLASS =
-  "inline-flex min-w-5 items-center justify-center rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs leading-none text-hud-muted";
-
-/** A key chip, e.g. <Kbd>Enter</Kbd>. */
-export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className={KBD_CLASS}>{children}</kbd>;
-}
-
 function CommandPaletteContent({
   onClose,
   look,
   onSetLook,
   muted,
   onToggleSound,
+  nav,
 }: CommandPaletteProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -119,7 +117,6 @@ function CommandPaletteContent({
   }, []);
 
   const commands = useMemo<PaletteCommand[]>(() => {
-    const nextLook: Look = look === "neon" ? "dawn" : "neon";
     return [
       ...PALETTE_VIEWS.map((v) => ({
         id: `view-${v.id}`,
@@ -137,14 +134,14 @@ function CommandPaletteContent({
         icon: Play,
         action: { kind: "focus", taskId: t.id } as const,
       })),
-      {
-        id: "look",
-        label: `Switch to ${LOOK_LABEL[nextLook]} look`,
+      ...LOOKS.filter((l) => l !== look).map((l) => ({
+        id: `look-${l}`,
+        label: `Switch to ${LOOK_LABEL[l]} look`,
         hint: "Setting",
-        keywords: ["look", "theme", "appearance", "neon", "dawn"],
-        icon: nextLook === "dawn" ? Sunrise : Zap,
-        action: { kind: "look", look: nextLook },
-      },
+        keywords: ["look", "theme", "appearance", l],
+        icon: LOOK_ICON[l],
+        action: { kind: "look", look: l } as const,
+      })),
       {
         id: "sound",
         label: muted ? "Turn sound on" : "Turn sound off",
@@ -153,8 +150,20 @@ function CommandPaletteContent({
         icon: muted ? Volume2 : VolumeX,
         action: { kind: "sound" },
       },
+      ...(nav
+        ? [
+            {
+              id: "nav",
+              label: nav.railActive ? "Move tabs to the top" : "Dock tabs on the left",
+              hint: "Setting",
+              keywords: ["tabs", "rail", "sidebar", "side", "navigation", "menu", "dock", "top"],
+              icon: nav.railActive ? PanelTop : PanelLeft,
+              action: { kind: "nav" } as const,
+            },
+          ]
+        : []),
     ];
-  }, [openTasks, look, muted]);
+  }, [openTasks, look, muted, nav]);
 
   const results = useMemo<PaletteCommand[]>(() => {
     const ranked = rankPaletteCommands(commands, query);
@@ -207,6 +216,9 @@ function CommandPaletteContent({
       case "sound":
         onToggleSound();
         return;
+      case "nav":
+        nav?.onToggle();
+        return;
     }
   };
 
@@ -256,7 +268,7 @@ function CommandPaletteContent({
         if (onBackdrop) onClose();
       }}
       data-testid="command-palette"
-      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 p-3 pt-[10vh] backdrop-blur-sm outline-none sm:p-4 sm:pt-[14vh]"
+      className="hunt-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-scrim p-3 pt-[10vh] backdrop-blur-sm outline-none sm:p-4 sm:pt-[14vh]"
     >
       <div className="hunt-panel-enter relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.1] bg-surface shadow-2xl">
         <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 transition-colors duration-150 ease-out focus-within:border-accent/50 sm:px-4">
@@ -299,7 +311,7 @@ function CommandPaletteContent({
           id={listId}
           role="listbox"
           aria-label="Commands"
-          className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain p-2"
+          className="h-[min(60vh,26rem)] overflow-y-auto overscroll-contain p-2"
         >
           {results.map((command, index) => {
             const active = index === safeIndex;

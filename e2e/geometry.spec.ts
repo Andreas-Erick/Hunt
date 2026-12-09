@@ -336,7 +336,7 @@ const DESKTOP_VIEWS: Array<{ nav: string; marker?: (page: Page) => Promise<void>
   { nav: "Lists", marker: (p) => expect(p.getByRole("region", { name: LONG_LIST_TITLE })).toBeVisible() },
   {
     nav: "Review",
-    marker: (p) => expect(p.locator('button[aria-haspopup="listbox"]')).toBeVisible(),
+    marker: (p) => expect(p.locator('button[aria-haspopup="listbox"][aria-label^="Filter review scope"]')).toBeVisible(),
   },
   { nav: "Guide" },
 ];
@@ -348,7 +348,7 @@ async function clickDesktopNav(page: Page, name: string): Promise<void> {
 
 /** Opens the Review scope menu and checks its listbox lies fully inside the viewport. */
 async function checkReviewScopeMenu(page: Page, vp: Viewport, failures: string[]): Promise<void> {
-  const trigger = page.locator('button[aria-haspopup="listbox"]');
+  const trigger = page.locator('button[aria-haspopup="listbox"][aria-label^="Filter review scope"]');
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   const listbox = page.getByRole("listbox");
@@ -377,10 +377,12 @@ async function checkReviewScopeMenu(page: Page, vp: Viewport, failures: string[]
   await page.keyboard.press("Escape");
 }
 
-// Both looks (ADR-0005): Dawn's serif and grotesk have different widths from Neon's faces.
+// Every look (ADR-0005): Dawn's and Journal's serif titles have different widths from the
+// grotesk faces. The phone page draws only Neon and Dawn.
 const LOOKS = ["neon", "dawn"] as const;
+const DESKTOP_LOOKS = ["ember", "neon", "dawn", "journal"] as const;
 
-for (const look of LOOKS) {
+for (const look of DESKTOP_LOOKS) {
 test.describe(`desktop app geometry (${look})`, () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((value) => window.localStorage.setItem("hunt-look", value), look);
@@ -521,6 +523,47 @@ async function checkTabletPlanTitles(page: Page, vp: Viewport, failures: string[
     }
   }
 }
+
+// The view tabs docked as a side rail (desktop, by choice): every view still fits its
+// narrower column, the top bar drops its tabs, and Home's day dial fits too.
+const RAIL_VIEWPORTS = [
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 2560, height: 1440 },
+];
+test.describe("desktop app geometry (tabs docked as a side rail)", () => {
+  for (const vp of RAIL_VIEWPORTS) {
+    test(`${label(vp)}: no horizontal overflow in any view with the rail; day dial fits`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await openSeededDesktopApp(page);
+      await page.evaluate(() => {
+        window.localStorage.setItem("hunt-nav-placement", "rail");
+        window.localStorage.setItem("hunt-home-day-view", "dial");
+      });
+      await page.reload();
+      const rail = page.getByTestId("side-rail");
+      await expect(rail).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("header nav")).toHaveCount(0);
+      const failures: string[] = [];
+
+      for (const view of DESKTOP_VIEWS) {
+        await rail.locator("button", { hasText: new RegExp(`^${view.nav}$`) }).click();
+        await expect(rail.locator("button[aria-current='page']")).toHaveText(view.nav);
+        await view.marker?.(page);
+        await expectNoHorizontalOverflow(page, failures, `${label(vp)} rail ${view.nav}`);
+      }
+
+      await rail.locator("button", { hasText: /^Home$/ }).click();
+      const dial = page.getByTestId("day-dial");
+      await expect(dial).toBeVisible();
+      const box = await dial.boundingBox();
+      if (!box || box.width < 200) failures.push(`${label(vp)} day dial too small (${box?.width ?? 0}px)`);
+      await expectNoHorizontalOverflow(page, failures, `${label(vp)} rail Home day dial`);
+
+      expect(failures, failures.join("\n")).toEqual([]);
+    });
+  }
+});
 
 for (const look of LOOKS) {
 test.describe(`phone app geometry (${look})`, () => {

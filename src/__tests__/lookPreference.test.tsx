@@ -16,13 +16,21 @@ afterEach(() => {
 });
 
 describe("look preference", () => {
-  it("shows Neon when nothing is saved", () => {
-    expect(readLook()).toBe("neon");
+  it("shows Ember when nothing is saved", () => {
+    expect(readLook()).toBe("ember");
   });
 
   it("ignores a saved value that is not a look", () => {
     localStorage.setItem(LOOK_STORAGE_KEY, "solarized");
+    expect(readLook()).toBe("ember");
+  });
+
+  it("keeps a saved Neon, and remembers Journal", () => {
+    localStorage.setItem(LOOK_STORAGE_KEY, "neon");
     expect(readLook()).toBe("neon");
+    expect(saveLook("journal")).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("journal");
+    expect(readLook()).toBe("journal");
   });
 
   it("applies and remembers Dawn", () => {
@@ -39,11 +47,11 @@ describe("look preference", () => {
     expect(document.documentElement.dataset.theme).toBe("dawn");
   });
 
-  it("falls back to Neon when storage cannot be read", () => {
+  it("falls back to Ember when storage cannot be read", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
     });
-    expect(readLook()).toBe("neon");
+    expect(readLook()).toBe("ember");
   });
 
   it("boot script applies a saved look before React runs", () => {
@@ -52,10 +60,15 @@ describe("look preference", () => {
     expect(document.documentElement.dataset.theme).toBe("dawn");
   });
 
-  it("boot script leaves the page alone for an unknown value", () => {
+  it("boot script gives an unknown value the default look, never the value itself", () => {
     localStorage.setItem(LOOK_STORAGE_KEY, "<img onerror=alert(1)>");
     new Function(LOOK_BOOT_SCRIPT)();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("ember");
+  });
+
+  it("boot script applies the default look when nothing is saved", () => {
+    new Function(LOOK_BOOT_SCRIPT)();
+    expect(document.documentElement.dataset.theme).toBe("ember");
   });
 });
 

@@ -8,8 +8,10 @@ import type { DemoData } from "./demoData";
  * README images; `states.spec.ts` writes one image per screen and state.
  */
 
-// HUNT_SHOTS_LOOK=dawn captures the Dawn look (ADR-0005).
-export const LOOK = process.env.HUNT_SHOTS_LOOK === "dawn" ? "dawn" : "neon";
+// HUNT_SHOTS_LOOK=neon|dawn|journal captures that look (ADR-0005); Ember, the default, otherwise.
+// The phone page draws Neon for Ember and Journal, which are desktop looks.
+const SHOT_LOOKS = ["ember", "neon", "dawn", "journal"];
+export const LOOK = SHOT_LOOKS.includes(process.env.HUNT_SHOTS_LOOK ?? "") ? process.env.HUNT_SHOTS_LOOK! : "ember";
 const LOOK_KEY = "hunt-look"; // LOOK_STORAGE_KEY in src/lib/lookPreference.ts and the phone page
 const DESKTOP_DB_NAME = "JourneyCommandDB"; // src/lib/db.ts
 const DESKTOP_FOCUS_KEY = "journey-hud-command-store"; // zustand persist name in useCommandStore.ts

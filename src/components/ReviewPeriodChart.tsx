@@ -175,7 +175,7 @@ export function ReviewPeriodChart({
       aria-pressed={metric === id}
       onClick={() => onMetricChange(id)}
       className={`min-h-8 coarse:min-h-11 rounded-full px-3 py-1.5 text-xs font-medium ${
-        metric === id ? "bg-white/12 text-white" : "text-hud-muted hover:text-neutral-200"
+        metric === id ? "bg-white/[0.12] text-white" : "text-hud-muted hover:text-neutral-200"
       } ${PRESSABLE}`}
     >
       {label}
@@ -188,27 +188,28 @@ export function ReviewPeriodChart({
         <h2 className="text-sm font-medium text-hud-muted">
           {title} {BUCKET_NOUN[horizon]}
         </h2>
-        {!empty && (
-          <div
-            role="group"
-            aria-label="Chart metric"
-            className="flex items-center gap-0.5 rounded-full border border-white/10 bg-base p-0.5"
-          >
-            {metricButton("hours", "Hours")}
-            {metricButton("tasks", "Tasks")}
-          </div>
-        )}
+        {/* Kept laid out (hidden) in an empty period, so paging to one moves nothing. */}
+        <div
+          role="group"
+          aria-label="Chart metric"
+          aria-hidden={empty ? true : undefined}
+          inert={empty}
+          className={`flex items-center gap-0.5 rounded-full border border-white/10 bg-base p-0.5 ${empty ? "invisible" : ""}`}
+        >
+          {metricButton("hours", "Hours")}
+          {metricButton("tasks", "Tasks")}
+        </div>
       </div>
 
-      {empty && (
-        <EmptyState data-testid="review-empty" title="Nothing logged in this period" className="mt-6">
-          Start a focus session on a task and its time appears here, day by day and Quest by Quest.
-        </EmptyState>
-      )}
-
-      {showLegend && (
-        <ul aria-label="Chart legend" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-300">
-          {legend.map((s) => (
+      {/* The legend row keeps its line in every state (Tasks, one series, empty), so the
+          bars below never change height when it would come or go. */}
+      <ul
+        aria-label="Chart legend"
+        aria-hidden={showLegend ? undefined : true}
+        className={`mt-4 flex min-h-4 flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-300 ${showLegend ? "" : "invisible"}`}
+      >
+        {legend.length >= 2 &&
+          legend.map((s) => (
             <li key={s.id} className="flex min-w-0 max-w-full items-center gap-1.5">
               <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-sm ${s.fill}`} />
               <span className="min-w-0 truncate" title={s.name}>
@@ -216,7 +217,17 @@ export function ReviewPeriodChart({
               </span>
             </li>
           ))}
-        </ul>
+      </ul>
+
+      {/* As tall as the bars it stands in for (14rem less the plot's top margin). */}
+      {empty && (
+        <EmptyState
+          data-testid="review-empty"
+          title="Nothing logged in this period"
+          className="mt-6 min-h-[12.5rem] justify-center"
+        >
+          Start a focus session on a task and its time appears here, day by day and Quest by Quest.
+        </EmptyState>
       )}
 
       <div
@@ -282,7 +293,7 @@ export function ReviewPeriodChart({
                   <div
                     data-testid="review-bar"
                     style={{ height: `calc((100% - 1.5rem) * ${barPct / 100})` }}
-                    className={`flex w-full max-w-6 shrink-0 flex-col-reverse gap-0.5 overflow-hidden rounded-t transition-[height] duration-500 ease-out ${
+                    className={`flex w-full max-w-6 shrink-0 flex-col-reverse gap-0.5 overflow-hidden rounded-t transition-[height] duration-300 ease-out ${
                       rawValue <= 0 ? "bg-white/[0.06]" : metric === "tasks" ? "bg-edge-2" : ""
                     }`}
                   >
@@ -318,8 +329,12 @@ export function ReviewPeriodChart({
         </div>
       </div>
 
-      {!empty && (
-      <details className="group mt-4">
+      {/* Hidden, not removed, in an empty period: its row keeps the card's height. */}
+      <details
+        className={`group mt-4 ${empty ? "invisible" : ""}`}
+        aria-hidden={empty ? true : undefined}
+        inert={empty}
+      >
         <summary
           className={`inline-flex min-h-8 coarse:min-h-11 cursor-pointer items-center rounded-full px-2 text-xs text-hud-muted hover:text-neutral-200 ${PRESSABLE}`}
         >
@@ -360,7 +375,6 @@ export function ReviewPeriodChart({
           </table>
         </div>
       </details>
-      )}
     </div>
   );
 }

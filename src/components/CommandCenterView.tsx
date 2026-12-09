@@ -334,7 +334,8 @@ export function CommandCenterView() {
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-baseline gap-2">
-            <span className="display-figure text-2xl sm:text-3xl font-medium tracking-tight text-white tabular-nums">
+            {/* A minimum width for "0.0h", so the loading dash never widens into the figure. */}
+            <span className="display-figure inline-block min-w-[4ch] text-right text-2xl sm:text-3xl font-medium tracking-tight text-white tabular-nums">
               {kpisLoading ? "–" : (
                 <RollingNumber value={formatTelemetryDuration(todayQuestSeconds, { zeroAs: "0.0h" })} />
               )}
@@ -457,10 +458,13 @@ export function CommandCenterView() {
                   data-testid="home-loading-skeleton"
                   className="space-y-2"
                 >
+                  {/* Shaped like what replaces it: the Next up card, then a queue row. */}
                   {[0, 1].map((slot) => (
                     <div
                       key={slot}
-                      className="flex h-12 items-center rounded-xl border border-white/[0.06] bg-surface/70 px-5"
+                      className={`flex items-center border border-white/[0.06] bg-surface/70 px-5 ${
+                        slot === 0 ? "h-44 rounded-2xl" : "h-12 rounded-xl"
+                      }`}
                     >
                       <div className="h-4 w-3/5 animate-pulse rounded-lg bg-white/[0.06]" />
                     </div>

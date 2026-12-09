@@ -17,6 +17,7 @@ import { ChecklistProgressBadge } from "./TaskChecklist";
 import { ConfirmDeleteButton, ROW_DELETE_CLASS } from "./ConfirmDeleteButton";
 import type { QueueRowReorderHandlers } from "./useQueueReorder";
 import { HeightReveal } from "./HeightReveal";
+import { StableSlot } from "./StableSlot";
 import { ReminderBadge } from "./TaskReminderField";
 import { QueueTaskDrawer, hasReminderSlot } from "./QueueTaskDrawer";
 import { AvoidRowSlip, useIsAvoidDay } from "./AvoidHabitControls";
@@ -240,9 +241,9 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
             onClick={onToggleExpanded}
             aria-expanded={isExpanded}
             aria-keyshortcuts={inQueue ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-            className={`min-h-8 coarse:min-h-11 min-w-0 flex-1 basis-56 cursor-pointer break-words py-1 text-left text-sm font-medium leading-snug text-white [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 ${
-              isExpanded ? "" : "line-clamp-2"
-            }`}
+            // Clamped in both states: the drawer's Task name field holds the full title, and
+            // unclamping on open would grow the row instantly while the drawer slides.
+            className="min-h-8 coarse:min-h-11 min-w-0 flex-1 basis-56 cursor-pointer break-words py-1 text-left text-sm font-medium leading-snug text-white [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 line-clamp-2"
           >
             {task.title}
           </button>
@@ -256,13 +257,22 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
             )}
             <ChecklistProgressBadge task={task} />
             {hasReminderSlot(task) && task.reminderTime && <ReminderBadge time={task.reminderTime} />}
-            {running ? (
-              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono text-xs tabular-nums text-success">
-                <span className="h-2 w-2 rounded-full bg-success animate-pulse" aria-hidden="true" />
-                {formatChronoMMSS(taskTotalSec).formatted}
-              </span>
-            ) : (
-              <LoggedTimeLabel seconds={taskTotalSec} />
+            {/* Pause swaps the live clock for "Xm logged" in place: both sit in one
+                cell, so the row never rewraps (NextUpCard does the same). */}
+            {(running || taskTotalSec > 0) && (
+            <StableSlot
+              className="shrink-0"
+              active={running ? "live" : "logged"}
+              states={{
+                live: (
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono text-xs tabular-nums text-success">
+                    <span className="h-2 w-2 rounded-full bg-success animate-pulse" aria-hidden="true" />
+                    {formatChronoMMSS(taskTotalSec).formatted}
+                  </span>
+                ),
+                logged: <LoggedTimeLabel seconds={taskTotalSec} />,
+              }}
+            />
             )}
           </div>
         </div>
@@ -309,7 +319,8 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
         </div>
       </div>
 
-      {!isExpanded && task.notes && (
+      {/* Stays while the drawer is open, so opening it only pushes what is below. */}
+      {task.notes && (
         <p className={`-mt-1 max-w-[70ch] line-clamp-1 break-words pb-2.5 pr-4 text-xs leading-relaxed text-hud-muted ${avoidDay ? "pl-5" : "pl-[3.25rem]"}`}>
           {task.notes}
         </p>

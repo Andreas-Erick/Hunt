@@ -47,41 +47,48 @@ export function FocusSunArc({ elapsedSeconds }: { elapsedSeconds: number }) {
   const { hour, fraction, minutes } = focusHourProgress(elapsedSeconds);
   const start = sunPosition(0);
   const sun = sunPosition(fraction);
+  // The hour labels are HTML under the drawing: SVG text would shrink with the
+  // viewBox to ~8px, below the 12px floor. They sit at the horizon's two ends.
+  const labelTop = `${((GROUND + 6) / H) * 100}%`;
+  const labelClass = "absolute -translate-x-1/2 whitespace-nowrap text-xs leading-4 text-hud-muted";
 
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
+    <div
       role="img"
       aria-label={`Minute ${minutes} of hour ${hour + 1} on this task`}
       data-testid="focus-sun-arc"
-      className="focus-sun-arc mt-4 sm:mt-6 -mb-2 w-full max-w-xl max-h-[18vh]"
+      // Width, not a max-height, keeps it short on low screens (18vh tall at most),
+      // so the drawing always fills the box and the labels stay on its ends.
+      className="focus-sun-arc relative mt-4 sm:mt-6 -mb-2 w-full max-w-[min(36rem,51.4vh)]"
     >
-      <path
-        d={`M${start.x} ${GROUND} A${RX} ${RY} 0 0 1 ${CX + RX} ${GROUND}`}
-        fill="none"
-        className="stroke-white/20"
-        strokeWidth={1.2}
-        strokeDasharray="2 6"
-        strokeLinecap="round"
-      />
-      {fraction > 0 && (
+      <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="block w-full">
         <path
-          d={`M${start.x} ${start.y} A${RX} ${RY} 0 0 1 ${sun.x} ${sun.y}`}
+          d={`M${start.x} ${GROUND} A${RX} ${RY} 0 0 1 ${CX + RX} ${GROUND}`}
           fill="none"
-          className="stroke-accent"
-          strokeWidth={1.6}
+          className="stroke-white/20"
+          strokeWidth={1.2}
+          strokeDasharray="2 6"
           strokeLinecap="round"
         />
-      )}
-      <line x1={0} y1={GROUND} x2={W} y2={GROUND} className="stroke-white/35" strokeWidth={1} />
-      <circle cx={sun.x} cy={sun.y} r={22} className="fill-accent/15" />
-      <circle cx={sun.x} cy={sun.y} r={10} className="fill-accent" />
-      <text x={start.x} y={GROUND + 18} textAnchor="middle" className="fill-hud-muted text-xs">
+        {fraction > 0 && (
+          <path
+            d={`M${start.x} ${start.y} A${RX} ${RY} 0 0 1 ${sun.x} ${sun.y}`}
+            fill="none"
+            className="stroke-accent"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+        )}
+        <line x1={0} y1={GROUND} x2={W} y2={GROUND} className="stroke-white/35" strokeWidth={1} />
+        <circle cx={sun.x} cy={sun.y} r={22} className="fill-accent/15" />
+        <circle cx={sun.x} cy={sun.y} r={10} className="fill-accent" />
+      </svg>
+      <span className={labelClass} style={{ left: `${(start.x / W) * 100}%`, top: labelTop }}>
         {hour === 0 ? "Start" : `${hour}h`}
-      </text>
-      <text x={CX + RX} y={GROUND + 18} textAnchor="middle" className="fill-hud-muted text-xs">
+      </span>
+      <span className={labelClass} style={{ left: `${((CX + RX) / W) * 100}%`, top: labelTop }}>
         {`${hour + 1}h`}
-      </text>
-    </svg>
+      </span>
+    </div>
   );
 }

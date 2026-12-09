@@ -289,7 +289,7 @@ export function GuideLabSection() {
           <div className="space-y-4">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
               {/* Active Quests KPI */}
-              <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5">
                 <div className="text-xs text-hud-muted">
                   Active Quests
                 </div>
@@ -314,7 +314,7 @@ export function GuideLabSection() {
               </div>
 
               {/* Weekly Deep-Work Budget KPI */}
-              <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5">
                 <div className="text-xs text-hud-muted">
                   Weekly Target Budget
                 </div>
@@ -339,7 +339,7 @@ export function GuideLabSection() {
               </div>
 
               {/* Open Task Clarity KPI */}
-              <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5">
                 <div className="text-xs text-hud-muted">
                   Open Task Clarity
                 </div>
@@ -371,7 +371,7 @@ export function GuideLabSection() {
             </div>
 
             {audit.tasksToSharpen.length > 0 && (
-              <div className="rounded-2xl border border-white/[0.08] bg-surface p-5">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-hud-muted">
                     Open tasks you could sharpen ({audit.tasksToSharpen.length})
@@ -423,7 +423,7 @@ export function GuideLabSection() {
       {/* 2. Interactive Task & Quest Workshop */}
       <section
         aria-labelledby={`${ids}-workshop-heading`}
-        className="cq-card rounded-2xl border border-white/[0.08] bg-surface p-5 sm:p-7"
+        className="cq-card rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5 sm:p-7"
       >
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -531,11 +531,11 @@ export function GuideLabSection() {
                   aria-invalid={Boolean(taskTitleError)}
                   className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none"
                 />
-                {taskTitleError && (
-                  <p role="alert" className="mt-1.5 text-xs text-hud-crimson">
-                    {taskTitleError}
-                  </p>
-                )}
+                {/* The line is always reserved: an error appearing on blur must not push
+                    the button being clicked (a misclick). */}
+                <p className="mt-1.5 min-h-4 text-xs leading-4 text-hud-crimson">
+                  {taskTitleError && <span role="alert">{taskTitleError}</span>}
+                </p>
               </div>
 
               <div>
@@ -625,11 +625,9 @@ export function GuideLabSection() {
                   aria-invalid={Boolean(questTitleError)}
                   className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none"
                 />
-                {questTitleError && (
-                  <p role="alert" className="mt-1.5 text-xs text-hud-crimson">
-                    {questTitleError}
-                  </p>
-                )}
+                <p className="mt-1.5 min-h-4 text-xs leading-4 text-hud-crimson">
+                  {questTitleError && <span role="alert">{questTitleError}</span>}
+                </p>
               </div>
 
               <div>
@@ -688,11 +686,9 @@ export function GuideLabSection() {
                   ))}
                 </div>
               </div>
-              {questHoursError && (
-                <p role="alert" className="text-xs text-hud-crimson">
-                  {questHoursError}
-                </p>
-              )}
+              <p className="min-h-4 text-xs leading-4 text-hud-crimson">
+                {questHoursError && <span role="alert">{questHoursError}</span>}
+              </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button

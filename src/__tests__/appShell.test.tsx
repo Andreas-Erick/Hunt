@@ -629,7 +629,7 @@ describe("globals.css", () => {
 
     expect(result.css).toMatch(/\.no-scrollbar\s*\{\s*scrollbar-width:\s*none;?\s*\}/);
     expect(result.css).toMatch(/\.no-scrollbar::-webkit-scrollbar\s*\{\s*display:\s*none;?\s*\}/);
-    expect(result.css).toContain(".lg\\:inline {");
+    expect(result.css).toContain(".lg\\:inline-block {");
     expect(result.css).not.toContain("xs\\:inline");
     expect(result.css).toContain(".text-hud-muted {");
     expect(result.css).toContain(".sm\\:items-center {");
@@ -892,7 +892,7 @@ describe("MobileSyncModal: actions", () => {
     render(<MobileSyncModal isOpen onClose={() => undefined} />);
 
     fireEvent.click(exportButton());
-    await waitUntil(() => screen.queryByText("Saved") !== null, "Saved");
+    await waitUntil(() => screen.queryByRole("button", { name: "Saved" }) !== null, "Saved");
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(anchorClick).toHaveBeenCalledTimes(1);
     const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
@@ -902,10 +902,11 @@ describe("MobileSyncModal: actions", () => {
     expect(validateSyncPayload(JSON.parse(await blob.text())).valid).toBe(true);
 
     await act(() => vi.advanceTimersByTimeAsync(1999));
-    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(screen.queryByText("Saved")).toBeNull();
-    expect(screen.getByText("Export snapshot")).toBeInTheDocument();
+    // Both labels share one slot (no width change); the shown one names the button.
+    expect(screen.queryByRole("button", { name: "Saved" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export snapshot" })).toBeInTheDocument();
   });
 
   it("a failed export shows an error status, logs it, and leaves no unhandled rejection", async () => {
@@ -942,7 +943,7 @@ describe("MobileSyncModal: actions", () => {
     } else {
       for (let i = 0; i < 10; i++) fireEvent.click(button);
     }
-    await screen.findByText("Saved");
+    await screen.findByRole("button", { name: "Saved" });
     expect(reads).toHaveBeenCalledTimes(1);
     expect(createUrl).toHaveBeenCalledTimes(1);
   });
@@ -967,7 +968,7 @@ describe("MobileSyncModal: actions", () => {
     await act(async () => {
       finishRead();
     });
-    await screen.findByText("Saved");
+    await screen.findByRole("button", { name: "Saved" });
     expect(exportButton()).not.toBeDisabled();
     expect(mergeButton()).not.toBeDisabled();
 

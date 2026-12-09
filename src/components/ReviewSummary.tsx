@@ -79,8 +79,8 @@ export function ReviewHero({
           >
             <div
               data-testid="review-target-fill"
-              className={`h-full rounded-full ${scopeStyle ? scopeStyle.bg : "bg-accent"} transition-[width] duration-500 ease-out`}
-              style={{ width: `${loading ? 0 : fillPct}%` }}
+              className={`h-full w-full rounded-full ${scopeStyle ? scopeStyle.bg : "bg-accent"} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+              style={{ transform: `translateX(${(loading ? 0 : fillPct) - 100}%)` }}
             />
           </div>
           <p className="mt-2 text-sm text-hud-muted tabular-nums">

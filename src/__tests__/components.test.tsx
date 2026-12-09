@@ -94,7 +94,7 @@ describe("UI Components & User Workflows", () => {
       render(<TopTelemetryBar />);
 
       // The wordmark shows from the sm breakpoint (there is no xs screen).
-      expect(screen.getByText("Hunt")).toHaveClass("hidden", "lg:inline");
+      expect(screen.getByText("Hunt")).toHaveClass("hidden", "lg:inline-block");
       expect(screen.getByText("Hunt").className).not.toContain("xs:");
       expect(screen.getByText("Home")).toBeInTheDocument();
       expect(screen.getByText("Plan")).toBeInTheDocument();

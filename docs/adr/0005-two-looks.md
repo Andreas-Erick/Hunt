@@ -1,4 +1,4 @@
-# ADR-0005: Two looks on one set of colour tokens
+# ADR-0005: Looks on one set of colour tokens
 
 Status: Accepted · Date: 2026-11-22
 
@@ -95,7 +95,7 @@ page never flashes the other look.
   is Hanken Grotesk in both looks and on both devices. A
   look changes only its heading face (Space Grotesk in
   Neon, Newsreader in Dawn), and Neon keeps JetBrains Mono
-  for small clock times and key caps. This supersedes the
+  for small clock times (key caps moved to the body face on 2026-12-09, so a look change never resizes the Search button). This supersedes the
   two points above about figures: `.display-figure` uses
   the body face with tabular digits in both looks, and so
   does Neon's Focus clock (Dawn's clock stays in its
@@ -108,3 +108,46 @@ page never flashes the other look.
   and requests nothing from a font host, so it looks the
   same offline. A test keeps the two folders identical.
 - Two devices can show different looks. That is intended.
+
+## Amendment: four looks on the desktop (2026-12-09)
+
+The same token system now carries two more looks, on the
+desktop app only:
+
+- **Ember** is the new default: graphite grounds, warm
+  ivory ink and one signal orange taken from the logo's
+  dot, with softened quest colours so the orange is the
+  only loud colour. It keeps Neon's structure without the
+  glows.
+- **Journal** is a light look the user can switch to:
+  daylight paper, white cards, near-black ink, print-ink
+  quest colours and Newsreader titles. It needed no
+  component changes because Tailwind's `white` and `black`
+  were already tokens: Journal inverts them (`white` is
+  dark ink, `black` is white), so `border-white/10` is a
+  dark hairline, `bg-black/30` wells read as white fields,
+  and text on a filled button is white. Its neutral and
+  slate ramps are inverted the same way.
+
+`[data-theme="ember"]` and `[data-theme="journal"]` live
+beside Dawn in `globals.css`; `:root` (no attribute) is
+still Neon, and the head script now always writes a look,
+the default one when nothing valid is saved. The top bar's
+two-way toggle became a menu of all four
+(`LookMenu`), and the command palette offers the three you
+are not on.
+
+The phone page and the Android widgets still draw only
+Neon and Dawn (`WidgetLook`): a phone that reads an
+unknown value falls back to Neon, and the widget colour
+test still compares only the `:root` and Dawn blocks.
+Adding Ember or Journal there means a phone token block,
+widget colours and layout twins, and a new APK.
+
+Two related per-device desktop choices sit beside the look
+and, like it, are never synced: where the view tabs are
+(`hunt-nav-placement`: the top bar, or docked as a side
+rail by dragging the tabs to the left edge, wide windows
+with a mouse only) and how Home draws today
+(`hunt-home-day-view`: the hourly timeline or the 24-hour
+day dial).

@@ -135,7 +135,7 @@ export function ReviewHeatmapCard({
     <section
       aria-label="Activity heatmap"
       data-testid="activity-heatmap"
-      className="cq-card mt-6 rounded-2xl border border-white/[0.08] bg-surface p-4 sm:p-7"
+      className="cq-card mt-6 rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-4 sm:p-7"
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="min-w-0">

@@ -89,18 +89,28 @@ it runs. The **Stats Widget** shows each quest's hours over
 the last seven days against its target, today's focus time
 and habit streaks. Both follow the device's look.
 
-Two looks ship with it: **Neon** (the original, with a
-cyan track that runs across the Focus screen once an hour)
-and **Dawn** (blue-hour colours, a serif clock and a sun that
-crosses the Focus screen once an hour). Each device remembers
-its own choice. On the desktop the switch is in the top bar
-(below tablet width, in the Ctrl+K palette); on the phone it
-is in the Laptop sync sheet. The desktop shows its version
+The desktop has four looks: **Ember** (the default:
+graphite with one warm orange from the logo), **Neon** (the
+original, with a cyan track that runs across the Focus screen
+once an hour), **Dawn** (blue-hour colours, a serif clock and
+a sun that crosses the Focus screen once an hour) and
+**Journal** (daylight paper with serif titles, like a printed
+agenda). The phone and its widgets offer Neon and Dawn. Each
+device remembers its own choice. On the desktop the look menu
+is in the top bar (below tablet width, in the Ctrl+K palette);
+on the phone the switch is in the Laptop sync sheet.
+
+On a wide desktop window you can drag the view tabs to the
+left edge to dock them as a side rail, and drag the rail back
+to the top (or use the grip button, the rail's own button, or
+the Ctrl+K palette). Home's timeline can also be shown as a
+24-hour **day dial**, with each session an arc in its quest's
+colour. The desktop shows its version
 at the foot of the Guide and of the Phone & sync dialog, the
 phone at the foot of its sync sheet.
 
 Both apps share one set of type and control styles: Hanken
-Grotesk for body text in both looks, each look's own face
+Grotesk for body text in every look, each look's own face
 for titles, and nothing smaller than 12px. The phone bundles
 its fonts, so it looks the same with no network.
 
@@ -191,7 +201,7 @@ step.
 | [0002](docs/adr/0002-laptop-as-sync-hub.md) | Laptop is the hub | No sync while it's off |
 | [0003](docs/adr/0003-single-file-phone-app.md) | One-file phone app | Types stop at HuntCore |
 | [0004](docs/adr/0004-direct-apk-build.md) | No-Gradle signed APK | Custom build script |
-| [0005](docs/adr/0005-two-looks.md) | Two looks, one token set | Looks aren't synced |
+| [0005](docs/adr/0005-two-looks.md) | Looks (Ember, Neon, Dawn, Journal), one token set | Looks aren't synced |
 | [0006](docs/adr/0006-widget-pending-ticks.md) | Widget ticks are queued | Applied when Hunt runs |
 | [0007](docs/adr/0007-reminders-on-both-devices.md) | Reminders fire on both devices | Duplicates until sync |
 | [0008](docs/adr/0008-habit-days-are-task-rows.md) | Habit days are Task rows | Id format is frozen |

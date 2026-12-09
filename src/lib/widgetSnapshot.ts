@@ -1,7 +1,7 @@
 import { dateKeyFromOffset, isOpenTask, isTaskVisibleToday } from "./dateUtils";
 import type { Habit, HabitKind, QuestAccent, Task } from "./domainTypes";
 import { avoidDayLabel, countProgressLabel, habitDayAmount, habitDaySlips, habitKindOf } from "./habitKind";
-import type { Look } from "./lookPreference";
+import type { WidgetLook as Look } from "./lookPreference";
 import { isEndedHabit } from "./habitEnd";
 import { compareRank } from "./syncTypes";
 import type { SyncPayload } from "./syncTypes";

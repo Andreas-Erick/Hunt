@@ -1,6 +1,10 @@
 "use client";
 
 import React from "react";
+import { CalendarClock, ChartPie } from "lucide-react";
+import { readHomeDayView, saveHomeDayView, type HomeDayView } from "@/lib/homeDayView";
+import { DayDial } from "./DayDial";
+import { StableSlot } from "./StableSlot";
 import { accentColor, accentStyle } from "@/lib/questAccents";
 import type { Quest, Task, TimeLog } from "@/lib/domainTypes";
 import { buildTimelineScale, layoutTimelineBlocks } from "@/lib/reviewAnalytics";
@@ -54,6 +58,16 @@ export function DayTimeline({
   nowMs,
   questMap,
 }: DayTimelineProps) {
+  // Read on first render: Home only renders on the client (the page waits for boot), and
+  // reading it in an effect painted the timeline for a frame before a saved dial.
+  const [dayView, setDayView] = React.useState<HomeDayView>(readHomeDayView);
+  const switchDayView = () => {
+    const next: HomeDayView = dayView === "dial" ? "timeline" : "dial";
+    setDayView(next);
+    saveHomeDayView(next);
+  };
+  const showDial = dayView === "dial";
+
   const todayLogs = React.useMemo(() => {
     return (weekLogs ?? [])
       .filter((l) => l.dateKey === todayKey)
@@ -82,10 +96,9 @@ export function DayTimeline({
   // Nothing logged and nothing running: below lg the timeline stacks under the
   // task lists, where 15 empty hour rows would only add a screen of scrolling;
   // the header's "0 sessions logged" says it all. On lg+ it is the side column.
+  // Still loading counts as empty, so below lg the grid never shows and then collapses.
   const isEmptyDay =
-    weekLogs !== undefined &&
-    todayLogs.length === 0 &&
-    !(activeTask && isRunning && sessionStartedAt);
+    todayLogs.length === 0 && !(activeTask && isRunning && sessionStartedAt);
 
   const currentHourFloat = React.useMemo(() => {
     const d = new Date(nowMs);
@@ -125,26 +138,74 @@ export function DayTimeline({
     <div className="min-w-0 lg:col-span-5">
       <div className={`flex min-h-8 coarse:min-h-11 items-center justify-between ${isEmptyDay ? "lg:mb-6" : "mb-6"}`}>
         <span className="text-sm font-semibold text-hud-muted">
-          Today&apos;s timeline
+          {showDial ? "Today's dial" : "Today's timeline"}
         </span>
-        <span className="text-xs tabular-nums text-hud-muted">
-          {weekLogs === undefined
-            ? "–"
-            : `${todayLogs.length} session${todayLogs.length === 1 ? "" : "s"}`}{" "}
-          logged
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs tabular-nums text-hud-muted">
+            {weekLogs === undefined
+              ? "–"
+              : `${todayLogs.length} session${todayLogs.length === 1 ? "" : "s"}`}{" "}
+            logged
+          </span>
+          <button
+            type="button"
+            onClick={switchDayView}
+            aria-pressed={showDial}
+            aria-label={showDial ? "View timeline" : "View day dial"}
+            title={showDial ? "View timeline" : "View day dial"}
+            data-testid="day-view-switch"
+            className="inline-flex min-h-8 coarse:min-h-11 coarse:min-w-11 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 text-xs text-neutral-300 transition-colors duration-150 ease-out hover:border-white/20 hover:text-white active:opacity-80"
+          >
+            {showDial ? (
+              <CalendarClock className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            ) : (
+              <ChartPie className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            )}
+            {/* Both labels share one cell, so toggling never resizes the button. */}
+            <StableSlot
+              className="hidden xl:inline-grid"
+              active={showDial ? "timeline" : "dial"}
+              states={{ timeline: "Timeline", dial: "Day dial" }}
+            />
+          </button>
+        </div>
       </div>
+
+      {showDial && (
+        <div
+          className={`rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5 sm:p-7 ${isEmptyDay ? "hidden lg:block" : ""}`}
+        >
+          <DayDial
+            logs={todayLogs}
+            live={
+              activeTask && isRunning && sessionStartedAt
+                ? {
+                    startedAt: sessionStartedAt,
+                    seconds: liveSeconds,
+                    cssVar: accentStyle(
+                      (activeTask.questId ? questMap.get(activeTask.questId)?.accentColor : undefined) ?? "slate"
+                    ).cssVar,
+                    title: activeTask.title,
+                  }
+                : null
+            }
+            nowMs={nowMs}
+          />
+        </div>
+      )}
 
       <div
         data-testid="day-timeline-grid"
-        className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface p-5 ${isEmptyDay ? "hidden lg:block" : ""}`}
+        className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface shadow-card-rim p-5 ${isEmptyDay ? "hidden lg:block" : ""} ${showDial ? "!hidden" : ""}`}
       >
         <div
           className="relative"
           style={{ height: `${scale.heightPx}px` }}
         >
-          {/* Hour lines; a folded run of empty hours is one short band. */}
-          {scale.rows.map((row) =>
+          {/* Hour lines; a folded run of empty hours is one short band. An hour
+              straight after a band keeps its line but not its label: the band
+              already names that hour as its end. */}
+          {scale.rows.map((row, i) =>
             row.kind === "hour" ? (
               <div
                 key={`h${row.hour}`}
@@ -154,7 +215,7 @@ export function DayTimeline({
               >
                 <span
                   className={`w-12 -translate-y-2 font-mono text-xs tabular-nums text-hud-muted ${
-                    nearNow(row.topPx) ? "invisible" : ""
+                    nearNow(row.topPx) || scale.rows[i - 1]?.kind === "gap" ? "invisible" : ""
                   }`}
                 >
                   {hourLabel(row.hour)}

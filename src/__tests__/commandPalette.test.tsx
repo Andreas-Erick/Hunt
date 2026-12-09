@@ -223,13 +223,23 @@ describe("command palette", () => {
   it("switches the look and the sound, and the top bar's own buttons follow", () => {
     render(<TopTelemetryBar />);
     pressCtrlK();
-    fireEvent.change(input(), { target: { value: "theme" } });
+    fireEvent.change(input(), { target: { value: "dawn" } });
     expect(activeOption()?.textContent).toContain("Switch to Dawn look");
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(document.documentElement.dataset.theme).toBe("dawn");
     expect(screen.getByTestId("look-switch").getAttribute("aria-label")).toBe(
-      "Switch to the Neon look"
+      "Look: Dawn. Choose a look"
     );
+
+    // The look you are on is not offered again; the other three are.
+    pressCtrlK();
+    fireEvent.change(input(), { target: { value: "look" } });
+    const lookRows = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+    expect(lookRows.some((t) => t.includes("Switch to Dawn look"))).toBe(false);
+    for (const name of ["Ember", "Neon", "Journal"]) {
+      expect(lookRows.some((t) => t.includes(`Switch to ${name} look`))).toBe(true);
+    }
+    fireEvent.keyDown(input(), { key: "Escape" });
 
     pressCtrlK();
     fireEvent.change(input(), { target: { value: "mute" } });

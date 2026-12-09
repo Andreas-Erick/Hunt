@@ -15,12 +15,24 @@ import { LoggedTimeLabel } from "./TaskRow";
 import { TaskTitleField } from "./TaskTitleField";
 import { BTN_GHOST, BTN_ICON, CARD, SECTION_LABEL } from "./ui";
 
-/** Armed text of a quest's Complete: completing moves open tasks to Other work. */
-function completeQuestConfirmLabel(openTaskCount: number): string {
-  if (openTaskCount === 0) return "Complete quest?";
+/**
+ * Idle name (and tooltip) of a quest's Complete, with what completing does to its
+ * open tasks. The armed label stays a short "Complete quest?" so the button,
+ * which reserves the wider of its two labels, never grows wide.
+ */
+function completeQuestLabel(questTitle: string, openTaskCount: number): string {
+  if (openTaskCount === 0) return `Complete quest ${questTitle}`;
   const tasks = openTaskCount === 1 ? "open task moves" : "open tasks move";
-  return `Complete quest? ${openTaskCount} ${tasks} to Other work`;
+  return `Complete quest ${questTitle}, ${openTaskCount} ${tasks} to Other work`;
 }
+
+/**
+ * One box for a task title and its rename field: same border width, padding
+ * and height, pulled out by the border + padding so the text keeps its place.
+ * Renaming only colours the border; nothing moves.
+ */
+const QUEST_TASK_TITLE_BOX =
+  "-mx-[7px] min-h-8 coarse:min-h-11 min-w-0 flex-1 rounded-md border px-1.5 py-1 text-sm";
 
 export type CreateTaskFn = (params: {
   title: string;
@@ -79,13 +91,14 @@ function QuestStepRow({
       />
       {renaming ? (
         <TaskTitleField
+          multiline
           taskId={task.id}
           title={task.title}
           autoFocus
           aria-label={`Rename ${task.title}`}
           onBlur={() => setRenaming(false)}
           onDone={() => setRenaming(false)}
-          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 rounded-md border border-accent/60 bg-black/40 px-1.5 text-sm text-white focus:outline-none"
+          className={`${QUEST_TASK_TITLE_BOX} border-accent/60 bg-black/40 text-white focus:outline-none`}
         />
       ) : (
         <button
@@ -94,7 +107,7 @@ function QuestStepRow({
           onClick={() => setRenaming(true)}
           // The row shows two lines at most; the tooltip carries the whole title.
           title={task.title}
-          className="min-h-8 coarse:min-h-11 min-w-0 flex-1 cursor-text break-words py-1 text-left text-neutral-200 line-clamp-2 [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-white active:opacity-80"
+          className={`${QUEST_TASK_TITLE_BOX} cursor-text break-words border-transparent text-left text-neutral-200 line-clamp-2 [overflow-wrap:anywhere] transition-colors duration-150 ease-out hover:text-white active:opacity-80`}
         >
           {task.title}
         </button>
@@ -309,14 +322,14 @@ export const QuestCard = memo(function QuestCard({
           fixed place at the foot of the card, away from Edit and the ticks. */}
       <div className="mt-auto flex min-w-0 pt-5">
         <ConfirmDeleteButton
-          label={`Complete quest ${quest.title}`}
-          confirmLabel={completeQuestConfirmLabel(questTasks.length)}
+          label={completeQuestLabel(quest.title, questTasks.length)}
+          confirmLabel="Complete quest?"
           armedClassName="text-hud-emerald font-medium"
           onConfirm={() => onCompleteQuest(quest.id)}
           className={`${BTN_GHOST} -ml-3 min-w-0 max-w-full shrink whitespace-normal text-left hover:text-success data-[state=armed]:bg-success/10`}
         >
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-          <span>Complete quest</span>
+          Complete quest
         </ConfirmDeleteButton>
       </div>
     </motion.div>

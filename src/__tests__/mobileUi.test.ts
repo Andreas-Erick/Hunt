@@ -1195,9 +1195,10 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     expect(pill.querySelector(".toast-icon")).not.toBeNull();
     expect(pill.querySelector(".toast-msg")?.textContent).toBe("Task added to the top of Today");
     expect(block(css, ".toast")).toContain("border-radius: 999px");
-    expect(block(css, ".toast-host")).toContain("bottom: calc(78px + var(--safe-bottom))");
+    // Toasts sit above the FAB for good, so the FAB never moves when one appears.
+    expect(block(css, ".toast-host")).toContain("bottom: calc(144px + var(--safe-bottom))");
 
-    // Once the plain confirmation expires (2.4s), body.has-toast clears so the FAB settles back
+    // Once the plain confirmation expires (2.4s), body.has-toast clears
     vi.advanceTimersByTime(2500);
     expect(liveToasts(p)).toHaveLength(0);
     expect(p.document.body.classList.contains("has-toast")).toBe(false);
@@ -1848,12 +1849,13 @@ describe("Today: FAB clearance, plain tab names and display figures", () => {
     expect(padding).toBe("calc(var(--fab-clear) + var(--toast-lift, 0px) + var(--safe-bottom))");
     expect(cascaded([base], ".fab-add", "bottom")).toContain("var(--safe-bottom)");
     expect(cascaded([base], "body.has-toast", "--toast-lift")).toBe("var(--toast-stack, 48px)");
-    expect(cascaded([base], "body.has-toast .fab-add", "transform")).toContain("var(--toast-stack, 48px)");
+    // The FAB stays put under a toast (toasts sit above it); only the page room grows.
+    expect(cascaded([base], "body.has-toast .fab-add", "transform")).toBeNull();
     // no layout overrides the body padding with a fixed number
     for (const [name, layers] of layouts) expect(cascaded(layers, "body", "padding-bottom"), name).toBe(padding);
   });
 
-  it("a toast lifts the FAB and grows the page's bottom room by the same live stack height", () => {
+  it("a toast grows the page's bottom room by the live stack height and leaves the FAB in place", () => {
     const p = load({ seedState: baseState() });
     expect(p.document.body.classList.contains("has-toast")).toBe(false);
     p.showToast("Saved");
