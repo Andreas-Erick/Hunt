@@ -913,20 +913,11 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     expect(pageErrors(p)).toEqual([]);
   });
 
-  it("New Task focuses its title synchronously inside the tap gesture (quick entry)", () => {
-    const p = load({ seedState: baseState() });
-    expect(p.document.body.classList.contains("sheet-open")).toBe(false);
-
-    p.openNewTaskSheet();
-    expect(p.document.body.classList.contains("sheet-open")).toBe(true);
-    expect(p.document.activeElement?.id).toBe("sheetTaskTitle");
-    p.closeSheet();
-    expect(p.document.body.classList.contains("sheet-open")).toBe(false);
-  });
-
-  // A focused field raises the Android keyboard, which takes the first Back for itself: an untouched
-  // New Habit / New Quest then needed two Backs to dismiss, and the keyboard hid its pickers.
+  // A focused field raises the Android keyboard: it rose together with the sheet's glide, hid the
+  // pickers, and took the first Back for itself, so an untouched sheet needed two Backs to dismiss.
+  // The keyboard comes up only when the user taps a field.
   it.each([
+    ["New Task", "openNewTaskSheet()"],
     ["New Habit", "openNewHabitSheet()"],
     ["New Quest", "openNewQuestSheet()"],
   ])("%s opens with focus on the dialog, not a text field, so one Back dismisses it", (_name, open) => {
@@ -1176,8 +1167,9 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     const initialVp = p.document.getElementById("viewportMeta")?.getAttribute("content") ?? "";
     expect(initialVp).not.toContain("resizes-content");
 
-    // Simulate opening New Task with Android 11+ IME up (320dp)
+    // Simulate opening New Task, tapping its name field, and the Android 11+ IME coming up (320dp)
     p.openNewTaskSheet();
+    field(p, "sheetTaskTitle").focus();
     p.eval("window.__huntSetIme(320)");
     expect(p.document.getElementById("viewportMeta")?.getAttribute("content")).toContain(
       "interactive-widget=overlays-content"

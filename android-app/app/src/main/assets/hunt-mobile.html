@@ -907,7 +907,12 @@
       align-items: start;
       column-gap: 12px;
       row-gap: 0;
-      padding: 14px 14px 12px 18px;
+      padding: 12px 12px 10px 18px;
+    }
+    /* A Skipped day: its tick circle turns dashed and undoes the Skip when tapped. */
+    .task-check-ring.skipped {
+      border-style: dashed;
+      color: rgb(var(--c-ink) / 0.55);
     }
     .habit-card .queue-item-title { margin-bottom: 4px; }
     .habit-card-meta {
@@ -941,12 +946,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px 12px;
-      margin-top: 12px;
-      padding-top: 10px;
+      margin-top: 10px;
+      padding-top: 8px;
       border-top: 1px solid rgb(var(--c-ink) / 0.07);
     }
     /* strip and figures share one baseline row: marks over day letters, figures over captions */
-    .habit-card-week { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }
+    .habit-card-week { display: flex; align-items: flex-end; gap: 14px; min-width: 0; }
     .habit-stat {
       display: flex;
       flex-direction: column;
@@ -967,6 +972,21 @@
     .habit-stat-caption { font-size: 12px; line-height: 1; color: var(--dim); white-space: nowrap; }
     .habit-card-action { margin-left: auto; }
     .habit-card-action > .stable-slot { justify-items: end; }
+    /* An Avoid Habit's Log a Slip sits beside the figures when the footer has room (~20em: strip,
+       Streak, Success and the button; ~25em with "this week" too). Narrower, or with larger system
+       text (em follows it), it takes the whole row as a footer button instead of hanging alone
+       at the right edge. */
+    .habit-card-foot { container-type: inline-size; }
+    @container (max-width: 20.5em) {
+      .habit-card-action { flex-basis: 100%; margin-left: 0; }
+      .habit-card-action > .stable-slot { display: grid; justify-items: stretch; width: 100%; }
+      .habit-card-action .sync-chip { width: 100%; justify-content: center; }
+    }
+    @container (max-width: 25.5em) {
+      .habit-card-foot.has-week-stat > .habit-card-action { flex-basis: 100%; margin-left: 0; }
+      .habit-card-foot.has-week-stat > .habit-card-action > .stable-slot { display: grid; justify-items: stretch; width: 100%; }
+      .habit-card-foot.has-week-stat > .habit-card-action .sync-chip { width: 100%; justify-content: center; }
+    }
 
     .queue-item-body {
       flex: 1;
@@ -1681,6 +1701,30 @@
       align-items: center;
       gap: 6px;
       min-width: 0;
+    }
+    /* Collapsing a List: its items, add field and actions fold up under the header (a grid row
+       going 1fr -> 0fr animates to the content's own height, no measuring); the chevron turns. */
+    .list-card-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out;
+    }
+    .list-card-body > .list-card-body-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .list-card.collapsed .list-card-body {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    .list-collapse-btn svg {
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .list-card.collapsed .list-collapse-btn svg {
+      transform: rotate(-90deg);
+    }
+    .list-card.collapsed .list-meter {
+      margin-bottom: 2px;
     }
     .list-title-input {
       font-size: 17px;
@@ -3829,9 +3873,12 @@ var HuntCore = (() => {
   function formatCountAmount(amount) {
     return String(cleanCountAmount(amount));
   }
+  function displayCountAmount(amount) {
+    return cleanCountAmount(amount).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
   function countProgressLabel(habit, amount) {
     const unit = typeof habit.unit === "string" ? habit.unit.trim() : "";
-    const label = `${formatCountAmount(amount)} / ${formatCountAmount(countTargetOf(habit))}`;
+    const label = `${displayCountAmount(amount)} / ${displayCountAmount(countTargetOf(habit))}`;
     return unit ? `${label} ${unit}` : label;
   }
   function parseCountAmount(text) {
@@ -5594,6 +5641,9 @@ var HuntCore = (() => {
     }
 
     // Crisp Vector SVG Icons
+    // A Skipped day's mark (a dash in a dashed circle): set aside, not Missed; tapping it undoes the Skip.
+    const SVG_SKIP = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>`;
+    const SVG_CHEVRON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
     const SVG_PLAY = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
     const SVG_PAUSE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
     const SVG_SHIELD = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
@@ -8815,9 +8865,11 @@ var HuntCore = (() => {
       return true;
     }
 
-    // Only quick-entry sheets (New Task, a Count total) raise the keyboard as they open. New Habit
-    // and New Quest are mostly pickers: a keyboard nobody asked for hid them, and on Android it
-    // takes the first Back for itself, so dismissing an untouched sheet took two presses.
+    // No "new" sheet (Task, Errand, Habit, Quest) raises the keyboard as it opens: the keyboard
+    // rising with the sheet's glide made the entrance feel rough, it covered the pickers nobody had
+    // reached yet, and on Android it takes the first Back, so dismissing an untouched sheet took two
+    // presses. The keyboard comes up when the user taps a field. Only the Count total sheet, a
+    // single number field opened by holding +1 to type, still focuses its field.
     function focusFieldSoon(id) {
       // Focus synchronously inside the tap gesture with preventScroll so Android starts the IME
       // on the exact same frame as the sheet entrance instead of shifting the sheet 60ms later.
@@ -8886,8 +8938,7 @@ var HuntCore = (() => {
       composerDraft = draft;
       composerDateKey = dateKey;
       storeComposerDraft();
-      renderNewTaskSheet();
-      focusFieldSoon("sheetTaskTitle");
+      renderNewTaskSheet(); // no keyboard until the name field is tapped (see focusFieldSoon)
       if (replaced && (replaced.title !== draft.title || replaced.notes !== draft.notes)) {
         const offer = draftRestoreOffer(replaced, replacedDateKey);
         showToast(offer.message, { actionLabel: "Restore", undo: offer.undo });
@@ -8913,8 +8964,7 @@ var HuntCore = (() => {
         composerErrand = false;
       }
       composerDateKey = preselectedDateKey || (activeView === "plan" ? selectedPlanDateKey : toLocalDateKey());
-      renderNewTaskSheet();
-      focusFieldSoon("sheetTaskTitle");
+      renderNewTaskSheet(); // no keyboard until the name field is tapped (see focusFieldSoon)
     }
 
     // Rendered once per open (fresh inputs, or the unsent draft); pills then update in place.
@@ -9114,17 +9164,21 @@ var HuntCore = (() => {
 
     function renderListsViewHtml() {
       const lists = listsSorted();
+      const collapsedIds = readCollapsedLists();
       const cards = lists.map(l => {
         const title = escapeHtml(l.title);
         const p = listProgress(l);
+        const collapsed = collapsedIds.has(l.id);
         return `
-          <section class="list-card" aria-label="${title}">
+          <section class="list-card${collapsed ? " collapsed" : ""}" aria-label="${title}" data-list-id="${escapeHtml(l.id)}">
             <div class="list-card-head">
+              <button class="checklist-icon-btn list-collapse-btn" aria-expanded="${collapsed ? "false" : "true"}" aria-controls="listBody-${escapeHtml(l.id)}" aria-label="${collapsed ? "Expand" : "Collapse"} ${title}" onclick="toggleListCollapsed(${jsArg(l.id)})">${SVG_CHEVRON}</button>
               <input class="checklist-text list-title-input" value="${title}" maxlength="${HuntCore.MAX_LIST_TITLE_LENGTH}" aria-label="Rename ${title}" onkeydown="if(isSubmitKey(event)) this.blur()" onchange="renameListById(${jsArg(l.id)}, this.value)" />
               ${p.total > 0 ? `<span class="list-progress" aria-label="${p.done} of ${p.total} ticked"><span aria-hidden="true">${p.done}/${p.total}</span></span>` : ""}
               <button class="checklist-icon-btn" aria-label="Delete List ${title}" onclick="deleteListById(${jsArg(l.id)})">${SVG_TRASH}</button>
             </div>
             ${p.total > 0 ? `<div class="list-meter${p.done === p.total ? " complete" : ""}" aria-hidden="true"><span style="width:${Math.round((p.done / p.total) * 100)}%"></span></div>` : ""}
+            <div class="list-card-body" id="listBody-${escapeHtml(l.id)}" ${collapsed ? "inert" : ""}><div class="list-card-body-inner">
             <div class="checklist-items">${checklistRowsHtml(listItemsOf(l), "list", l.id)}</div>
             <div class="checklist-add-row">
               <input id="listNew-${escapeHtml(l.id)}" class="sheet-input" maxlength="${HuntCore.MAX_CHECKLIST_TEXT_LENGTH}" placeholder="Add an item..." aria-label="New item" onkeydown="if(isSubmitKey(event)) addItemToList(${jsArg(l.id)})" />
@@ -9134,6 +9188,7 @@ var HuntCore = (() => {
               <button class="list-action-btn" aria-label="Untick all" ${p.done === 0 ? "disabled" : ""} onclick="editListItems(${jsArg(l.id)}, 'untickAll')">Untick all</button>
               <button class="list-action-btn" aria-label="Clear ticked" ${p.done === 0 ? "disabled" : ""} onclick="editListItems(${jsArg(l.id)}, 'clearTicked')">Clear ticked</button>
             </div>
+            </div></div>
           </section>`;
       }).join("");
       return `
@@ -9152,6 +9207,41 @@ var HuntCore = (() => {
           ? emptyCardHtml("No Lists yet", "Name one above, then add its items: a shopping List, a packing List.", [])
           : `<div class="habits-grid">${cards}</div>`}
       `;
+    }
+
+    // Which Lists are collapsed: a view preference of this phone, never synced (the desktop keeps
+    // its own under the same key). Unreadable storage leaves every List open.
+    const COLLAPSED_LISTS_KEY = "hunt-collapsed-lists-v1";
+    function readCollapsedLists() {
+      try {
+        const ids = JSON.parse(localStorage.getItem(COLLAPSED_LISTS_KEY) || "[]");
+        return new Set(Array.isArray(ids) ? ids.filter(id => typeof id === "string") : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    // Folds or opens one List in place (no re-render, so the CSS transition plays and nothing else
+    // on the screen moves). The folded part is inert: no focus or TalkBack stop in what is hidden.
+    function toggleListCollapsed(listId) {
+      const card = Array.from(document.querySelectorAll("#mainContainer .list-card")).find(c => c.dataset.listId === listId);
+      const ids = readCollapsedLists();
+      const collapse = !ids.has(listId);
+      if (collapse) ids.add(listId);
+      else ids.delete(listId);
+      for (const id of Array.from(ids)) if (!findList(id)) ids.delete(id); // deleted Lists drop out
+      try { localStorage.setItem(COLLAPSED_LISTS_KEY, JSON.stringify(Array.from(ids))); } catch (e) { /* folds for this session only */ }
+      playClickSound();
+      if (!card) return;
+      card.classList.toggle("collapsed", collapse);
+      const body = card.querySelector(".list-card-body");
+      if (body) body.toggleAttribute("inert", collapse);
+      const btn = card.querySelector(".list-collapse-btn");
+      const l = findList(listId);
+      if (btn) {
+        btn.setAttribute("aria-expanded", collapse ? "false" : "true");
+        btn.setAttribute("aria-label", (collapse ? "Expand " : "Collapse ") + (l ? l.title : ""));
+      }
     }
 
     // Keeps the keyboard up on a field the re-render just replaced (adding several items in a row).
@@ -13305,15 +13395,14 @@ ${planStepsHtml}
             const statusSlotHtml = !inPlace ? "" : stableSlotHtml(statusStates,
               skippedToday ? "skipped" : isCount ? "count" : isAvoid ? (slips > 0 ? "slipped" : "kept") : "freq");
             const freqHtml = inPlace && freqOnly ? "" : `<span class="habit-card-freq">${frequencyLabel}</span>`;
-            // The wide text actions (Undo skip, Log a Slip) sit in the footer, where their reserved slot
-            // never narrows the title; only the round play button shares the header with the menu.
-            const footActionStates = { undoSkip: `<button class="sync-chip pressable" style="height:var(--touch-min);padding:0 12px;" onclick="setHabitTodaySkipped(${jsArg(h.id)}, false)" aria-label="Undo skip: ${title}">Undo skip</button>` };
-            if (kind === "avoid") {
-              footActionStates.log = avoidSlipButtonHtml(h, 0);
-              footActionStates.undoSlip = avoidSlipButtonHtml(h, 1);
-            }
-            const footActionSlotHtml = !inPlace ? "" : stableSlotHtml(footActionStates,
-              skippedToday ? "undoSkip" : isAvoid ? (slips > 0 ? "undoSlip" : "log") : null);
+            // A Skipped day's Undo is its tick circle (dashed), so no hidden "Undo skip" holds room on the
+            // card: a reserved slot that no longer fit beside the strip (larger system text) wrapped onto
+            // an empty line of its own. Only an Avoid Habit keeps a text action, Log a Slip / Undo Slip,
+            // in the footer, where the title keeps its width.
+            const footActionSlotHtml = !inPlace || kind !== "avoid" ? "" : stableSlotHtml(
+              { log: avoidSlipButtonHtml(h, 0), undoSlip: avoidSlipButtonHtml(h, 1) },
+              skippedToday ? null : slips > 0 ? "undoSlip" : "log");
+            const undoSkipRingHtml = `<button class="task-check-ring skipped" style="margin-top:2px;" onclick="setHabitTodaySkipped(${jsArg(h.id)}, false)" aria-label="Undo skip: ${title}" title="Skipped ${period}. Tap to undo">${SVG_SKIP}</button>`;
             const playSlotHtml = !inPlace || kind === "avoid" || !row.holdsFocusSlot ? "" : stableSlotHtml(
               { play: `<button class="mini-play-btn" onclick="focusHabitToday(${jsArg(h.id)})" aria-label="Start focus on ${title}">${SVG_PLAY}</button>` },
               !skippedToday && row.focusable ? "play" : null);
@@ -13333,7 +13422,7 @@ ${planStepsHtml}
             return `
               <div class="queue-item-card habit-card ${doneToday ? "completed" : ""}" data-habit-id="${escapeHtml(h.id)}">
                 <div class="card-edge-bar" style="background:${hex};"></div>
-                ${isAvoid ? avoidMarkHtml(slips > 0) : isCount ? countPlusButtonHtml(h, doneToday, hex) : `
+                ${skippedToday ? undoSkipRingHtml : isAvoid ? avoidMarkHtml(slips > 0) : isCount ? countPlusButtonHtml(h, doneToday, hex) : `
                 ${asked ? `<button class="task-check-ring ${doneToday ? "done" : ""}${milestonePing ? " milestone-ping" : ""}" style="${doneToday ? `background:${hex};` : ""}margin-top:2px;" onclick="toggleHabitToday(${jsArg(h.id)})" aria-label="${doneToday ? "Reopen" : "Complete"} today's habit ${title}" aria-pressed="${doneToday}">` : `<button class="task-check-ring" style="margin-top:2px;" disabled aria-label="${week ? "Not asked again this week" : "Not scheduled today"}: ${title}">`}
                   ${SVG_CHECK}
                 </button>`}
@@ -13353,7 +13442,7 @@ ${planStepsHtml}
                   ${playSlotHtml}
                   <button class="more-dots-btn" onclick="openHabitEditorSheet(${jsArg(h.id)})" aria-label="Edit habit ${title}">${SVG_MORE}</button>
                 </div>
-                <div class="habit-card-foot">
+                <div class="habit-card-foot${week ? " has-week-stat" : ""}">
                   <div class="habit-card-week">
                     <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
                     ${weekStat}

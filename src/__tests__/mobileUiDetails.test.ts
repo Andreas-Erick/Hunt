@@ -164,7 +164,7 @@ describe("sheet focus", () => {
     expect(pageErrors(p)).toEqual([]);
   });
 
-  it("Escape and the Task Options sheet follow the same rule; a form sheet still focuses its first field", () => {
+  it("Escape and the Task Options sheet follow the same rule; New Task also opens on its dialog, not its field", () => {
     const p = load({ seedState: baseState() });
     const row = one(p, '#mainContainer [onclick^="openTaskInspectorSheet"]');
     row.focus();
@@ -178,7 +178,8 @@ describe("sheet focus", () => {
     const fab = one(p, "#fabBtn");
     fab.focus();
     click(p, fab);
-    expect(p.document.activeElement?.id).toBe("sheetTaskTitle");
+    // No keyboard until the name field is tapped: focus waits on the dialog's close button.
+    expect(p.document.activeElement?.classList.contains("sheet-close")).toBe(true);
     p.closeSheet();
     expect(p.document.activeElement).toBe(fab);
   });

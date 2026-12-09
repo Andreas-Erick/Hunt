@@ -112,3 +112,28 @@ describe("the Lists section", () => {
     await waitFor(async () => expect(await listRow()).toBeUndefined());
   });
 });
+
+describe("collapsing a List", () => {
+  it("folds its items under the header, remembers it on this device, and opens again", async () => {
+    window.localStorage.removeItem("hunt-collapsed-lists-v1");
+    await db.lists.put(seedList());
+    const { unmount } = render(<ListsView />);
+    const card = await screen.findByRole("region", { name: "Groceries" });
+    expect(within(card).getAllByRole("checkbox")).toHaveLength(3);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Collapse Groceries" }));
+    await waitFor(() => expect(within(card).queryAllByRole("checkbox")).toHaveLength(0));
+    expect(within(card).getByRole("button", { name: "Expand Groceries" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(card).getByLabelText("2 of 3 ticked")).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem("hunt-collapsed-lists-v1") ?? "[]")).toEqual(["list-1763400000000-abcd"]);
+
+    // Remembered: a fresh mount starts folded.
+    unmount();
+    render(<ListsView />);
+    const again = await screen.findByRole("region", { name: "Groceries" });
+    expect(within(again).queryAllByRole("checkbox")).toHaveLength(0);
+    fireEvent.click(within(again).getByRole("button", { name: "Expand Groceries" }));
+    await waitFor(() => expect(within(again).getAllByRole("checkbox")).toHaveLength(3));
+    window.localStorage.removeItem("hunt-collapsed-lists-v1");
+  });
+});

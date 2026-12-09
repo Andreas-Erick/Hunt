@@ -128,13 +128,21 @@ export function formatCountAmount(amount: number): string {
   return String(cleanCountAmount(amount));
 }
 
-/** A Count Habit day's progress as its row shows it: "2 / 3 miles", or "5 / 3" with no unit. */
+/**
+ * A total or target for reading, grouped: "10,000", "2.5". Display only: a field's value keeps
+ * formatCountAmount, since parseCountAmount reads it back.
+ */
+function displayCountAmount(amount: number): string {
+  return cleanCountAmount(amount).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/** A Count Habit day's progress as its row shows it: "2 / 3 miles", "4,200 / 10,000 steps", or "5 / 3" with no unit. */
 export function countProgressLabel(
   habit: Readonly<Pick<Partial<Habit>, "target" | "unit">>,
   amount: number
 ): string {
   const unit = typeof habit.unit === "string" ? habit.unit.trim() : "";
-  const label = `${formatCountAmount(amount)} / ${formatCountAmount(countTargetOf(habit))}`;
+  const label = `${displayCountAmount(amount)} / ${displayCountAmount(countTargetOf(habit))}`;
   return unit ? `${label} ${unit}` : label;
 }
 

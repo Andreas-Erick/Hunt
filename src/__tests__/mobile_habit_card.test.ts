@@ -123,17 +123,29 @@ describe("phone Habit card", () => {
 
 // The header row (tick, title, menu) is all a narrow phone has for the title. A control that comes
 // and goes keeps a reserved slot, so a wide text one there (Undo skip, Log a Slip) held its width
-// even while hidden and squeezed the title column; those live in the full-width footer instead.
+// even while hidden and squeezed the title column. In the footer, a hidden Undo skip that no longer
+// fit beside the strip (larger system text) wrapped onto an empty line, so a Skipped day's Undo is
+// its own tick circle, and no card holds a hidden text action.
 describe("phone Habit card layout", () => {
   const header = (c: Element) => c.querySelector(".queue-item-right")!;
   const footer = (c: Element) => c.querySelector(".habit-card-foot")!;
 
-  it("keeps only the play button and the menu in the header; Undo skip waits in the footer", () => {
+  it("keeps only the play button and the menu in the header, and no hidden Undo skip anywhere", () => {
     const c = card(habitsScreen({}, [dayRow("2026-05-11")]));
     expect(header(c).querySelector('[aria-label="Start focus on Gym"]')).not.toBeNull();
     expect(header(c).querySelector('[aria-label="Edit habit Gym"]')).not.toBeNull();
-    expect(header(c).querySelector('[aria-label^="Undo skip"]')).toBeNull();
-    expect(footer(c).querySelector('[aria-label="Undo skip: Gym"]')).not.toBeNull();
+    expect(c.querySelector('[aria-label^="Undo skip"]')).toBeNull();
+    expect(footer(c).querySelector("[data-slot-off]")).toBeNull();
+  });
+
+  it("makes a Skipped day's tick circle its Undo skip", () => {
+    const p = habitsScreen({}, [dayRow("2026-05-11", { skipped: true })]);
+    const undo = card(p).querySelector('button.task-check-ring.skipped[aria-label="Undo skip: Gym"]');
+    expect(undo).not.toBeNull();
+    expect(footer(card(p)).querySelector("button")).toBeNull();
+    (undo as HTMLElement).click();
+    expect(card(p).querySelector(`[aria-label="Complete today's habit Gym"]`)).not.toBeNull();
+    expect(pageErrors(p)).toEqual([]);
   });
 
   it("puts an Avoid Habit's Slip button in the footer, not beside the title", () => {

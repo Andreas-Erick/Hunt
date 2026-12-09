@@ -5,6 +5,7 @@ import {
   addHabitDayCount,
   buildHabitTaskRow,
   countProgressLabel,
+  formatCountAmount,
   habitDayOutcome,
   habitKindOf,
   parseCountAmount,
@@ -86,6 +87,10 @@ describe("countProgressLabel and parseCountAmount", () => {
     expect(countProgressLabel(JOG, 2)).toBe("2 / 3 miles");
     expect(countProgressLabel(JOG, 5)).toBe("5 / 3 miles");
     expect(countProgressLabel({ target: 7 }, 2.5)).toBe("2.5 / 7");
+    // Large figures are grouped for reading; a field's value stays plain (formatCountAmount).
+    expect(countProgressLabel({ target: 10000, unit: "steps" }, 4200)).toBe("4,200 / 10,000 steps");
+    expect(countProgressLabel({ target: 1500.5 }, 1234.25)).toBe("1,234.25 / 1,500.5");
+    expect(formatCountAmount(10000)).toBe("10000");
   });
 
   it("reads a typed amount, with a comma or point for decimals, and refuses anything else", () => {

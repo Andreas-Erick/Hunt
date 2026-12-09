@@ -186,3 +186,47 @@ describe("the phone's Lists section", () => {
     expect(listsOf(p)).toEqual([]);
   });
 });
+
+// Collapsing a List folds its items, add field and actions under the header, in place (no
+// re-render, so the CSS transition plays); the folded part is inert. Which Lists are folded is
+// this phone's own view preference: it survives a re-render and a restart, and never syncs.
+describe("phone Lists: collapsing", () => {
+  const toggle = (p: MobileWindow, verb: "Collapse" | "Expand") =>
+    card(p, "Groceries").querySelector(`button[aria-label="${verb} Groceries"]`) as HTMLElement | null;
+
+  it("folds a List to its header and opens it again", () => {
+    const p = load([GROCERIES]);
+    const body = card(p, "Groceries").querySelector(".list-card-body")!;
+    expect(body.hasAttribute("inert")).toBe(false);
+
+    click(p, toggle(p, "Collapse"));
+    expect(card(p, "Groceries").classList.contains("collapsed")).toBe(true);
+    expect(body.hasAttribute("inert")).toBe(true);
+    expect(toggle(p, "Expand")?.getAttribute("aria-expanded")).toBe("false");
+    // The header still tells how far the List is.
+    expect(card(p, "Groceries").querySelector('[aria-label="2 of 3 ticked"]')).not.toBeNull();
+
+    click(p, toggle(p, "Expand"));
+    expect(card(p, "Groceries").classList.contains("collapsed")).toBe(false);
+    expect(body.hasAttribute("inert")).toBe(false);
+    expect(toggle(p, "Collapse")?.getAttribute("aria-expanded")).toBe("true");
+    expect(pageErrors(p)).toEqual([]);
+  });
+
+  it("stays folded across a re-render, and never enters the synced state", () => {
+    const p = load([GROCERIES]);
+    click(p, toggle(p, "Collapse"));
+    p.switchView("command");
+    p.switchView("lists");
+    expect(card(p, "Groceries").classList.contains("collapsed")).toBe(true);
+    expect(card(p, "Groceries").querySelector(".list-card-body")?.hasAttribute("inert")).toBe(true);
+    expect(p.localStorage.getItem(STATE_KEY)).not.toContain("collapsed");
+  });
+
+  it("animates the fold with a CSS transition, not a re-render", () => {
+    const p = load([GROCERIES]);
+    const before = card(p, "Groceries");
+    click(p, toggle(p, "Collapse"));
+    expect(card(p, "Groceries")).toBe(before); // the same element: the transition can play
+  });
+});

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useShallow } from "zustand/react/shallow";
-import { Eraser, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, Eraser, Plus, RotateCcw, Trash2 } from "lucide-react";
 import type { List } from "@/lib/domainTypes";
 import { listItemsOf, listProgress, MAX_LIST_TITLE_LENGTH, type ListEdit } from "@/lib/lists";
 import { reads } from "@/lib/reads";
@@ -13,6 +13,30 @@ import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { HeightReveal } from "./HeightReveal";
 import { ChecklistItemsEditor } from "./TaskChecklist";
 import { BTN_PRIMARY, CARD, EmptyState } from "./ui";
+
+/**
+ * Which Lists are collapsed: a view preference of this device (not synced), kept by List id.
+ * The phone keeps its own under the same key in its own storage.
+ */
+export const COLLAPSED_LISTS_KEY = "hunt-collapsed-lists-v1";
+
+function readCollapsedLists(): Set<string> {
+  try {
+    const raw = typeof window === "undefined" ? null : window.localStorage.getItem(COLLAPSED_LISTS_KEY);
+    const ids: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set(); // unreadable: every List open, as on a first run
+  }
+}
+
+function writeCollapsedLists(ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(COLLAPSED_LISTS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // storage full or blocked: the List still folds for this session
+  }
+}
 
 const ACTION_BUTTON =
   "flex min-h-8 coarse:min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-neutral-300 transition-[color,background-color,opacity] duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:opacity-80 disabled:pointer-events-none disabled:opacity-30";
@@ -34,6 +58,19 @@ export function ListsView() {
   // the caret moves into its "Add an item" field: a List is named, then filled.
   const idsBeforeCreateRef = useRef<Set<string> | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsedLists);
+  const toggleCollapsed = (listId: string) => {
+    hudAudio.playClick();
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(listId)) next.delete(listId);
+      else next.add(listId);
+      // Ids of deleted Lists drop out, so the stored set never grows.
+      for (const id of next) if (lists && !lists.some((l) => l.id === id)) next.delete(id);
+      writeCollapsedLists(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const before = idsBeforeCreateRef.current;
@@ -111,7 +148,12 @@ export function ListsView() {
       ) : (
         <div ref={gridRef} className="grid items-start gap-3.5 md:grid-cols-2">
           {lists.map((list) => (
-            <ListCard key={list.id} list={list} />
+            <ListCard
+              key={list.id}
+              list={list}
+              collapsed={collapsed.has(list.id)}
+              onToggleCollapsed={() => toggleCollapsed(list.id)}
+            />
           ))}
         </div>
       )}
@@ -119,7 +161,16 @@ export function ListsView() {
   );
 }
 
-function ListCard({ list }: { list: List }) {
+function ListCard({
+  list,
+  collapsed,
+  onToggleCollapsed,
+}: {
+  list: List;
+  /** Folded to its header: name, count and delete; the items slide away. */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+}) {
   const { renameList, editList, deleteList } = useCommandStore(
     useShallow((s) => ({ renameList: s.renameList, editList: s.editList, deleteList: s.deleteList }))
   );
@@ -138,7 +189,20 @@ function ListCard({ list }: { list: List }) {
         {list.title}
       </h2>
       <div className="flex items-center gap-2">
-        <ListChecks className="h-4 w-4 shrink-0 text-hud-muted" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-controls={`list-body-${list.id}`}
+          aria-label={`${collapsed ? "Expand" : "Collapse"} ${list.title}`}
+          title={collapsed ? "Show items" : "Hide items"}
+          className="-ml-1.5 flex h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 items-center justify-center rounded-lg text-hud-muted transition-[color,background-color,opacity] duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
+        >
+          <ChevronDown
+            className={`h-4 w-4 transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
         {/* Keyed by the stored title: a rename saved here or synced in resets the field. */}
         <ListTitleField key={list.title} list={list} onRename={(title) => void renameList(list.id, title)} />
         {/* Tabular digits: ticking an item changes a digit, which must not narrow the title field beside it. */}
@@ -160,6 +224,9 @@ function ListCard({ list }: { list: List }) {
         </ConfirmDeleteButton>
       </div>
 
+      {/* Collapsing slides the items, the add field and the List actions away; the header stays. */}
+      <HeightReveal show={!collapsed}>
+      <div id={`list-body-${list.id}`} className="space-y-2">
       <ChecklistItemsEditor items={listItemsOf(list)} onEdit={edit} newItemLabel="New item" addLabel="Add item" />
 
       {/* Untick all keeps items; Clear ticked deletes them, so it sits on the opposite edge.
@@ -185,6 +252,8 @@ function ListCard({ list }: { list: List }) {
           <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
           Clear ticked
         </ConfirmDeleteButton>
+      </div>
+      </HeightReveal>
       </div>
       </HeightReveal>
     </section>
