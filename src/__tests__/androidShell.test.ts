@@ -311,10 +311,10 @@ describe("AndroidManifest.xml and backup rules", () => {
     ]);
   });
 
-  it("is versionCode >= 34 (1.21.0) so it installs over the shipped 1.20.1 (33)", () => {
+  it("is versionCode >= 35 (1.21.1) so it installs over the shipped 1.21.0 (34)", () => {
     const code = Number(/android:versionCode="(\d+)"/.exec(manifest)?.[1]);
-    expect(code).toBeGreaterThanOrEqual(34);
-    expect(/android:versionName="([^"]+)"/.exec(manifest)?.[1]).toBe("1.21.0");
+    expect(code).toBeGreaterThanOrEqual(35);
+    expect(/android:versionName="([^"]+)"/.exec(manifest)?.[1]).toBe("1.21.1");
   });
 
   it("declares tablet screen support and multi-window resizeability", () => {
