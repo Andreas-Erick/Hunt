@@ -636,3 +636,84 @@ test.describe(`phone app geometry (${look})`, () => {
   }
 });
 }
+
+// The top bar's view tabs on a desktop window. Where the eight tabs have the room (a
+// 1280px browser window; the desktop launcher, whose Minimize / Fullscreen / Exit buttons
+// take header room, from 1440px) every tab fits: an overflowing strip slides its last tab
+// (Guide) under the fade beside Search. Where the strip must scroll (a narrower launcher
+// window) the active tab stays in view, also after the tabs were docked as a side rail
+// and moved back, which rebuilds the strip scrolled to its start.
+const HEADER_FIT_VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+];
+test.describe("desktop top bar: tabs fit, and the active tab survives a rail round trip", () => {
+  for (const launcher of [false, true]) {
+    for (const vp of HEADER_FIT_VIEWPORTS) {
+      const mustFit = !launcher || vp.width >= 1440;
+      test(`${label(vp)}${launcher ? " in the launcher" : ""}: ${mustFit ? "every tab fits" : "Guide stays in view"}, before and after a rail round trip`, async ({ page }) => {
+        // The launcher hands the page its pairing key, which shows the window controls.
+        if (launcher) await page.addInitScript(() => window.localStorage.setItem("hunt-sync-token-v1", "k".repeat(43)));
+        await page.setViewportSize(vp);
+        await openSeededDesktopApp(page);
+        if (launcher) await expect(page.locator("header").getByRole("button", { name: "Exit Hunt" })).toBeVisible();
+
+        const check = async (when: string) => {
+          const m = await page.evaluate(() => {
+            const nav = document.querySelector("header nav") as HTMLElement;
+            const guide = Array.from(nav.querySelectorAll("button")).find((b) => b.textContent === "Guide")!;
+            const search = document.querySelector("[data-testid='command-palette-trigger']")!;
+            const n = nav.getBoundingClientRect();
+            const g = guide.getBoundingClientRect();
+            return {
+              overflow: nav.scrollWidth - nav.clientWidth,
+              guideLeft: g.left,
+              guideRight: g.right,
+              navLeft: n.left,
+              navRight: n.right,
+              searchLeft: search.getBoundingClientRect().left,
+            };
+          });
+          if (mustFit) expect(m.overflow, `${when}: tab strip overflows by ${m.overflow}px`).toBeLessThanOrEqual(0);
+          expect(m.guideLeft, `${when}: Guide starts before the tab strip`).toBeGreaterThanOrEqual(m.navLeft - 1);
+          expect(m.guideRight, `${when}: Guide ends past the tab strip`).toBeLessThanOrEqual(m.navRight + 1);
+          expect(m.guideRight, `${when}: Guide runs under Search`).toBeLessThan(m.searchLeft);
+        };
+
+        // Guide is the last tab: as the active one it must be in view wherever the strip scrolls.
+        await clickDesktopNav(page, "Guide");
+        await check("on Guide");
+        await page.getByTestId("nav-grip").click();
+        await expect(page.getByTestId("side-rail")).toBeVisible();
+        await page.getByTestId("rail-to-top").click();
+        await expect(page.locator("header nav")).toBeVisible();
+        await check("after docking and undocking");
+      });
+    }
+  }
+});
+
+// Home's day dial: the four hour labels (00:00, 06:00, 12:00, 18:00) never overlap the
+// hour ticks. At the sides a label is wider than it is tall, so it needs more room there.
+test.describe("desktop Home day dial", () => {
+  for (const vp of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 2560, height: 1440 }]) {
+    test(`${label(vp)}: hour labels clear the ticks`, async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("hunt-home-day-view", "dial"));
+      await page.setViewportSize(vp);
+      await openSeededDesktopApp(page);
+      const dial = page.getByTestId("day-dial");
+      await expect(dial).toBeVisible();
+      const overlaps = await dial.evaluate((root) => {
+        const hit = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const ticks = Array.from(root.querySelectorAll("svg line")).map((l) => l.getBoundingClientRect());
+        return Array.from(root.querySelectorAll("svg text")).flatMap((t) => {
+          const r = t.getBoundingClientRect();
+          return ticks.filter((k) => hit(r, k)).map(() => t.textContent ?? "");
+        });
+      });
+      expect(overlaps, `labels overlapping a tick: ${overlaps.join(", ")}`).toEqual([]);
+    });
+  }
+});

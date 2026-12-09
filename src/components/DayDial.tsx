@@ -8,6 +8,17 @@ const SIZE = 400;
 const C = SIZE / 2;
 const R = 160;
 const RING = 30;
+/** Inner end of the long (6-hourly) ticks. */
+const MAJOR_TICK_INNER = R - RING / 2 - 16;
+const LABEL_GAP = 8;
+/** Where each hour label's tick-facing edge sits, from the centre. */
+const LABEL_EDGE = MAJOR_TICK_INNER - LABEL_GAP;
+const HOUR_LABELS = [
+  { hour: 0, dx: 0, dy: -1, anchor: "middle", baseline: "hanging" },
+  { hour: 6, dx: 1, dy: 0, anchor: "end", baseline: "central" },
+  { hour: 12, dx: 0, dy: 1, anchor: "middle", baseline: "text-after-edge" },
+  { hour: 18, dx: -1, dy: 0, anchor: "start", baseline: "central" },
+] as const;
 
 /** Fractional hour of the day for a time. */
 function hourOf(ms: number): number {
@@ -74,7 +85,7 @@ export function DayDial({ logs, live, nowMs }: DayDialProps) {
         {Array.from({ length: 24 }, (_, h) => {
           const major = h % 6 === 0;
           const a = point(h, R - RING / 2 - 6);
-          const b = point(h, R - RING / 2 - (major ? 16 : 11));
+          const b = point(h, major ? MAJOR_TICK_INNER : R - RING / 2 - 11);
           return (
             <line
               key={h}
@@ -88,21 +99,21 @@ export function DayDial({ logs, live, nowMs }: DayDialProps) {
             />
           );
         })}
-        {[0, 6, 12, 18].map((h) => {
-          const p = point(h, R - RING / 2 - 32);
-          return (
-            <text
-              key={h}
-              x={p.x}
-              y={p.y}
-              textAnchor="middle"
-              dominantBaseline="central"
-              className="fill-hud-muted font-mono text-[17px] tabular-nums"
-            >
-              {String(h).padStart(2, "0")}:00
-            </text>
-          );
-        })}
+        {/* Each label is anchored by its edge that faces the ticks, LABEL_GAP inside their
+            inner end: a side label is wider than it is tall, so centring them all on one
+            circle pushed 06:00 and 18:00 into the ticks. */}
+        {HOUR_LABELS.map(({ hour, dx, dy, anchor, baseline }) => (
+          <text
+            key={hour}
+            x={C + dx * LABEL_EDGE}
+            y={C + dy * LABEL_EDGE}
+            textAnchor={anchor}
+            dominantBaseline={baseline}
+            className="fill-hud-muted font-mono text-[17px] tabular-nums"
+          >
+            {String(hour).padStart(2, "0")}:00
+          </text>
+        ))}
 
         {logs.map((l) => (
           <path

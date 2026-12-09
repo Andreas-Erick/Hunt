@@ -207,7 +207,8 @@ export function TopTelemetryBar() {
   }, [inFocus]);
 
   // At narrow widths the nav scrolls sideways: keep the active tab in view
-  // (e.g. Review or Guide on a half-screen window).
+  // (e.g. Review or Guide on a half-screen window). Also when the strip is rebuilt
+  // after the side rail is undocked: a new strip starts scrolled to its start.
   useEffect(() => {
     const nav = navRef.current;
     const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -219,7 +220,7 @@ export function TopTelemetryBar() {
     } else if (tabBox.right > navBox.right) {
       nav.scrollLeft += tabBox.right - navBox.right;
     }
-  }, [activeView]);
+  }, [activeView, railActive]);
 
   // Hide the top bar completely when inside Focus view so Focus mode is 100% distraction-free
   if (inFocus) {
@@ -288,7 +289,7 @@ export function TopTelemetryBar() {
                 aria-label="Dock the tabs on the left"
                 title="Drag the tabs to the left edge, or click, to dock them as a side rail"
                 data-testid="nav-grip"
-                className="-mr-2 hidden lg:inline-flex h-10 w-8 shrink-0 cursor-grab items-center justify-center rounded-md text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:cursor-grabbing"
+                className="hidden lg:-mx-5 lg:inline-flex h-10 w-8 shrink-0 cursor-grab items-center justify-center rounded-md text-hud-muted transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:cursor-grabbing"
               >
                 <GripVertical className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -322,7 +323,7 @@ export function TopTelemetryBar() {
                       hudAudio.playClick();
                       setActiveView(item.id);
                     }}
-                    className={`inline-flex min-h-10 coarse:min-h-11 shrink-0 items-center rounded-lg px-2 lg:px-3.5 text-xs font-medium lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
+                    className={`inline-flex min-h-10 coarse:min-h-11 shrink-0 items-center rounded-lg px-2 lg:px-3 text-xs lg:text-sm transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:opacity-80 ${
                       isActive
                         ? "bg-white/[0.09] text-white"
                         : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200"
