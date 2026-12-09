@@ -913,7 +913,7 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     expect(pageErrors(p)).toEqual([]);
   });
 
-  it("composer sheets toggle body.sheet-open and focus their title input synchronously inside the tap gesture", () => {
+  it("New Task focuses its title synchronously inside the tap gesture (quick entry)", () => {
     const p = load({ seedState: baseState() });
     expect(p.document.body.classList.contains("sheet-open")).toBe(false);
 
@@ -922,18 +922,24 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     expect(p.document.activeElement?.id).toBe("sheetTaskTitle");
     p.closeSheet();
     expect(p.document.body.classList.contains("sheet-open")).toBe(false);
+  });
 
-    p.openNewQuestSheet();
+  // A focused field raises the Android keyboard, which takes the first Back for itself: an untouched
+  // New Habit / New Quest then needed two Backs to dismiss, and the keyboard hid its pickers.
+  it.each([
+    ["New Habit", "openNewHabitSheet()"],
+    ["New Quest", "openNewQuestSheet()"],
+  ])("%s opens with focus on the dialog, not a text field, so one Back dismisses it", (_name, open) => {
+    const p = load({ seedState: baseState() });
+    p.eval(open);
     expect(p.document.body.classList.contains("sheet-open")).toBe(true);
-    expect(p.document.activeElement?.id).toBe("newQuestTitleInput");
-    p.closeSheet();
-    expect(p.document.body.classList.contains("sheet-open")).toBe(false);
+    const active = p.document.activeElement as HTMLElement | null;
+    expect(active?.closest("#sheetContainer")).not.toBeNull();
+    expect(active?.matches("input, textarea, [contenteditable]")).toBe(false);
 
-    p.eval("openNewHabitSheet()");
-    expect(p.document.body.classList.contains("sheet-open")).toBe(true);
-    expect(p.document.activeElement?.id).toBe("newHabitTitleInput");
-    p.closeSheet();
+    expect(p.eval("window.__huntBack()")).toBe(true);
     expect(p.document.body.classList.contains("sheet-open")).toBe(false);
+    expect(pageErrors(p)).toEqual([]);
   });
 
   it("renders long quest, task, and habit names with balanced alignment, ellipsized metadata pills, and clean Review bars", () => {
@@ -1180,8 +1186,9 @@ describe("smooth keyboard sheets and long-name aesthetics", () => {
     expect(p.document.body.classList.contains("keyboard-open")).toBe(true);
     expect(p.document.body.classList.contains("keyboard-typing")).toBe(true);
     expect(p.document.querySelector("#sheetContainer .sheet-kb-lift")).not.toBeNull();
-    // slideUp keyframe no longer embeds var(--kb) (compositor-only, separated onto .sheet-kb-lift)
-    expect(block(css, "@keyframes slideUp")).not.toContain("--kb");
+    // the entrance keyframes never embed var(--kb) (compositor-only, separated onto .sheet-kb-lift)
+    expect(block(css, "@keyframes sheetRise")).not.toContain("--kb");
+    expect(block(css, "@keyframes sheetPop")).not.toContain("--kb");
 
     // Submit while the OS keyboard is still at 320dp (beginning its dismiss slide):
     // blur clears keyboard-typing immediately so the toast pill stays anchored at the bottom bar!

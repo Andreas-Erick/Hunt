@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import { Check, ChevronDown, Pause, Play, Repeat, Trash2 } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
-import { formatChronoMMSS, formatLoggedTime } from "@/lib/dateUtils";
+import { formatChronoMMSS, formatLoggedTime, isErrand } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import {
@@ -63,6 +63,11 @@ interface MaintenanceTaskRowProps extends OpenTaskRowBase {
   variant: "maintenance";
 }
 
+/** An Errand (ADR-0011): no Quest, never focused, so no play button. */
+interface ErrandTaskRowProps extends OpenTaskRowBase {
+  variant: "errand";
+}
+
 interface CompletedTaskRowProps {
   variant: "completed";
   task: Task;
@@ -74,6 +79,7 @@ interface CompletedTaskRowProps {
 export type TaskRowProps =
   | QueueTaskRowProps
   | MaintenanceTaskRowProps
+  | ErrandTaskRowProps
   | CompletedTaskRowProps;
 
 /** Small "Daily" badge of a task materialized from a habit. */
@@ -135,6 +141,7 @@ const ROW_ICON_BUTTON =
  * One task row on Home. `variant` picks the list it sits in:
  * - `queue`: a quest task (draggable, Alt+↑/↓ reorder)
  * - `maintenance`: an Other work task
+ * - `errand`: an Errand (no play button: never focused)
  * - `completed`: a task completed today (reopen, settling highlight)
  *
  * An open row is one line: the tick, the title, its meta, then Start focus
@@ -146,13 +153,14 @@ export function TaskRow(props: TaskRowProps) {
     case "queue":
       return <OpenTaskRow {...props} />;
     case "maintenance":
+    case "errand":
       return <OpenTaskRow {...props} />;
     case "completed":
       return <CompletedTaskRow {...props} />;
   }
 }
 
-function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
+function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps | ErrandTaskRowProps) {
   const {
     task,
     isCurrentlyActive,
@@ -166,6 +174,7 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
     onCloseDrawer,
   } = props;
   const inQueue = props.variant === "queue";
+  const errand = props.variant === "errand";
   const quest = inQueue ? props.quest : undefined;
   const showQuest = inQueue && quest && !props.hideQuestPill;
   const isDragOver = inQueue && props.isDragOver;
@@ -278,7 +287,7 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {avoidDay && !isCurrentlyActive ? null : running ? (
+          {errand || (avoidDay && !isCurrentlyActive) ? null : running ? (
             <button
               type="button"
               onClick={() => {
@@ -348,7 +357,7 @@ function CompletedTaskRow({
   const deleteTask = useCommandStore((s) => s.deleteTask);
   const reopenTaskById = useCommandStore((s) => s.reopenTaskById);
   const style = accentStyle(quest?.accentColor ?? "slate");
-  const questLabel = quest ? quest.title : "Other work";
+  const questLabel = quest ? quest.title : isErrand(task) ? "Errand" : "Other work";
 
   // Only the accent bar and the check are dimmed (dimming the card took the
   // title below AA contrast). While settling in (`isJustCompleted`), the row

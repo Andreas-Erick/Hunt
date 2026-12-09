@@ -14,6 +14,7 @@ export {
   dateKeyFromOffset,
   formatLoggedTime,
   habitTaskId,
+  isErrand,
   isMissedHabitTask,
   isOpenTask,
   isTaskVisibleToday,

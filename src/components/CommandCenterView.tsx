@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { reads } from "@/lib/reads";
 import { useShallow } from "zustand/react/shallow";
 import { accentColor, accentStyle } from "@/lib/questAccents";
-import { dateFromKey, isTaskVisibleToday, toLocalDateKey } from "@/lib/dateUtils";
+import { dateFromKey, isErrand, isTaskVisibleToday, toLocalDateKey } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { formatTelemetryDuration } from "@/lib/reviewAnalytics";
 import { useCommandStore } from "@/store/useCommandStore";
@@ -164,9 +164,11 @@ export function CommandCenterView() {
   );
 
   const maintenanceQueue = React.useMemo(
-    () => pendingTasks.filter((t) => t.questId === null),
+    () => pendingTasks.filter((t) => t.questId === null && !isErrand(t)),
     [pendingTasks]
   );
+
+  const errandQueue = React.useMemo(() => pendingTasks.filter(isErrand), [pendingTasks]); // ADR-0011
 
   // Completed today, newest first. Home is headed with today's date and its
   // totals are today's, so an earlier day's completion would read as a
@@ -528,6 +530,15 @@ export function CommandCenterView() {
                   {...openRowProps(task)}
                 />
               ))}
+            </div>
+          )}
+
+          {/* ERRANDS (ADR-0011): never focused, so no play button */}
+          {errandQueue.length > 0 && (
+            <div className="space-y-2 pt-4" data-testid="errands-section">
+              <h3 data-flow-key="errands-header" className={`${SECTION_LABEL} tabular-nums`}>Errands ({errandQueue.length})</h3>
+
+              {errandQueue.map((task) => <TaskRow key={task.id} variant="errand" {...openRowProps(task)} />)}
             </div>
           )}
           </div>

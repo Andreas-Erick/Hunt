@@ -239,6 +239,9 @@ export function buildDemoSeed(now: number = Date.now()): DemoSeed {
     reminderTime: "18:00",
   });
   task({ id: "demo-today-other", title: "Renew the domain name", scheduledDate: today });
+  // Errands (ADR-0011): one rolled over from yesterday, one with no date.
+  task({ id: "demo-errand-call", title: "Call the bank about the card", errand: true, scheduledDate: day(-1) });
+  task({ id: "demo-errand-batteries", title: "Buy AA batteries", errand: true });
 
   // ---- The week ahead, for Plan ----------------------------------------------------------
   const planned: Array<[number, string | null, string]> = [

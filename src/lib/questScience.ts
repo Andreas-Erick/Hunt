@@ -1,5 +1,5 @@
 import type { Quest, Task } from "./domainTypes";
-import { isOpenTask, toLocalDateKey } from "./dateUtils";
+import { isErrand, isOpenTask, toLocalDateKey } from "./dateUtils";
 
 export type CheckStatus = "pass" | "warn" | "fail";
 export type DraftVerdict = "empty" | "weak" | "fair" | "strong";
@@ -565,7 +565,7 @@ export function auditWorkspace(
       ? "Ambitious weekly load — check Review weekly to verify it stays sustainable."
       : "Over 35 h/wk of pure deep work often triggers the Planning Fallacy; consider trimming targets.";
 
-  const openTasks = tasks.filter((t) => isOpenTask(t, todayKey));
+  const openTasks = tasks.filter((t) => isOpenTask(t, todayKey) && !isErrand(t)); // ADR-0011
   const openTaskCount = openTasks.length;
   let questTaskCount = 0;
   let otherTaskCount = 0;

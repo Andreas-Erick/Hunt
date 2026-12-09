@@ -5,7 +5,7 @@
  */
 
 import { reads } from "@/lib/reads";
-import { isMissedHabitTask, toLocalDateKey } from "@/lib/dateUtils";
+import { isErrand, isMissedHabitTask, toLocalDateKey } from "@/lib/dateUtils";
 import {
   fromFocusSession,
   toFocusSession,
@@ -214,14 +214,18 @@ export function focusActions(
           const queued = await reads.queuedTasks();
           const todayKey = toLocalDateKey();
           // Nothing for today: start the first queued task of any day, never a
-          // missed daily habit day (that is history, not open work).
+          // missed daily habit day (that is history, not open work) nor an Errand.
           const chosen =
             pickNextFocusTask(queued, todayKey) ??
             queued
-              .filter((t) => !isMissedHabitTask(t, todayKey))
+              .filter((t) => !isMissedHabitTask(t, todayKey) && !isErrand(t))
               .sort(compareRank)[0];
           if (!chosen) return;
           targetId = chosen.id;
+        } else {
+          // An Errand is never focused (ADR-0011): no row offers it, and no other caller may start it.
+          const requested = await reads.task(targetId);
+          if (requested && isErrand(requested)) return;
         }
 
         const next = transitionFocus(session, { type: "start", taskId: targetId }, Date.now());

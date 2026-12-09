@@ -22,7 +22,7 @@ interface TaskComposerProps {
 
 /**
  * Home's dashed quick-add box. At rest it is one title line; focusing it or
- * typing reveals the optional description, the quest the task joins, and
+ * typing reveals the optional description, the quest the task joins (or Errand), and
  * Top / Bottom placement. It folds back once focus leaves and both fields are
  * empty (a typed draft keeps it open), or on Escape while it is empty.
  */
@@ -62,7 +62,9 @@ export function TaskComposer({
       : questChoice !== undefined && activeQuestMap.has(questChoice)
       ? questChoice
       : activeQuests[0]?.id ?? null;
-  const otherWorkSelected = questsLoaded && selectedQuestId === null;
+  // An Errand (ADR-0011) joins no Quest and starts with no date; its row sets a day later.
+  const [errandChosen, setErrandChosen] = useState(false);
+  const otherWorkSelected = questsLoaded && selectedQuestId === null && !errandChosen;
 
   const handleAdd = async (promoteToTop: boolean) => {
     const title = newTitle.trim();
@@ -83,8 +85,9 @@ export function TaskComposer({
       // Resolves false when the local write failed (the store reports it).
       created = await createTask({
         title,
-        questId: selectedQuestId,
+        questId: errandChosen ? null : selectedQuestId,
         promoteToTop,
+        ...(errandChosen ? { errand: true } : {}),
         ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       });
     } finally {
@@ -184,7 +187,7 @@ export function TaskComposer({
             >
               {activeQuests.map((q) => {
                 const st = accentStyle(q.accentColor);
-                const isSelected = selectedQuestId === q.id;
+                const isSelected = !errandChosen && selectedQuestId === q.id;
                 return (
                   <button
                     key={q.id}
@@ -192,6 +195,7 @@ export function TaskComposer({
                     onClick={() => {
                       hudAudio.playClick();
                       setQuestChoice(q.id);
+                      setErrandChosen(false);
                     }}
                     aria-pressed={isSelected}
                     className={`flex min-w-0 max-w-full sm:max-w-[230px] min-h-8 coarse:min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-[color,background-color,border-color,opacity] duration-150 ease-out active:opacity-80 ${
@@ -213,6 +217,7 @@ export function TaskComposer({
                 onClick={() => {
                   hudAudio.playClick();
                   setQuestChoice(null);
+                  setErrandChosen(false);
                 }}
                 aria-pressed={otherWorkSelected}
                 className={`flex min-h-8 coarse:min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-[color,background-color,border-color,opacity] duration-150 ease-out active:opacity-80 ${
@@ -223,6 +228,24 @@ export function TaskComposer({
               >
                 <span className="h-2 w-2 rounded-full bg-neutral-500" />
                 <span>Other work</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  hudAudio.playClick();
+                  setErrandChosen(true);
+                }}
+                aria-pressed={errandChosen}
+                title="No quest, no focus; undone, it rolls over to tomorrow"
+                className={`flex min-h-8 coarse:min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-[color,background-color,border-color,opacity] duration-150 ease-out active:opacity-80 ${
+                  errandChosen
+                    ? "border-white/30 bg-white/[0.08] text-white"
+                    : "border-white/[0.07] text-hud-muted hover:text-neutral-300"
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full border border-neutral-400" />
+                <span>Errand</span>
               </button>
             </div>
 

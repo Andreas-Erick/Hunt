@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { reads } from "@/lib/reads";
 import { toLocalDateKey } from "@/lib/dateKeys";
-import { isMissedHabitTask } from "@/lib/dateUtils";
+import { isErrand, isMissedHabitTask } from "@/lib/dateUtils";
 import { compareRank } from "@/lib/syncTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import { LOOKS, LOOK_LABEL, type Look } from "@/lib/lookPreference";
@@ -110,7 +110,8 @@ function CommandPaletteContent({
     const todayKey = toLocalDateKey();
     const tasks = await reads.undoneTasks();
     return tasks
-      .filter((t) => !isMissedHabitTask(t, todayKey))
+      // Every row here starts focus, so an Errand (never focused, ADR-0011) is not offered.
+      .filter((t) => !isMissedHabitTask(t, todayKey) && !isErrand(t))
       .sort((a, b) =>
         a.status === b.status ? compareRank(a, b) : a.status === "active" ? -1 : 1
       );

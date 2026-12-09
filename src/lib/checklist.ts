@@ -22,7 +22,7 @@ export type ChecklistEdit =
   | { kind: "move"; id: string; toIndex: number }
   | { kind: "remove"; id: string };
 
-type ChecklistTask = Pick<Task, "habitId" | "checklist">;
+type ChecklistTask = Pick<Task, "habitId" | "checklist" | "errand">;
 
 /** The Task's items (an absent or malformed Checklist reads as empty). */
 export function checklistOf(task: ChecklistTask): ChecklistItem[] {
@@ -34,9 +34,12 @@ export function newChecklistItemId(now: number = Date.now(), random: () => numbe
   return `chk-${now}-${random().toString(36).slice(2, 6).padEnd(4, "0")}`;
 }
 
-/** Habit day Tasks never hold a Checklist: a Habit's Outcome comes only from its Habit Kind. */
+/**
+ * Habit day Tasks never hold a Checklist (a Habit's Outcome comes only from its Habit Kind), nor
+ * do Errands (ADR-0011: a set of items is a List).
+ */
 export function canHoldChecklist(task: ChecklistTask): boolean {
-  return !task.habitId;
+  return !task.habitId && task.errand !== true;
 }
 
 /** `text` cut to the item limit without splitting a surrogate pair (the validator's cut). */

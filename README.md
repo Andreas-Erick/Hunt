@@ -207,6 +207,7 @@ step.
 | [0008](docs/adr/0008-habit-days-are-task-rows.md) | Habit days are Task rows | Id format is frozen |
 | [0009](docs/adr/0009-desktop-window-control-route.md) | Window control via a local route | Window buttons Windows-only |
 | [0010](docs/adr/0010-static-browser-demo.md) | Static browser demo from the same app | No sync; base path is build-time |
+| [0011](docs/adr/0011-errands-are-task-rows.md) | Errands are Task rows | Every work reader asks `isErrand` |
 
 ## Quickstart
 

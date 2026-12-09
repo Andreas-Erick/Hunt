@@ -120,6 +120,8 @@ interface CommandStoreState extends HabitDayActions, ListActions, FocusActions {
     questId: string | null;
     promoteToTop?: boolean;
     scheduledDate?: string;
+    /** An Errand (ADR-0011): no Quest, no Focus; undated unless scheduledDate is given. */
+    errand?: boolean;
   }) => Promise<boolean>;
   /**
    * The title is trimmed and cut to MAX_TASK_TITLE_LENGTH; an empty one keeps

@@ -12,6 +12,8 @@ import { BTN_DANGER, BTN_SECONDARY, CHIP, CHIP_OFF, CHIP_ON, FIELD, FIELD_LABEL 
 import { TaskChecklistEditor } from "./TaskChecklist";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { TaskReminderField } from "./TaskReminderField";
+import { ErrandDayField } from "./ErrandDayField";
+import { isErrand, toLocalDateKey } from "@/lib/dateUtils";
 
 /** A dated Task that is not a habit day can carry one reminder time (habit reminders live on the Habit). */
 export function hasReminderSlot(task: Task): boolean {
@@ -20,7 +22,7 @@ export function hasReminderSlot(task: Task): boolean {
 
 /**
  * A task's drawer on Home: its name, notes, checklist, touch reorder, reminder,
- * quest and delete. Queue rows, Other work rows and the Next up card open the
+ * quest (an Errand's day instead, ADR-0011) and delete. Queue rows, Other work rows and the Next up card open the
  * same drawer under a HeightReveal.
  */
 export function QueueTaskDrawer({
@@ -98,6 +100,13 @@ export function QueueTaskDrawer({
         <TaskReminderField taskId={task.id} taskTitle={task.title} reminderTime={task.reminderTime} />
       )}
 
+      {isErrand(task) ? (
+        <ErrandDayField
+          value={task.scheduledDate}
+          todayKey={toLocalDateKey()}
+          onChange={(dateKey) => updateTask(task.id, { scheduledDate: dateKey })}
+        />
+      ) : (
       <div className="space-y-1.5">
         <span className={FIELD_LABEL}>Quest</span>
         <div role="group" aria-label="Quest" className="flex min-w-0 flex-wrap items-center gap-2">
@@ -129,6 +138,7 @@ export function QueueTaskDrawer({
           </button>
         </div>
       </div>
+      )}
 
       <div className="flex justify-end border-t border-white/[0.06] pt-3">
         <ConfirmDeleteButton

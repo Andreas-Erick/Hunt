@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Play, Repeat, Trash2 } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
-import { formatLoggedTime } from "@/lib/dateUtils";
+import { formatLoggedTime, isErrand } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import { SETTLING_COMPLETED_CARD_CLASS, reopenDotBgClass } from "@/lib/taskCompletionMotion";
@@ -64,7 +64,7 @@ export function PlanTaskCard({
 }) {
   const style = accentStyle(quest?.accentColor);
   const avoidDay = useIsAvoidDay(task);
-  const questLabel = quest ? quest.title : "Other";
+  const questLabel = quest ? quest.title : isErrand(task) ? "Errand" : "Other";
   const [renaming, setRenaming] = useState(false);
   return (
     <div
@@ -149,7 +149,8 @@ export function PlanTaskCard({
 
         <div className="flex shrink-0 items-center gap-2">
           {isRunningHere && <span className="h-2 w-2 rounded-full bg-success animate-pulse" />}
-          {!avoidDay && (
+          {/* An Errand is never focused (ADR-0011). */}
+          {!avoidDay && !isErrand(task) && (
             <button
               type="button"
               onClick={() => {
@@ -221,7 +222,7 @@ export function PlanCompletedCard({
   onDelete: () => void;
 }) {
   const style = accentStyle(quest?.accentColor);
-  const questLabel = quest ? quest.title : "Other";
+  const questLabel = quest ? quest.title : isErrand(task) ? "Errand" : "Other";
   return (
     <div
       data-testid="task-row"

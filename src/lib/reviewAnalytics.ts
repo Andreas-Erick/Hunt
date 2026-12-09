@@ -1,9 +1,4 @@
-import {
-  compareQuestSlot,
-  dateFromKey,
-  dateKeyFromOffset,
-  toLocalDateKey,
-} from "./dateUtils";
+import { compareQuestSlot, dateFromKey, dateKeyFromOffset, isErrand, toLocalDateKey } from "./dateUtils";
 import type { Quest, Task, TimeLog } from "./domainTypes";
 import { completionDateKey } from "./habitDay";
 import { matchesScope, safeSeconds, type ReviewScope } from "./reviewCommon";
@@ -504,7 +499,8 @@ export function computePeriodReport(params: {
   let otherTasksCompleted = 0;
 
   for (const task of tasks) {
-    if (!task || task.status !== "completed") continue;
+    // An Errand is not work toward anything (ADR-0011): Review counts no Errands.
+    if (!task || task.status !== "completed" || isErrand(task)) continue;
     const dk = getCompletedTaskDateKey(task);
     if (!dk || dk < window.startKey || dk > window.endKey) continue;
     const qId = task.questId ?? null;

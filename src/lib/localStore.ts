@@ -2,7 +2,7 @@ import { db, loadSortedQuests } from "./db";
 import { changed, emitChange, type LocalWriteOptions } from "./localChange";
 import { applyChecklistEdit, type ChecklistEdit } from "./checklist";
 import { clampLength, clampTitle } from "./textLimits";
-import { habitTaskId, isOpenTask, toLocalDateKey } from "./dateUtils";
+import { habitTaskId, isErrand, isOpenTask, toLocalDateKey } from "./dateUtils";
 import { isReminderTime, sanitizeHabitReminderTimes } from "./reminderTime";
 import type { FocusEffect } from "./focusSession";
 import type { Habit, HabitFrequency, Quest, QuestAccent, Task } from "./domainTypes";
@@ -103,15 +103,18 @@ async function detachFromQuest(
 
 // ── Tasks ────────────────────────────────────────────────────────────────
 
-/** Adds a queued task at the top (or bottom) of the open queue. False for an empty title. */
+/** Adds a queued task at the top (or bottom) of the open queue; false for an empty title. Undated,
+ *  a Task gets today; an Errand (ADR-0011) has no Quest and keeps no date unless given. */
 async function createTask(params: {
   title: string;
   notes?: string;
   questId: string | null;
   promoteToTop?: boolean;
   scheduledDate?: string;
+  errand?: boolean;
 }): Promise<boolean> {
-  const { notes = "", questId, promoteToTop = true, scheduledDate } = params;
+  const { notes = "", promoteToTop = true, scheduledDate, errand = false } = params;
+  const questId = errand ? null : params.questId;
   const title = clampTitle(params.title, MAX_TASK_TITLE_LENGTH);
   if (!title) return false;
   const queued = (
@@ -135,19 +138,24 @@ async function createTask(params: {
     status: "queued",
     rank,
     accumulatedSeconds: 0,
-    scheduledDate: scheduledDate ?? toLocalDateKey(now),
+    ...(errand ? { errand: true } : {}),
+    ...(scheduledDate || !errand ? { scheduledDate: scheduledDate ?? toLocalDateKey(now) } : {}),
     createdAt: now,
     updatedAt: now,
   });
   return changed(true);
 }
 
-/** The Task fields an edit may change; a `reminderTime` of null clears the reminder. */
+/**
+ * The Task fields an edit may change; a `reminderTime` of null clears the reminder. A
+ * `scheduledDate` of null leaves the Task undated (Errands only, ADR-0011), which also clears its
+ * reminder: a reminder needs a date.
+ */
 export type TaskChanges = Partial<{
   title: string;
   notes: string;
   questId: string | null;
-  scheduledDate: string;
+  scheduledDate: string | null;
   reminderTime: string | null;
 }>;
 
@@ -156,11 +164,13 @@ export type TaskChanges = Partial<{
  * one keeps the old title. False when the task does not exist.
  */
 async function updateTask(taskId: string, updates: TaskChanges): Promise<boolean> {
-  const { reminderTime, ...rest } = updates;
+  const { reminderTime, scheduledDate, ...rest } = updates;
   const changes: Partial<Omit<Task, "id" | "updatedAt">> = { ...rest };
+  if (typeof scheduledDate === "string") changes.scheduledDate = scheduledDate;
   // Only a local "HH:MM" is saved (the sync validator drops anything else); null clears it.
   if (reminderTime === null) changes.reminderTime = undefined;
   else if (isReminderTime(reminderTime)) changes.reminderTime = reminderTime;
+
   if (typeof updates.title === "string") {
     const title = clampTitle(updates.title, MAX_TASK_TITLE_LENGTH);
     if (title) changes.title = title;
@@ -169,7 +179,21 @@ async function updateTask(taskId: string, updates: TaskChanges): Promise<boolean
   // Same cut the sync validator applies, so the server never shortens notes
   // saved here (an equal-stamp tie-break would then overwrite the local copy).
   if (typeof updates.notes === "string") changes.notes = clampLength(updates.notes, MAX_LONG_TEXT_LENGTH);
-  return changed(await writeTask(taskId, changes));
+  return changed(await writeTask(taskId, (row) => {
+    if (!isErrand(row)) {
+      // Only an Errand goes undated (ADR-0011).
+      if (scheduledDate === null) return Object.keys(changes).length ? changes : null;
+      return changes;
+    }
+    // An Errand never joins a Quest; undated, it keeps no reminder (a reminder needs a date).
+    const patch: Partial<Task> = { ...changes };
+    delete patch.questId;
+    if (scheduledDate === null) {
+      patch.scheduledDate = undefined;
+      patch.reminderTime = undefined;
+    }
+    return patch;
+  }));
 }
 
 /** One Checklist edit by the shared rule (the phone's too); false when refused, e.g. on a habit day Task. */

@@ -1,4 +1,4 @@
-import { habitTaskId, isTaskVisibleToday, toLocalDateKey } from "./dateUtils";
+import { habitTaskId, isErrand, isTaskVisibleToday, toLocalDateKey } from "./dateUtils";
 import type { Habit, Quest, Task, TimeLog } from "./domainTypes";
 import { habitWantsDayTask, summarizeHabitDays } from "./habitDay";
 import { isHabitScheduledOn } from "./habitFrequency";
@@ -48,6 +48,7 @@ export function buildBurstLog(
  * SHARED "next focus task" rule: among QUEUED tasks that are unscheduled or
  * scheduled for `todayKey` or earlier, the first quest task in rank order
  * (compareRank: rank, ties by id), else the first other task; null when none.
+ * Errands are never focused (ADR-0011), so they are never picked.
  * Pure: `tasks` is not modified.
  */
 export function pickNextFocusTask(
@@ -55,7 +56,7 @@ export function pickNextFocusTask(
   todayKey: string
 ): Task | null {
   const today = tasks
-    .filter((t) => t.status === "queued" && isTaskVisibleToday(t, todayKey))
+    .filter((t) => t.status === "queued" && !isErrand(t) && isTaskVisibleToday(t, todayKey))
     .sort(compareRank);
   return today.find((t) => t.questId !== null) ?? today[0] ?? null;
 }

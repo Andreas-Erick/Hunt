@@ -80,7 +80,7 @@ const QUEST_FIELDS: ReadonlySet<string> = new Set([
 const TASK_FIELDS: ReadonlySet<string> = new Set([
   "id", "title", "notes", "questId", "habitId", "status", "rank", "accumulatedSeconds",
   "scheduledDate", "skipped", "checklist", "reminderTime", "createdAt", "updatedAt", "completedAt",
-  "amount", "countTickedAt", "slips",
+  "amount", "countTickedAt", "slips", "errand",
 ]);
 const HABIT_FIELDS: ReadonlySet<string> = new Set([
   "id", "title", "notes", "questId", "rank", "createdAt", "updatedAt", "frequencyHistory",
@@ -175,8 +175,13 @@ export function sanitizeTask(raw: unknown): Task | null {
   if (isSafeSyncId(raw.habitId)) task.habitId = raw.habitId;
   // A Skipped habit day carries `skipped: true`; not Skipped is no flag at all.
   if (raw.skipped === true) task.skipped = true;
-  // A habit day Task never holds a Checklist (its Outcome comes from its Habit Kind).
-  if (task.habitId === undefined && Array.isArray(raw.checklist)) {
+  // An Errand (ADR-0011) belongs to no Quest; a habit day is never one.
+  if (raw.errand === true && task.habitId === undefined) {
+    task.errand = true;
+    task.questId = null;
+  }
+  // A habit day Task never holds a Checklist (its Outcome comes from its Habit Kind), nor an Errand.
+  if (task.habitId === undefined && task.errand !== true && Array.isArray(raw.checklist)) {
     task.checklist = sanitizeChecklist(raw.checklist);
   }
   if (isReminderTime(raw.reminderTime)) task.reminderTime = raw.reminderTime;

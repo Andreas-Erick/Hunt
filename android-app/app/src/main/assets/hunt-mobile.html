@@ -898,6 +898,76 @@
     .habit-strip-day { font-size: 12px; line-height: 1; color: var(--dim); }
     .habit-strip-day.today { color: var(--text-2); font-weight: 600; }
 
+    /* Phone Habit card: a header (tick, title, quest and Frequency, play and menu) over a footer
+       with the week strip, the figures and the in-row text action. Controls that come and go keep
+       their slots in the footer, where reserved room never narrows the title. */
+    .queue-item-card.habit-card {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: start;
+      column-gap: 12px;
+      row-gap: 0;
+      padding: 14px 14px 12px 18px;
+    }
+    .habit-card .queue-item-title { margin-bottom: 4px; }
+    .habit-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 10px;
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .habit-card-quest { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+    .habit-card-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .habit-card-freq { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
+    .habit-card-notes {
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--dim);
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .habit-card-foot {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgb(var(--c-ink) / 0.07);
+    }
+    /* strip and figures share one baseline row: marks over day letters, figures over captions */
+    .habit-card-week { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }
+    .habit-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 5ch; /* "100%" and "365d" fit, so a figure that grows never moves its neighbours */
+    }
+    .habit-stat-value {
+      font-size: 13px;
+      line-height: 13px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .habit-stat-value.zero { color: var(--dim); font-weight: 500; }
+    .habit-stat-value.habit-milestone { color: rgb(var(--c-accent)); font-weight: 700; }
+    .habit-stat-caption { font-size: 12px; line-height: 1; color: var(--dim); white-space: nowrap; }
+    .habit-card-action { margin-left: auto; }
+    .habit-card-action > .stable-slot { justify-items: end; }
+
     .queue-item-body {
       flex: 1;
       min-width: 0;
@@ -1159,7 +1229,7 @@
       align-items: flex-end;
       justify-content: center;
       padding: calc(var(--safe-top) + 14px) var(--safe-right) 0 var(--safe-left);
-      animation: fadeIn 0.16s ease-out;
+      animation: fadeIn 0.24s ease-out;
     }
 
     .sheet-kb-lift {
@@ -1206,9 +1276,11 @@
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    /* Only a freshly opened sheet glides in; in-place updates never replay the animation. */
+    /* Only a freshly opened sheet glides in; in-place updates never replay the animation. On a
+       phone it rises from below the screen edge, opaque, on a decelerating curve (no fade: a
+       translucent sheet over the scrim reads as a flicker); tablets pop their dialog (sheetPop). */
     .bottom-sheet.entering {
-      animation: slideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: sheetRise 0.34s cubic-bezier(0.32, 0.72, 0, 1);
       will-change: transform, opacity; /* a layer only while it glides; a resting scroller keeps crisp text */
     }
 
@@ -1742,6 +1814,7 @@
       margin-top: 4px;
     }
 
+    .sheet-pill[hidden] { display: none; } /* the New Task sheet's No date pill, Errands only */
     .sheet-pill.selected {
       border-color: rgb(var(--c-ink) / 0.32);
       background: rgb(var(--c-ink) / 0.12);
@@ -1758,14 +1831,18 @@
       from { opacity: 0; }
       to { opacity: 1; }
     }
-    @keyframes slideUp {
+    @keyframes sheetRise {
+      from { transform: translate3d(0, 100%, 0); }
+      to { transform: translate3d(0, 0, 0); }
+    }
+    @keyframes sheetPop {
       from {
         opacity: 0;
-        transform: translate3d(0, 24px, 0);
+        transform: translate3d(0, 12px, 0) scale(0.98);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
       }
     }
 
@@ -3253,6 +3330,10 @@
         border-radius: 24px;
         padding: 24px 28px var(--sheet-pad-bottom);
       }
+      /* a dialog under the app bar does not rise from the bottom edge */
+      .bottom-sheet.entering {
+        animation: sheetPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
       .sheet-actions {
         margin: 4px -28px calc(0px - var(--sheet-pad-bottom));
         padding: 12px 28px var(--sheet-pad-bottom);
@@ -3637,6 +3718,7 @@ var HuntCore = (() => {
     habitYearTotals: () => habitYearTotals,
     isCountTarget: () => isCountTarget,
     isEndedHabit: () => isEndedHabit,
+    isErrand: () => isErrand,
     isFrequencyAllowedFor: () => isFrequencyAllowedFor,
     isHabitScheduledOn: () => isHabitScheduledOn,
     isMissedHabitTask: () => isMissedHabitTask,
@@ -3901,6 +3983,9 @@ var HuntCore = (() => {
   // src/lib/dateUtils.ts
   function habitTaskId(habitId, dateKey) {
     return `habtsk-${dateKey}-${habitId}`;
+  }
+  function isErrand(task) {
+    return task.errand === true;
   }
   function isTaskVisibleToday(task, todayKey) {
     if (task.habitId) {
@@ -4302,7 +4387,7 @@ var HuntCore = (() => {
     return `chk-${now}-${random().toString(36).slice(2, 6).padEnd(4, "0")}`;
   }
   function canHoldChecklist(task) {
-    return !task.habitId;
+    return !task.habitId && task.errand !== true;
   }
   function cutText(text) {
     return clampLength(text, MAX_CHECKLIST_TEXT_LENGTH);
@@ -4706,7 +4791,7 @@ var HuntCore = (() => {
   }
   function pickNextFocusTask(tasks, todayKey) {
     var _a, _b;
-    const today = tasks.filter((t) => t.status === "queued" && isTaskVisibleToday(t, todayKey)).sort(compareRank);
+    const today = tasks.filter((t) => t.status === "queued" && !isErrand(t) && isTaskVisibleToday(t, todayKey)).sort(compareRank);
     return (_b = (_a = today.find((t) => t.questId !== null)) != null ? _a : today[0]) != null ? _b : null;
   }
   var RANK_STEP = 1e3;
@@ -5801,7 +5886,8 @@ var HuntCore = (() => {
     let homeSubTab = "queue";
     let filterQuestId = "ALL";
     let composerQuestId; // undefined = not chosen yet -> first existing quest (never a hardcoded id)
-    let composerDateKey = toLocalDateKey();
+    let composerDateKey = toLocalDateKey(); // null: no date (an Errand only, ADR-0011)
+    let composerErrand = false; // the New Task sheet makes an Errand: no Quest, no Focus
     let planDayOffset = 0; // first day of the Plan window, in days from today
     let selectedPlanDateKey = toLocalDateKey();
     const PLAN_STRIP_DAYS = 7; // phone: today + the next 6 days
@@ -7857,6 +7943,9 @@ var HuntCore = (() => {
 
     let focusClockWakePending = false;
     function initializeFocus(taskId) {
+      // An Errand is never focused (ADR-0011): no row offers it, and no other caller may start it.
+      const named = taskId ? state.tasks.find(t => t.id === taskId) : null;
+      if (named && HuntCore.isErrand(named)) return;
       closeSheet();
       const cur = state.activeFocus;
       if (taskId && cur && cur.activeTaskId === taskId && cur.isRunning && cur.sessionStartedAt) {
@@ -7876,7 +7965,7 @@ var HuntCore = (() => {
         const left = state.activeFocus && state.activeFocus.activeTaskId ? applyFocusEvent({ type: "leave" }, now) : null;
         const todayKey = toLocalDateKey(now);
         target = HuntCore.pickNextFocusTask(state.tasks, todayKey) ||
-          state.tasks.find(t => t.status === "queued" && !isMissedHabitTask(t, todayKey));
+          state.tasks.find(t => t.status === "queued" && !isMissedHabitTask(t, todayKey) && !HuntCore.isErrand(t));
         if (!target) {
           if (left) commitLocalChange();
           return;
@@ -8472,8 +8561,9 @@ var HuntCore = (() => {
       if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
     }
 
-    // Plays a non-blocking GPU fade-out so closing/submitting a floating sheet dissolves smoothly
-    // in place without racing the dismissing keyboard, while keeping #sheetContainer cleanup 100 % synchronous.
+    // Plays a non-blocking GPU exit so closing/submitting a sheet leaves the way it came (a phone
+    // sheet slides back down past the screen edge, a tablet dialog dissolves) without racing the
+    // dismissing keyboard, while keeping #sheetContainer cleanup 100 % synchronous.
     // Snapshot of the live sheet's box and scroll offset, taken by closeSheet() before it blurs the field
     // and drops .sheet-typing (which would change the sheet's max-height and position).
     function snapshotSheetGeometry(sc) {
@@ -8525,25 +8615,35 @@ var HuntCore = (() => {
         done = true;
         if (layer.parentNode) layer.parentNode.removeChild(layer);
       };
+      // Tablets (768px and up) show a dialog under the app bar, not a sheet on the bottom edge.
+      const dialog = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
+      const duration = dialog ? 150 : 220;
       const bgAnim = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 150,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        duration,
+        easing: "ease-out",
         fill: "forwards"
       });
       if (typeof clone.animate === "function") {
+        // all the way past the bottom edge, also when the keyboard had lifted the sheet
+        const drop = Math.max(geo.height, (window.innerHeight || 0) - geo.top);
         clone.animate(
-          [
-            { opacity: 1, transform: "translate3d(0, 0, 0)" },
-            { opacity: 0, transform: "translate3d(0, 20px, 0)" }
-          ],
-          { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+          dialog
+            ? [
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+              { opacity: 0, transform: "translate3d(0, 12px, 0) scale(0.98)" }
+            ]
+            : [
+              { transform: "translate3d(0, 0, 0)" },
+              { transform: "translate3d(0, " + Math.ceil(drop) + "px, 0)" }
+            ],
+          { duration, easing: dialog ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.3, 0, 0.8, 0.15)", fill: "forwards" }
         );
       }
       if (bgAnim && typeof bgAnim.addEventListener === "function") {
         bgAnim.addEventListener("finish", cleanup);
         bgAnim.addEventListener("cancel", cleanup);
       }
-      setTimeout(cleanup, 190);
+      setTimeout(cleanup, duration + 60);
     }
 
     function closeSheet(discardDraft) {
@@ -8715,6 +8815,9 @@ var HuntCore = (() => {
       return true;
     }
 
+    // Only quick-entry sheets (New Task, a Count total) raise the keyboard as they open. New Habit
+    // and New Quest are mostly pickers: a keyboard nobody asked for hid them, and on Android it
+    // takes the first Back for itself, so dismissing an untouched sheet took two presses.
     function focusFieldSoon(id) {
       // Focus synchronously inside the tap gesture with preventScroll so Android starts the IME
       // on the exact same frame as the sheet entrance instead of shifting the sheet 60ms later.
@@ -8805,7 +8908,10 @@ var HuntCore = (() => {
     // existed does not pin later tasks to "Other work".
     function openNewTaskSheet(preselectedQuestId, preselectedDateKey) {
       playClickSound();
-      if (preselectedQuestId !== undefined) composerQuestId = preselectedQuestId;
+      if (preselectedQuestId !== undefined) {
+        composerQuestId = preselectedQuestId;
+        composerErrand = false;
+      }
       composerDateKey = preselectedDateKey || (activeView === "plan" ? selectedPlanDateKey : toLocalDateKey());
       renderNewTaskSheet();
       focusFieldSoon("sheetTaskTitle");
@@ -8817,7 +8923,9 @@ var HuntCore = (() => {
       const todayKey = toLocalDateKey();
       const tomorrowKey = dayKeyOffset(1);
       const draft = composerDraft || { title: "", notes: "" };
-      const otherDay = composerDateKey !== todayKey && composerDateKey !== tomorrowKey;
+      if (!composerErrand && !composerDateKey) composerDateKey = todayKey; // only an Errand goes undated
+      const otherDay = composerDateKey && composerDateKey !== todayKey && composerDateKey !== tomorrowKey;
+      const questOn = id => !composerErrand && shownQuestId === id;
 
       showSheet("newTask", `
           ${sheetHeaderHtml("New Task", true)}
@@ -8828,20 +8936,25 @@ var HuntCore = (() => {
           <div class="sheet-label">Quest</div>
           <div class="sheet-pill-group" role="group" aria-label="Quest">
             ${activeQuestsList().map(q => `
-              <button class="sheet-pill ${shownQuestId === q.id ? 'selected' : ''}" aria-pressed="${shownQuestId === q.id}" onclick="composerQuestId=${jsArg(q.id)};selectPill(this);">
+              <button class="sheet-pill ${questOn(q.id) ? 'selected' : ''}" aria-pressed="${questOn(q.id)}" onclick="composerQuestId=${jsArg(q.id)};selectPill(this);setComposerErrand(false);">
                 <span style="width:8px;height:8px;border-radius:50%;background:${ACCENT_HEX[q.accentColor] || ACCENT_HEX.slate};"></span>
                 <span>${escapeHtml(q.title)}</span>
               </button>
             `).join("")}
-            <button class="sheet-pill ${shownQuestId === null ? 'selected' : ''}" aria-pressed="${shownQuestId === null}" onclick="composerQuestId=null;selectPill(this);">
+            <button class="sheet-pill ${questOn(null) ? 'selected' : ''}" aria-pressed="${questOn(null)}" onclick="composerQuestId=null;selectPill(this);setComposerErrand(false);">
               <span style="width:8px;height:8px;border-radius:50%;background:var(--slate);"></span>
               <span>Other work</span>
+            </button>
+            <button class="sheet-pill ${composerErrand ? 'selected' : ''}" aria-pressed="${composerErrand}" data-errand-pill onclick="selectPill(this);setComposerErrand(true);">
+              <span style="width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted);box-sizing:border-box;"></span>
+              <span>Errand</span>
             </button>
           </div>
 
           <div class="sheet-label">Day</div>
-          <div class="sheet-pill-group" role="group" aria-label="Day">
-            <button class="sheet-pill ${composerDateKey === todayKey ? 'selected' : ''}" aria-pressed="${composerDateKey === todayKey}" onclick="composerDateKey=${jsArg(todayKey)};selectPill(this);">Today</button>
+          <div class="sheet-pill-group" role="group" aria-label="Day" id="composerDayPills">
+            <button class="sheet-pill ${!composerDateKey ? 'selected' : ''}" aria-pressed="${!composerDateKey}" data-no-date ${composerErrand ? "" : "hidden"} onclick="composerDateKey=null;selectPill(this);">No date</button>
+            <button class="sheet-pill ${composerDateKey === todayKey ? 'selected' : ''}" data-today aria-pressed="${composerDateKey === todayKey}" onclick="composerDateKey=${jsArg(todayKey)};selectPill(this);">Today</button>
             <button class="sheet-pill ${composerDateKey === tomorrowKey ? 'selected' : ''}" aria-pressed="${composerDateKey === tomorrowKey}" onclick="composerDateKey=${jsArg(tomorrowKey)};selectPill(this);">Tomorrow</button>
             ${otherDay ? `<button class="sheet-pill selected" aria-pressed="true" onclick="composerDateKey=${jsArg(composerDateKey)};selectPill(this);">${escapeHtml(dateKeyLabel(composerDateKey))}</button>` : ""}
           </div>
@@ -8851,6 +8964,24 @@ var HuntCore = (() => {
             <button class="sheet-secondary-btn pressable" onclick="submitNewTaskFromSheet(false)">Add to bottom</button>
           </div>
       `);
+    }
+
+    // The Errand pill (ADR-0011) updates the open sheet in place: an Errand starts with No date
+    // (still one tap from Today); leaving Errand while undated goes back to Today.
+    function setComposerErrand(on) {
+      if (composerErrand === on) return;
+      composerErrand = on;
+      const group = document.getElementById("composerDayPills");
+      const noDate = group && group.querySelector("[data-no-date]");
+      if (!noDate) return;
+      noDate.hidden = !on;
+      if (on) {
+        composerDateKey = null;
+        selectPill(noDate);
+      } else if (!composerDateKey) {
+        composerDateKey = toLocalDateKey();
+        selectPill(group.querySelector("[data-today]"));
+      }
     }
 
     // "Thu, Nov 20" for a YYYY-MM-DD key (local date).
@@ -8889,28 +9020,33 @@ var HuntCore = (() => {
         // Add to top: just above the current #1 (only the new task is written; no rank collapse).
         rank = promoteToTop ? (Number(pending[0].rank) || 0) - 1000 : pending[pending.length - 1].rank + 1000;
       }
-      const scheduledDate = composerDateKey || toLocalDateKey(now);
+      const errand = composerErrand;
+      // Only an Errand may stay undated (ADR-0011); any other Task gets a day.
+      const scheduledDate = composerDateKey || (errand ? null : toLocalDateKey(now));
       const newTaskId = "tsk-" + now + "-" + Math.random().toString(36).slice(2, 6);
       const firstRects = captureTaskFlipRects();
-      state.tasks.push({
+      const row = {
         id: newTaskId,
         title: clampTitle(titleEl.value, HuntCore.MAX_TASK_TITLE_LENGTH),
         notes: notesEl ? clampTitle(notesEl.value, HuntCore.MAX_LONG_TEXT_LENGTH) : "",
-        questId: resolveComposerQuestId(composerQuestId),
+        questId: errand ? null : resolveComposerQuestId(composerQuestId),
         status: "queued",
         rank,
         accumulatedSeconds: 0,
-        scheduledDate,
         createdAt: now,
         updatedAt: now
-      });
+      };
+      if (scheduledDate) row.scheduledDate = scheduledDate;
+      if (errand) row.errand = true;
+      state.tasks.push(row);
       closeSheet();
       composerDraft = null; // submitted: the next New Task starts empty
       storeComposerDraft();
       commitLocalChange();
       playTaskFlipGlide(firstRects, newTaskId);
       const tomorrowKey = dayKeyOffset(1, now);
-      if (scheduledDate === todayKey) showToast(promoteToTop ? "Task added to the top of Today" : "Task added to Today");
+      if (!scheduledDate) showToast("Errand added");
+      else if (scheduledDate === todayKey) showToast(errand ? "Errand added to Today" : promoteToTop ? "Task added to the top of Today" : "Task added to Today");
       else if (scheduledDate === tomorrowKey) showToast("Added for tomorrow");
       else showToast("Added for " + dateKeyLabel(scheduledDate));
     }
@@ -9188,21 +9324,27 @@ var HuntCore = (() => {
       if (!task) return;
       const todayKey = toLocalDateKey();
       const tomorrowKey = dayKeyOffset(1);
-      const dayKey = task.scheduledDate || todayKey;
-      const otherDay = dayKey !== todayKey && dayKey !== tomorrowKey;
+      // An Errand (ADR-0011) has no Quest and no Focus, and may have no date.
+      const errand = HuntCore.isErrand(task);
+      const dayKey = task.scheduledDate || (errand ? null : todayKey);
+      const otherDay = dayKey && dayKey !== todayKey && dayKey !== tomorrowKey;
       // The notice's row is laid out whenever the grants have a problem; with no reminder set it is only
       // hidden (visibility), so picking a time never pushes the footer down.
       const reminderProblem = task.scheduledDate && !task.habitId ? reminderPermissionProblem() : "";
       const reminderNoticeIdle = !isReminderTime(task.reminderTime);
 
       showSheet("task:" + task.id, `
-          ${sheetHeaderHtml("Edit Task")}
+          ${sheetHeaderHtml(errand ? "Edit Errand" : "Edit Task")}
 
           <input class="sheet-input" value="${escapeHtml(task.title)}" aria-label="Task name" oninput="draftTaskField(${jsArg(task.id)}, 'title', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'title', this.value)" />
           <textarea maxlength="20000" class="sheet-input" rows="3" placeholder="Add notes..." aria-label="Notes" oninput="draftTaskField(${jsArg(task.id)}, 'notes', this.value)" onchange="updateTaskField(${jsArg(task.id)}, 'notes', this.value)">${escapeHtml(task.notes || "")}</textarea>
           ${checklistEditorHtml(task)}
 
           <!-- Quick Actions -->
+          ${errand ? `
+          <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:16px;">
+            <button class="sheet-secondary-btn pressable" onclick="promoteTaskToTop(${jsArg(task.id)})">Move to top</button>
+          </div>` : `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
             <button class="sheet-primary-btn pressable" onclick="initializeFocus(${jsArg(task.id)})">${SVG_PLAY}<span>Start focus</span></button>
             <button class="sheet-secondary-btn pressable" onclick="promoteTaskToTop(${jsArg(task.id)})">Move to top</button>
@@ -9220,13 +9362,14 @@ var HuntCore = (() => {
               <span style="width:8px;height:8px;border-radius:50%;background:var(--slate);"></span>
               <span>Other work</span>
             </button>
-          </div>
+          </div>`}
 
           <div class="sheet-label">Day</div>
           <div class="sheet-pill-group" role="group" aria-label="Day">
-            <button class="sheet-pill ${dayKey === todayKey ? 'selected' : ''}" aria-pressed="${dayKey === todayKey}" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(todayKey)});">Today</button>
-            <button class="sheet-pill ${dayKey === tomorrowKey ? 'selected' : ''}" aria-pressed="${dayKey === tomorrowKey}" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(tomorrowKey)});">Tomorrow</button>
-            ${otherDay ? `<button class="sheet-pill selected" aria-pressed="true" onclick="selectPill(this);updateTaskField(${jsArg(task.id)}, 'scheduledDate', ${jsArg(dayKey)});">${escapeHtml(dateKeyLabel(dayKey))}</button>` : ""}
+            ${errand ? `<button class="sheet-pill ${!dayKey ? 'selected' : ''}" aria-pressed="${!dayKey}" onclick="pickTaskDay(${jsArg(task.id)}, null, this)">No date</button>` : ""}
+            <button class="sheet-pill ${dayKey === todayKey ? 'selected' : ''}" aria-pressed="${dayKey === todayKey}" onclick="pickTaskDay(${jsArg(task.id)}, ${jsArg(todayKey)}, this)">Today</button>
+            <button class="sheet-pill ${dayKey === tomorrowKey ? 'selected' : ''}" aria-pressed="${dayKey === tomorrowKey}" onclick="pickTaskDay(${jsArg(task.id)}, ${jsArg(tomorrowKey)}, this)">Tomorrow</button>
+            ${otherDay ? `<button class="sheet-pill selected" aria-pressed="true" onclick="pickTaskDay(${jsArg(task.id)}, ${jsArg(dayKey)}, this)">${escapeHtml(dateKeyLabel(dayKey))}</button>` : ""}
           </div>
 
           ${task.scheduledDate && !task.habitId ? `
@@ -9245,6 +9388,30 @@ var HuntCore = (() => {
             <button class="sheet-secondary-btn pressable" onclick="completeTaskDirect(${jsArg(task.id)})">${SVG_CHECK}<span>Mark complete</span></button>
           </div>
       `);
+    }
+
+    // An Errand's day (ADR-0011): a date, or none (null), which also drops its reminder (a reminder
+    // needs a date). The sheet is drawn again, so the Reminder field comes and goes with the date.
+    // The Edit Task sheet's Day pills: an Errand goes through setErrandDay, any other Task keeps a date.
+    function pickTaskDay(taskId, dateKey, btn) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (t && HuntCore.isErrand(t)) return setErrandDay(taskId, dateKey);
+      if (!dateKey) return;
+      selectPill(btn);
+      updateTaskField(taskId, "scheduledDate", dateKey);
+    }
+
+    function setErrandDay(taskId, dateKey) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (!t || !HuntCore.isErrand(t) || (t.scheduledDate || null) === dateKey) return;
+      if (dateKey) t.scheduledDate = dateKey;
+      else {
+        delete t.scheduledDate;
+        delete t.reminderTime;
+      }
+      t.updatedAt = nextStamp(t);
+      commitLocalChange();
+      openTaskInspectorSheet(taskId);
     }
 
     let selectedQuestColor = "cyan";
@@ -9341,7 +9508,7 @@ var HuntCore = (() => {
           </div>
       `);
       questFormBaseline = readQuestForm();
-      focusFieldSoon("newQuestTitleInput");
+      // No keyboard on open (see focusFieldSoon): most of this sheet is pickers.
     }
 
     // The h / wk field: a positive number, clamped to the 1-100 the field (and desktop) allow;
@@ -10181,7 +10348,7 @@ var HuntCore = (() => {
             <button class="sheet-primary-btn pressable" onclick="saveNewHabit()">Add Habit</button>
           </div>
       `);
-      focusFieldSoon("newHabitTitleInput");
+      // No keyboard on open (see focusFieldSoon): most of this sheet is pickers.
     }
 
     const HABIT_CAP_TEXT = "Hunt syncs up to " + HuntCore.MAX_SYNC_HABITS + " Habits. Delete one, ended ones included, to add another.";
@@ -10950,11 +11117,6 @@ var HuntCore = (() => {
       return `<span class="stable-slot">${cells.join("")}</span>`;
     }
 
-    // Streak and Success Rate keep their width when empty or growing ("0%" -> "100%"). 5ch, not
-    // 4: in the body face a "%" or a "w" is wider than a digit, so "100%" overflowed a 4ch slot
-    // and a Slip that took the rate from 100% to 75% shifted the week strip beside it.
-    const STAT_SLOT = "display:inline-block;min-width:5ch;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;";
-
     function avoidMarkHtml(slipped) {
       return `<span class="task-check-ring avoid-mark ${slipped ? "slipped" : ""}" style="margin-top:2px;" aria-hidden="true">${SVG_SHIELD}</span>`;
     }
@@ -11095,6 +11257,9 @@ var HuntCore = (() => {
     // quest, so the row repeats neither.
     function renderCompactQueueCard(task, opts) {
       const inQuest = !!(opts && opts.inQuest);
+      // An Errand (ADR-0011) is never focused: no play button. Its own Today section names it already.
+      const errand = HuntCore.isErrand(task);
+      const inErrands = !!(opts && opts.inErrands);
       const q = state.quests.find(x => x.id === task.questId);
       const hex = ACCENT_HEX[q ? q.accentColor : "slate"];
       const af = state.activeFocus;
@@ -11106,10 +11271,11 @@ var HuntCore = (() => {
       // An Avoid Habit's day reads "Kept so far" and logs a Slip from its own labelled button, never a tick.
       const avoidHabit = habitOfTaskByKind(task, "avoid");
       const subHtml = [
-        inQuest ? "" : `<span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
+        inQuest || inErrands ? "" : `<span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
                 <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
-                <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
+                <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : errand ? "Errand" : "Other work")}</span>
               </span>`,
+        errand && task.reminderTime && task.scheduledDate ? `<span class="meta-badge">${escapeHtml(task.reminderTime)}</span>` : "",
         task.habitId ? `<span class="meta-badge">${escapeHtml(habitBadgeLabel(task))}</span>` : "",
         countHabit ? `<span class="count-progress">${escapeHtml(countProgressLabel(countHabit, habitDayAmount(task)))}</span>` : "",
         avoidHabit ? `<span class="count-progress">${escapeHtml(avoidDayLabel(habitDaySlips(task)))}</span>` : "",
@@ -11133,7 +11299,7 @@ var HuntCore = (() => {
           </div>
 
           <div class="queue-item-right">
-            ${avoidHabit && !isRunningHere ? avoidSlipButtonHtml(avoidHabit, habitDaySlips(task)) : `<button class="mini-play-btn" onclick="initializeFocus(${jsArg(task.id)})" aria-label="${isRunningHere ? "Open focus on" : "Start focus on"} ${title}">
+            ${errand ? "" : avoidHabit && !isRunningHere ? avoidSlipButtonHtml(avoidHabit, habitDaySlips(task)) : `<button class="mini-play-btn" onclick="initializeFocus(${jsArg(task.id)})" aria-label="${isRunningHere ? "Open focus on" : "Start focus on"} ${title}">
               ${isRunningHere ? `<span data-task-timer="${escapeHtml(task.id)}" data-prefix="">${formatChrono(totalSec)}</span>` : ""}
               ${SVG_PLAY}
             </button>`}
@@ -11159,7 +11325,7 @@ var HuntCore = (() => {
           <div class="queue-item-body">
             <div class="queue-item-title" style="text-decoration:line-through;color:var(--muted);">${title}</div>
             ${inQuest && !(showTime && t.accumulatedSeconds > 0) ? "" : `<div class="queue-item-sub">
-              ${inQuest ? "" : `<span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>`}
+              ${inQuest ? "" : `<span class="quest-label-ellipsis">${escapeHtml(q ? q.title : HuntCore.isErrand(t) ? "Errand" : "Other work")}</span>`}
               ${showTime && t.accumulatedSeconds > 0 ? `<span class="logged-label">${inQuest ? "" : "· "}${escapeHtml(HuntCore.formatLoggedTime(t.accumulatedSeconds))} logged</span>` : ""}
             </div>`}
           </div>
@@ -11880,7 +12046,9 @@ var HuntCore = (() => {
         }
 
         const questQueue = pending.filter(t => t.questId !== null);
-        const otherQueue = pending.filter(t => t.questId === null);
+        const otherQueue = pending.filter(t => t.questId === null && !HuntCore.isErrand(t));
+        // Errands (ADR-0011): their own section, never Next up; an undone one rolls over to today.
+        const errandQueue = pending.filter(t => HuntCore.isErrand(t));
         // "Completed today": only tasks finished today (respecting the quest filter)
         const completedToday = state.tasks
           .filter(t => t.status === "completed" && t.completedAt && toLocalDateKey(t.completedAt) === todayKey)
@@ -12015,6 +12183,12 @@ var HuntCore = (() => {
               ${otherQueue.length > 0 ? `
                 <div class="section-header-label" data-flip-key="sec-other">Other work</div>
                 ${otherQueue.map(t => renderCompactQueueCard(t)).join("")}
+              ` : ""}
+
+              <!-- Errands -->
+              ${errandQueue.length > 0 ? `
+                <div class="section-header-label" data-flip-key="sec-errands">Errands (${errandQueue.length})</div>
+                ${errandQueue.map(t => renderCompactQueueCard(t, { inErrands: true })).join("")}
               ` : ""}
               </div>
 
@@ -12160,11 +12334,8 @@ ${planStepsHtml}
       // =====================================================================
       else if (activeView === "focus") {
         if (!activeTaskObj) {
-          // same pick as initializeFocus(): today's (or unscheduled) queue, quest work first
-          const queued = state.tasks
-            .filter(t => t.status === "queued" && isTaskVisibleToday(t, todayKey))
-            .sort(compareRank);
-          const topTask = queued.find(t => t.questId !== null) || queued[0] || null;
+          // the shared pick initializeFocus() uses: today's queue, quest work first, never an Errand
+          const topTask = HuntCore.pickNextFocusTask(state.tasks, todayKey);
           const doneToday = state.tasks.filter(t => t.status === "completed" && t.completedAt && toLocalDateKey(t.completedAt) === todayKey).length;
           const laterCount = state.tasks.filter(t => t.status === "queued" && t.scheduledDate && t.scheduledDate > todayKey).length;
           const topQuest = topTask ? state.quests.find(x => x.id === topTask.questId) : null;
@@ -12629,7 +12800,8 @@ ${planStepsHtml}
 
         for (const t of state.tasks) {
           const dk = completedTaskKey(t);
-          if (!dk || dk < win.startKey || dk > win.endKey) continue;
+          // An Errand is not work toward anything (ADR-0011): Review counts no Errands, as on the desktop.
+          if (!dk || dk < win.startKey || dk > win.endKey || HuntCore.isErrand(t)) continue;
           const qId = t.questId || null;
           if (qId !== null) byQuestTasks.set(qId, (byQuestTasks.get(qId) || 0) + 1);
           else otherTasksCompleted++;
@@ -13126,20 +13298,40 @@ ${planStepsHtml}
               statusStates.kept = `<span class="count-progress">${escapeHtml(avoidDayLabel(0))}</span>`;
               statusStates.slipped = `<span class="count-progress" style="color:var(--rose);">${escapeHtml(avoidDayLabel(Math.max(slips, 1)))}</span>`;
             }
+            // A Check Habit has no status of its own, so "Skipped today" takes the Frequency label's
+            // place (one slot, both widths); a hidden status beside it would wrap to an empty line.
+            const freqOnly = kind !== "count" && kind !== "avoid";
+            if (inPlace && freqOnly) statusStates.freq = `<span class="habit-card-freq">${frequencyLabel}</span>`;
             const statusSlotHtml = !inPlace ? "" : stableSlotHtml(statusStates,
-              skippedToday ? "skipped" : isCount ? "count" : isAvoid ? (slips > 0 ? "slipped" : "kept") : null);
-            const actionStates = { undoSkip: `<button class="sync-chip pressable" style="height:var(--touch-min);padding:0 12px;" onclick="setHabitTodaySkipped(${jsArg(h.id)}, false)" aria-label="Undo skip: ${title}">Undo skip</button>` };
+              skippedToday ? "skipped" : isCount ? "count" : isAvoid ? (slips > 0 ? "slipped" : "kept") : "freq");
+            const freqHtml = inPlace && freqOnly ? "" : `<span class="habit-card-freq">${frequencyLabel}</span>`;
+            // The wide text actions (Undo skip, Log a Slip) sit in the footer, where their reserved slot
+            // never narrows the title; only the round play button shares the header with the menu.
+            const footActionStates = { undoSkip: `<button class="sync-chip pressable" style="height:var(--touch-min);padding:0 12px;" onclick="setHabitTodaySkipped(${jsArg(h.id)}, false)" aria-label="Undo skip: ${title}">Undo skip</button>` };
             if (kind === "avoid") {
-              actionStates.log = avoidSlipButtonHtml(h, 0);
-              actionStates.undoSlip = avoidSlipButtonHtml(h, 1);
-            } else if (row.holdsFocusSlot) {
-              actionStates.play = `<button class="mini-play-btn" onclick="focusHabitToday(${jsArg(h.id)})" aria-label="Start focus on ${title}">${SVG_PLAY}</button>`;
+              footActionStates.log = avoidSlipButtonHtml(h, 0);
+              footActionStates.undoSlip = avoidSlipButtonHtml(h, 1);
             }
-            const actionSlotHtml = !inPlace ? "" : stableSlotHtml(actionStates,
-              skippedToday ? "undoSkip" : isAvoid ? (slips > 0 ? "undoSlip" : "log") : row.focusable ? "play" : null);
+            const footActionSlotHtml = !inPlace ? "" : stableSlotHtml(footActionStates,
+              skippedToday ? "undoSkip" : isAvoid ? (slips > 0 ? "undoSlip" : "log") : null);
+            const playSlotHtml = !inPlace || kind === "avoid" || !row.holdsFocusSlot ? "" : stableSlotHtml(
+              { play: `<button class="mini-play-btn" onclick="focusHabitToday(${jsArg(h.id)})" aria-label="Start focus on ${title}">${SVG_PLAY}</button>` },
+              !skippedToday && row.focusable ? "play" : null);
+            const streakLabel = `Streak ${streak} ${streakUnit === "week" ? (streak === 1 ? "week" : "weeks") : (streak === 1 ? "day" : "days")}`;
+            const streakStat = milestone !== null
+              ? `<span class="habit-stat"><span class="habit-stat-value habit-milestone" role="status" aria-label="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}" title="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}">${streak}d</span> <span class="habit-stat-caption" aria-hidden="true">streak</span></span>`
+              : streak > 0
+              ? `<span class="habit-stat" aria-label="${streakLabel}"><span class="habit-stat-value">${streak}${streakUnit === "week" ? "w" : "d"}</span> <span class="habit-stat-caption" aria-hidden="true">streak</span></span>`
+              : `<span class="habit-stat" aria-hidden="true"><span class="habit-stat-value zero">–</span> <span class="habit-stat-caption">streak</span></span>`;
+            const rateStat = successRate !== null
+              ? `<span class="habit-stat" aria-label="Success Rate ${successRate}" title="Success Rate: Met ${week ? "weeks" : "days"} out of Met and Missed ones since the habit began"><span class="habit-stat-value">${successRate}</span> <span class="habit-stat-caption" aria-hidden="true">success</span></span>`
+              : `<span class="habit-stat" aria-hidden="true"><span class="habit-stat-value zero">–</span> <span class="habit-stat-caption">success</span></span>`;
+            const weekStat = week
+              ? `<span class="habit-stat" aria-label="${week.met} of ${week.target} this week"><span class="habit-stat-value">${week.met} / ${week.target}</span> <span class="habit-stat-caption" aria-hidden="true">this week</span></span>`
+              : "";
 
             return `
-              <div class="queue-item-card ${doneToday ? "completed" : ""}" data-habit-id="${escapeHtml(h.id)}" style="align-items:flex-start;padding-top:14px;padding-bottom:14px;">
+              <div class="queue-item-card habit-card ${doneToday ? "completed" : ""}" data-habit-id="${escapeHtml(h.id)}">
                 <div class="card-edge-bar" style="background:${hex};"></div>
                 ${isAvoid ? avoidMarkHtml(slips > 0) : isCount ? countPlusButtonHtml(h, doneToday, hex) : `
                 ${asked ? `<button class="task-check-ring ${doneToday ? "done" : ""}${milestonePing ? " milestone-ping" : ""}" style="${doneToday ? `background:${hex};` : ""}margin-top:2px;" onclick="toggleHabitToday(${jsArg(h.id)})" aria-label="${doneToday ? "Reopen" : "Complete"} today's habit ${title}" aria-pressed="${doneToday}">` : `<button class="task-check-ring" style="margin-top:2px;" disabled aria-label="${week ? "Not asked again this week" : "Not scheduled today"}: ${title}">`}
@@ -13147,29 +13339,28 @@ ${planStepsHtml}
                 </button>`}
                 <div class="queue-item-body" role="button" tabindex="0" aria-label="Open habit ${title}" onclick="openHabitDetailSheet(${jsArg(h.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openHabitDetailSheet(${jsArg(h.id)})}">
                   <div class="queue-item-title" style="${doneToday ? "text-decoration:line-through;color:var(--muted);" : skippedToday ? "color:var(--muted);" : ""}">${title}</div>
-                  ${h.notes ? `<div style="font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(h.notes)}</div>` : ""}
-                  <div class="queue-item-sub" style="margin-top:8px;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;">
-                    <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;flex:1 1 140px;">
-                      <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;">
-                        <span style="width:6px;height:6px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
-                        <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
-                      </span>
-                      <span style="min-width:0;overflow-wrap:anywhere;color:var(--dim);">${frequencyLabel}</span>
+                  <div class="habit-card-meta">
+                    <span class="habit-card-quest">
+                      <span class="habit-card-dot" style="background:${hex};"></span>
+                      <span class="quest-label-ellipsis">${escapeHtml(q ? q.title : "Other work")}</span>
                     </span>
-                    <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;">
-                      ${statusSlotHtml}
-                      <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
-                      ${week ? `<span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${week.met} / ${week.target} this week</span>` : ""}
-                      ${streak > 0 ? (milestone !== null
-                        ? `<span class="habit-milestone" style="${STAT_SLOT}" role="status" aria-label="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}" title="${escapeHtml(HuntCore.habitMilestoneLabel(milestone))}">${streak}d</span>`
-                        : `<span style="${STAT_SLOT}color:var(--text-2);" aria-label="Streak ${streak} ${streakUnit === "week" ? "weeks" : "days"}">${streak}${streakUnit === "week" ? "w" : "d"}</span>`) : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
-                      ${successRate !== null ? `<span style="${STAT_SLOT}color:var(--muted);" aria-label="Success Rate ${successRate}" title="Success Rate: Met ${week ? "weeks" : "days"} out of Met and Missed ones since the habit began">${successRate}</span>` : `<span style="${STAT_SLOT}" aria-hidden="true"></span>`}
-                    </span>
+                    ${freqHtml}
+                    ${statusSlotHtml}
                   </div>
+                  ${h.notes ? `<div class="habit-card-notes">${escapeHtml(h.notes)}</div>` : ""}
                 </div>
                 <div class="queue-item-right">
-                  ${actionSlotHtml}
+                  ${playSlotHtml}
                   <button class="more-dots-btn" onclick="openHabitEditorSheet(${jsArg(h.id)})" aria-label="Edit habit ${title}">${SVG_MORE}</button>
+                </div>
+                <div class="habit-card-foot">
+                  <div class="habit-card-week">
+                    <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
+                    ${weekStat}
+                    ${streakStat}
+                    ${rateStat}
+                  </div>
+                  ${footActionSlotHtml ? `<div class="habit-card-action">${footActionSlotHtml}</div>` : ""}
                 </div>
               </div>
             `;

@@ -120,3 +120,33 @@ describe("phone Habit card", () => {
     expect(pageErrors(p)).toEqual([]);
   });
 });
+
+// The header row (tick, title, menu) is all a narrow phone has for the title. A control that comes
+// and goes keeps a reserved slot, so a wide text one there (Undo skip, Log a Slip) held its width
+// even while hidden and squeezed the title column; those live in the full-width footer instead.
+describe("phone Habit card layout", () => {
+  const header = (c: Element) => c.querySelector(".queue-item-right")!;
+  const footer = (c: Element) => c.querySelector(".habit-card-foot")!;
+
+  it("keeps only the play button and the menu in the header; Undo skip waits in the footer", () => {
+    const c = card(habitsScreen({}, [dayRow("2026-05-11")]));
+    expect(header(c).querySelector('[aria-label="Start focus on Gym"]')).not.toBeNull();
+    expect(header(c).querySelector('[aria-label="Edit habit Gym"]')).not.toBeNull();
+    expect(header(c).querySelector('[aria-label^="Undo skip"]')).toBeNull();
+    expect(footer(c).querySelector('[aria-label="Undo skip: Gym"]')).not.toBeNull();
+  });
+
+  it("puts an Avoid Habit's Slip button in the footer, not beside the title", () => {
+    const c = card(habitsScreen({ kind: "avoid" }, [dayRow("2026-05-11")]));
+    expect(header(c).querySelector('[aria-label^="Log a Slip"], [aria-label^="Undo Slip"]')).toBeNull();
+    expect(footer(c).querySelector('[aria-label="Log a Slip on Gym"]')).not.toBeNull();
+  });
+
+  it("shows the week strip, the Streak and the Success Rate together in the footer", () => {
+    const c = card(habitsScreen({}, [dayRow("2026-05-10", { status: "completed" }), dayRow("2026-05-11")]));
+    const f = footer(c);
+    expect(f.querySelector('ul[aria-label="Last 7 days"]')).not.toBeNull();
+    expect(f.querySelector('[aria-label^="Streak"]')).not.toBeNull();
+    expect(f.querySelector('[aria-label^="Success Rate"]')).not.toBeNull();
+  });
+});

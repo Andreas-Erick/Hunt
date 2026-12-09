@@ -122,7 +122,9 @@ export interface Task {
   habitId?: string; // Source Habit.id when materialized from a daily habit
   /** A habit day set aside on purpose: its Outcome is Skipped (GLOSSARY). Habit day Tasks only. */
   skipped?: boolean;
-  checklist?: ChecklistItem[]; // ordered; never on a habit day Task
+  checklist?: ChecklistItem[]; // ordered; never on a habit day Task or an Errand
+  /** An Errand (GLOSSARY, ADR-0011): no Quest, never focused or timed; undone, it rolls over. */
+  errand?: boolean;
   reminderTime?: string; // Local "HH:MM" on a dated Task; none = date-only (ADR-0007)
   createdAt: number;
   updatedAt?: number;

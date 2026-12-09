@@ -34,6 +34,14 @@ export function habitTaskId(habitId: string, dateKey: string): string {
 }
 
 /**
+ * An Errand (GLOSSARY, ADR-0011): a Task row with `errand: true` and no Quest. It is never focused
+ * or timed and holds no Checklist; undone, it rolls over to every later day (isTaskVisibleToday).
+ */
+export function isErrand(task: Pick<Task, "errand">): boolean {
+  return task.errand === true;
+}
+
+/**
  * Whether an open task belongs in today's Home queue / Focus picker.
  * Regular tasks carry over if overdue (<= todayKey) or unscheduled; daily
  * habit instances show ONLY on their own day so missed habits never pile up,
