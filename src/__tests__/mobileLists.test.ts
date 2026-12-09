@@ -230,3 +230,21 @@ describe("phone Lists: collapsing", () => {
     expect(card(p, "Groceries")).toBe(before); // the same element: the transition can play
   });
 });
+
+describe("phone Lists: the fold's motion", () => {
+  const css = (p: MobileWindow) => Array.from(p.document.querySelectorAll("style")).map((s) => s.textContent ?? "").join("\n");
+
+  it("changes only the folding body and the chevron, so the header never snaps", () => {
+    const p = load([GROCERIES]);
+    const selectors = css(p).match(/[^{}]*\.list-card\.collapsed[^{]*\{/g) ?? [];
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const sel of selectors) expect(sel).toMatch(/\.list-card\.collapsed \.(list-card-body|list-collapse-btn svg)\s*\{/);
+  });
+
+  it("fades on the fold's own curve and time", () => {
+    const p = load([GROCERIES]);
+    const body = css(p).slice(css(p).indexOf(".list-card-body {")).split("}")[0];
+    expect(body).toContain("transition: grid-template-rows var(--list-fold), opacity var(--list-fold);");
+    expect(body).toContain("--list-fold: 320ms cubic-bezier(0.4, 0, 0.2, 1);");
+  });
+});

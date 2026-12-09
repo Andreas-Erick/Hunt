@@ -10,7 +10,7 @@ import { reads } from "@/lib/reads";
 import { useCommandStore } from "@/store/useCommandStore";
 import { hudAudio } from "@/lib/hudAudio";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
-import { HeightReveal } from "./HeightReveal";
+import { FOLD_TRANSITION, HeightReveal } from "./HeightReveal";
 import { ChecklistItemsEditor } from "./TaskChecklist";
 import { BTN_PRIMARY, CARD, EmptyState } from "./ui";
 
@@ -199,7 +199,7 @@ function ListCard({
           className="-ml-1.5 flex h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 items-center justify-center rounded-lg text-hud-muted transition-[color,background-color,opacity] duration-150 ease-out hover:bg-white/[0.05] hover:text-white active:opacity-80"
         >
           <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}
+            className={`h-4 w-4 transition-transform duration-[320ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${collapsed ? "-rotate-90" : ""}`}
             aria-hidden="true"
           />
         </button>
@@ -225,7 +225,7 @@ function ListCard({
       </div>
 
       {/* Collapsing slides the items, the add field and the List actions away; the header stays. */}
-      <HeightReveal show={!collapsed}>
+      <HeightReveal show={!collapsed} transition={FOLD_TRANSITION}>
       <div id={`list-body-${list.id}`} className="space-y-2">
       <ChecklistItemsEditor items={listItemsOf(list)} onEdit={edit} newItemLabel="New item" addLabel="Add item" />
 

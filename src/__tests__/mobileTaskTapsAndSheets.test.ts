@@ -255,13 +255,31 @@ describe("bottom sheet and the keyboard", () => {
     const p = load();
     p.openNewTaskSheet();
     const setIme = (p as unknown as { __huntSetIme(dp: number): void }).__huntSetIme;
-    const lift = () => p.document.documentElement.style.getPropertyValue("--kb-lift");
+    const lift = () => p.document.getElementById("sheetContainer")!.style.getPropertyValue("--kb-lift");
     setIme(120);
     expect(lift()).toBe("120px");
     setIme(320);
     expect(lift()).toBe("320px");
     setIme(0);
     expect(lift()).toBe("0px");
+  });
+
+  // A custom property written on the page root restyles every element, each keyboard frame (measured
+  // ~9 ms a frame on a mid-range phone, against ~2 ms on the sheet host). Frames write only the hosts.
+  it("writes no keyboard value on the page root while the keyboard slides; the settled height lands once", () => {
+    vi.useFakeTimers();
+    const p = load();
+    p.openNewTaskSheet();
+    const setIme = (p as unknown as { __huntSetIme(dp: number): void }).__huntSetIme;
+    const root = p.document.documentElement.style;
+    const before = root.cssText;
+    for (const dp of [40, 120, 220, 290, 300]) setIme(dp);
+    expect(root.cssText).toBe(before);
+    expect(p.document.getElementById("toastHost")!.style.getPropertyValue("--kb")).toBe("300px");
+    vi.advanceTimersByTime(200);
+    expect(root.getPropertyValue("--kb-settled")).toBe("300px");
+    expect(root.getPropertyValue("--kb")).toBe("300px");
+    vi.useRealTimers();
   });
 
   it("is anchored to the bottom edge on a phone", () => {

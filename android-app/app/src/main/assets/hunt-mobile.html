@@ -1271,18 +1271,21 @@
       border-bottom: none;
       border-radius: 22px 22px 0 0;
       padding: 16px 18px calc(var(--sheet-pad-bottom) + var(--sheet-bottom-inset));
-      max-height: min(90vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
-      max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+      max-height: min(90vh, calc(100vh - var(--safe-top) - var(--kb-lift, 0px) - 14px));
+      max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 14px));
       overflow-y: auto;
       overscroll-behavior: contain;
       box-shadow: 0 -12px 48px -12px rgb(var(--c-black) / 0.78);
     }
-    /* Phones only, and only while the on-screen keyboard is actually up (updateKeyboardClass /
-       __huntSetIme): a focus with no keyboard must not shrink the sheet. Tablets top-anchor it. */
+    /* With the Android app's frame-by-frame keyboard feed (body.native-ime) the height limit above
+       follows the keyboard, so the sheet's top edge moves continuously: no cap that switches on at
+       the first frame (the sheet snapped shorter, its top jumping down while the keyboard pushed it
+       up) and off near the last. Without that feed (a browser), the keyboard's height is only
+       known roughly, so a typing sheet keeps a fixed cap. Phones only; tablets top-anchor it. */
     @media (max-width: 767.98px) {
-      body.sheet-typing.keyboard-open .bottom-sheet {
-        max-height: min(54vh, calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
-        max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));
+      body:not(.native-ime).sheet-typing.keyboard-open .bottom-sheet {
+        max-height: min(54vh, calc(100vh - var(--safe-top) - var(--kb-lift, 0px) - 14px));
+        max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 14px));
       }
     }
     .quest-meta-grid {
@@ -1703,11 +1706,14 @@
       min-width: 0;
     }
     /* Collapsing a List: its items, add field and actions fold up under the header (a grid row
-       going 1fr -> 0fr animates to the content's own height, no measuring); the chevron turns. */
+       going 1fr -> 0fr animates to the content's own height, no measuring); the chevron turns.
+       An even ease-in-out over a long fold: a front-loaded curve moved a quarter of the way in the
+       first frame and read as a lurch. The fade and the chevron share the fold's curve and time. */
     .list-card-body {
+      --list-fold: 320ms cubic-bezier(0.4, 0, 0.2, 1);
       display: grid;
       grid-template-rows: 1fr;
-      transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out;
+      transition: grid-template-rows var(--list-fold), opacity var(--list-fold);
     }
     .list-card-body > .list-card-body-inner {
       min-height: 0;
@@ -1718,13 +1724,10 @@
       opacity: 0;
     }
     .list-collapse-btn svg {
-      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 320ms cubic-bezier(0.4, 0, 0.2, 1);
     }
     .list-card.collapsed .list-collapse-btn svg {
       transform: rotate(-90deg);
-    }
-    .list-card.collapsed .list-meter {
-      margin-bottom: 2px;
     }
     .list-title-input {
       font-size: 17px;
@@ -1947,7 +1950,54 @@
     }
     /* A Quest card's hours: a label, the figure and a bar, straight on the card (no box in a box). */
     .quest-hours {
-      margin-top: 16px;
+      margin-top: 14px;
+    }
+    /* A Quest card: its tasks run to the card's bottom edge with one card padding below them (the
+       last row's own padding no longer doubles it), and a quiet menu button, not an outlined chip,
+       so the name keeps the width. */
+    .review-card.quest-card {
+      padding: 16px 16px 12px;
+    }
+    .quest-card > .quest-rows:last-child > .queue-item-card:last-child {
+      padding-bottom: 2px;
+    }
+    .quest-edit-btn {
+      margin: -2px -6px 0 0;
+      flex-shrink: 0;
+    }
+    .quest-section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 24px;
+      margin: 14px 0 4px;
+    }
+    .quest-section-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: calc(0.12em * var(--label-track));
+      text-transform: var(--label-case);
+      color: var(--dim);
+    }
+    /* An empty Quest: one dashed row to add its next Task (no header, link and sentence saying it thrice). */
+    .quest-add-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: var(--touch-min);
+      margin: 14px 0 4px;
+      border: 1px dashed rgb(var(--c-ink) / 0.18);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .quest-card > .quest-add-row:last-child {
+      margin-bottom: 4px;
     }
     /* A Quest card's tasks are rows parted by hairlines: the card is the only box. The card already
        carries the quest's colour and name, so a row drops its edge bar. */
@@ -2792,8 +2842,8 @@
         margin-top: 12px;
       }
       .bottom-sheet {
-        max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 8px);
-        max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 8px);
+        max-height: calc(100vh - var(--safe-top) - var(--kb-lift, 0px) - 8px);
+        max-height: calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 8px);
         padding-top: 12px;
       }
       .sheet-handle {
@@ -3366,8 +3416,8 @@
         --sheet-bottom-inset: 0px;
         border-bottom: 1px solid rgb(var(--c-ink) / 0.12);
         box-shadow: 0 20px 48px -12px rgb(var(--c-black) / 0.78);
-        max-height: calc(100vh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
-        max-height: calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px - var(--sheet-top-gap));
+        max-height: calc(100vh - var(--safe-top) - var(--kb-lift, 0px) - 14px - var(--sheet-top-gap));
+        max-height: calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 14px - var(--sheet-top-gap));
       }
       .bottom-sheet {
         max-width: 640px;
@@ -7584,24 +7634,36 @@ var HuntCore = (() => {
     let kbSettleTimer = 0;
     if (nativeImeActive && document.body) document.body.classList.add("native-ime");
 
+    // The keyboard's per-frame values go only on the elements that read them: the sheet host
+    // (--kb-lift: the sheet rides up and its height limit follows) and the toast host (--kb). A write
+    // on the page root restyles every element on the page, each frame of the keyboard's slide (~9 ms a
+    // frame on a mid-range phone, measured), which made the motion uneven. The root keeps only the
+    // settled values (--kb, --kb-settled), written once the keyboard has stopped.
+    function setKeyboardFrame(kbPx, liftPx) {
+      const sc = document.getElementById("sheetContainer");
+      if (sc) sc.style.setProperty("--kb-lift", liftPx + "px");
+      const th = document.getElementById("toastHost");
+      if (th) th.style.setProperty("--kb", kbPx + "px");
+    }
+
     function updateEffectiveKb(dp) {
       const curH = window.innerHeight || 0;
       if (dp <= 20 && curH > 0) basePortraitInnerH = Math.max(basePortraitInnerH, curH);
       const shrunkByWebView = basePortraitInnerH > curH && curH > 0 ? (basePortraitInnerH - curH) : 0;
-      const eff = Math.max(0, dp - shrunkByWebView);
-      document.documentElement.style.setProperty("--eff-kb", eff + "px");
-      return eff;
+      return Math.max(0, dp - shrunkByWebView);
     }
 
     function scheduleSettledKb(dp) {
       clearTimeout(kbSettleTimer);
       if (dp <= 20) {
         document.documentElement.style.setProperty("--kb-settled", "0px");
+        document.documentElement.style.setProperty("--kb", "0px");
         updateEffectiveKb(0);
         return;
       }
       kbSettleTimer = setTimeout(() => {
         document.documentElement.style.setProperty("--kb-settled", dp + "px");
+        document.documentElement.style.setProperty("--kb", dp + "px");
         // the part of the keyboard over the page (a WebView that did shrink already moved its bottom up)
         revealFocusedEntry(updateEffectiveKb(dp));
       }, 140);
@@ -7637,12 +7699,12 @@ var HuntCore = (() => {
         : 0;
       if (dp !== lastNativeImeDp) {
         lastNativeImeDp = dp;
-        document.documentElement.style.setProperty("--kb", dp + "px");
-        // The bottom sheet rides the keyboard frame by frame (a transform: no layout). A WebView
-        // that shrank already moved its bottom edge up by that much (as updateEffectiveKb counts).
+        // The bottom sheet rides the keyboard frame by frame (a transform), and its height limit
+        // follows the same value, so its top edge moves continuously. A WebView that shrank already
+        // moved its bottom edge up by that much (as updateEffectiveKb counts).
         const curH = window.innerHeight || 0;
         const shrunk = basePortraitInnerH > curH && curH > 0 ? basePortraitInnerH - curH : 0;
-        document.documentElement.style.setProperty("--kb-lift", Math.max(0, dp - shrunk) + "px");
+        setKeyboardFrame(dp, Math.max(0, dp - shrunk));
         scheduleSettledKb(dp);
       }
       const body = document.body;
@@ -7694,7 +7756,7 @@ var HuntCore = (() => {
         : 0;
       document.documentElement.style.setProperty("--kb", vvKb + "px");
       document.documentElement.style.setProperty("--kb-settled", vvKb + "px");
-      document.documentElement.style.setProperty("--kb-lift", vvKb + "px"); // a browser keyboard covers the fixed sheet
+      setKeyboardFrame(vvKb, vvKb); // a browser keyboard covers the fixed sheet
       body.classList.toggle("keyboard-typing", open);
       if (body.classList.contains("keyboard-open") === open) return;
       body.classList.toggle("keyboard-open", open);
@@ -12590,13 +12652,13 @@ ${planStepsHtml}
             const qCompleted = completedTodayByQuest.get(quest.id) || [];
 
             return `
-              <div class="review-card" style="padding:20px;">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div class="review-card quest-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;">
                     <span style="width:10px;height:10px;margin-top:7px;border-radius:50%;background:${hex};box-shadow:0 0 calc(8px * var(--glow)) ${hex};flex-shrink:0;"></span>
                     <h2 style="font-family:var(--font-display);font-size:19px;font-weight:700;line-height:1.26;letter-spacing:-0.015em;margin:0;min-width:0;overflow-wrap:anywhere;text-wrap:balance;">${escapeHtml(quest.title)}</h2>
                   </div>
-                  <button class="sync-chip mini-chip-btn" onclick="openQuestEditorSheet(${jsArg(quest.id)})" aria-label="Edit quest ${escapeHtml(quest.title)}">Edit</button>
+                  <button class="more-dots-btn quest-edit-btn" onclick="openQuestEditorSheet(${jsArg(quest.id)})" aria-label="Edit quest ${escapeHtml(quest.title)}" title="Edit Quest">${SVG_MORE}</button>
                 </div>
 
                 ${quest.description ? `<p style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere;">${escapeHtml(quest.description)}</p>` : ""}
@@ -12604,17 +12666,21 @@ ${planStepsHtml}
                 <div class="quest-hours">
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;">
                     <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);">Last 7 days</span>
-                    <span style="font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;"><strong style="font-family:var(--font-display);font-size:18px;color:var(--white);">${formatTelemetryDuration(sec, "0.0h")}</strong> / ${Number(quest.targetWeeklyHours) || 0}h (${pct}%)</span>
+                    <span style="font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;"><strong style="font-family:var(--font-display);font-size:18px;color:var(--white);">${formatTelemetryDuration(sec, "0.0h")}</strong> / ${Number(quest.targetWeeklyHours) || 0}h</span>
                   </div>
-                  <div style="height:6px;background:rgb(var(--c-ink) / 0.06);border-radius:999px;overflow:hidden;margin-top:10px;">
+                  <div role="progressbar" aria-label="${pct}% of this Quest's weekly hours" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" style="height:6px;background:rgb(var(--c-ink) / 0.06);border-radius:999px;overflow:hidden;margin-top:8px;">
                     <div style="height:100%;width:${pct}%;background:${hex};border-radius:999px;"></div>
                   </div>
                 </div>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;">
-                  <span style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);">Open Tasks (${qTasks.length})</span>
+                ${qTasks.length > 0 ? `
+                <div class="quest-section-head">
+                  <span class="quest-section-label">Open Tasks (${qTasks.length})</span>
                   <button class="text-action" onclick="openNewTaskSheet(${jsArg(quest.id)})" style="color:${hex};font-size:13px;margin:-14px -8px;" aria-label="Add a Task to ${escapeHtml(quest.title)}">Add Task</button>
-                </div>
+                </div>` : `
+                <button class="quest-add-row pressable" data-flip-key="${escapeHtml("quest-empty:" + quest.id)}" onclick="openNewTaskSheet(${jsArg(quest.id)})" aria-label="Add a Task to ${escapeHtml(quest.title)}">
+                  <span aria-hidden="true" style="color:${hex};font-size:18px;line-height:1;">+</span><span>Add the next Task</span>
+                </button>`}
 
                 <div class="quest-rows">
                 ${(expandedQuestIds.has(quest.id) ? qTasks : qTasks.slice(0, QUEST_STEPS_PREVIEW)).map(t => renderCompactQueueCard(t, { inQuest: true })).join("")}
@@ -12624,9 +12690,8 @@ ${planStepsHtml}
                     ${expandedQuestIds.has(quest.id) ? "Show less ↑" : `Show all ${qTasks.length} ↓`}
                   </button>
                 ` : ""}
-                ${qTasks.length === 0 ? `<div style="font-size:13px;color:var(--dim);padding:2px 2px 0;" data-flip-key="${escapeHtml("quest-empty:" + quest.id)}">No open Tasks. Add the next one to keep this Quest moving.</div>` : ""}
                 ${qCompleted.length > 0 ? `
-                  <div data-flip-key="${escapeHtml("quest-done:" + quest.id)}" style="font-size:12px;font-weight:700;letter-spacing:calc(0.12em * var(--label-track));text-transform:var(--label-case);color:var(--dim);margin:14px 0 8px;">Completed today (${qCompleted.length})</div>
+                  <div data-flip-key="${escapeHtml("quest-done:" + quest.id)}" class="quest-section-head"><span class="quest-section-label">Completed today (${qCompleted.length})</span></div>
                   <div class="quest-rows">${qCompleted.map(t => renderCompletedCard(t, true, { inQuest: true })).join("")}</div>
                 ` : ""}
               </div>

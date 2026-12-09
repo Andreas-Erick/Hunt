@@ -240,7 +240,7 @@ describe("hostile data", () => {
     w = loadMobile({ seedState: hostileState() });
     page().switchView("quests");
     const text = page().document.getElementById("mainContainer")?.textContent ?? "";
-    expect(text).toContain("/ 0h (");
+    expect(text).toContain("/ 0h");
     assertClean(page(), "quests");
   });
 

@@ -643,8 +643,9 @@ describe("long unbroken titles", () => {
     expect(p.getComputedStyle(one(p, ".more-dots-btn")).flexShrink).toBe("0");
 
     p.switchView("quests");
-    const edit = one(p, ".mini-chip-btn");
-    expect(edit.textContent).toBe("Edit");
+    // A quiet menu button (not an outlined chip), so a long Quest name keeps the width.
+    const edit = one(p, ".quest-edit-btn");
+    expect(edit.getAttribute("aria-label")).toMatch(/^Edit quest /);
     expect(p.getComputedStyle(edit).flexShrink).toBe("0");
     const heading = one(p, ".review-card h2");
     expect(p.getComputedStyle(heading).overflowWrap).toBe("anywhere");
@@ -894,21 +895,24 @@ describe("mobile Home scheduled-day filter & non-auto-start Focus completion", (
 describe("smooth keyboard sheets and long-name aesthetics", () => {
   it("__huntSetIme updates --kb and keyboard-open cleanly and clamps invalid inputs", () => {
     const p = load({ seedState: baseState() });
+    // Each frame's height goes on the hosts that read it (the root only gets the settled one).
+    const kb = () => p.document.getElementById("toastHost")!.style.getPropertyValue("--kb");
     p.eval("window.__huntSetIme(318.4)");
-    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("318px");
+    expect(kb()).toBe("318px");
     expect(p.document.body.classList.contains("keyboard-open")).toBe(true);
 
     p.eval("window.__huntSetIme(0)");
-    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("0px");
+    expect(kb()).toBe("0px");
+    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("0px"); // closed: settled at once
     expect(p.document.body.classList.contains("keyboard-open")).toBe(false);
 
     // Hostile / non-finite / negative values clamp safely
     p.eval("window.__huntSetIme(-42)");
-    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("0px");
+    expect(kb()).toBe("0px");
     p.eval("window.__huntSetIme(Number.NaN)");
-    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("0px");
+    expect(kb()).toBe("0px");
     p.eval("window.__huntSetIme(99999)");
-    expect(p.document.documentElement.style.getPropertyValue("--kb")).toBe("1200px");
+    expect(kb()).toBe("1200px");
     expect(p.document.body.classList.contains("keyboard-open")).toBe(true);
     expect(pageErrors(p)).toEqual([]);
   });

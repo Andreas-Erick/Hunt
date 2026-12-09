@@ -73,12 +73,14 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
 
   it("uses dynamic viewport units (dvh/svh) and @container queries in hunt-mobile.html without orphan vh traps", () => {
     expect(MOBILE_HTML).toContain("min-height: 100dvh;");
-    // The phone's bottom sheet: at most 90% of the screen, and never under the keyboard.
+    // The phone's bottom sheet: at most 90% of the screen, and never under the keyboard (its limit
+    // follows the keyboard frame by frame, so the sheet's top edge never jumps).
     expect(MOBILE_HTML).toContain(
-      "max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));"
+      "max-height: min(90dvh, calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 14px));"
     );
+    // A browser (no native keyboard feed) keeps a fixed cap while typing.
     expect(MOBILE_HTML).toContain(
-      "max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--eff-kb, 0px) - 14px));"
+      "max-height: min(54dvh, calc(100dvh - var(--safe-top) - var(--kb-lift, 0px) - 14px));"
     );
     expect(MOBILE_HTML).toContain("min-height: 82dvh;");
     expect(MOBILE_HTML).toContain("min-height: 78dvh;");
