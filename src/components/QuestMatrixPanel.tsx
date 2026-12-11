@@ -18,7 +18,7 @@ import { accentColor, accentStyle } from "@/lib/questAccents";
 import { isOpenTask } from "@/lib/dateUtils";
 import { useCommandStore } from "@/store/useCommandStore";
 import { compareRank } from "@/lib/syncTypes";
-import { EmptyState } from "./ui";
+import { BTN_SECONDARY, EmptyState } from "./ui";
 import { hudAudio } from "@/lib/hudAudio";
 import {
   captureTaskCompletionScene,
@@ -37,6 +37,7 @@ import { AccentPills, QuestEditDrawer, QuestTextFields, WeeklyTargetField } from
 
 /** The running burst only moves a progress bar by ~1 % per 36 s at the 1 h minimum target. */
 const LIVE_PROGRESS_TICK_MS = 15_000;
+const COMPLETED_QUESTS_PAGE_SIZE = 12; // Completed Quests shown at first, and added per "Show more"
 /**
  * How long (ms) a just-completed quest card stays highlighted in Completed
  * quests. Separate from the task-card COMPLETION_HIGHLIGHT_MS (650).
@@ -187,6 +188,7 @@ export function QuestMatrixPanel() {
 
   // Edit drawer (one quest at a time); the target is kept as typed.
   const [editingQuest, setEditingQuest] = useState<Quest | null>(null);
+  const [completedLimit, setCompletedLimit] = useState(COMPLETED_QUESTS_PAGE_SIZE);
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editAccent, setEditAccent] = useState<QuestAccent>("cyan");
@@ -568,21 +570,25 @@ export function QuestMatrixPanel() {
           </div>
 
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-6">
-            {completedQuests.map((quest) => (
+            {completedQuests.slice(0, completedLimit).map((quest) => (
               <CompletedQuestCard
                 key={quest.id}
                 quest={quest}
-                totalSeconds={
-                  completedQuestLogs === undefined
-                    ? undefined
-                    : totalSecondsByCompletedQuest.get(quest.id) ?? 0
-                }
+                totalSeconds={completedQuestLogs === undefined ? undefined : totalSecondsByCompletedQuest.get(quest.id) ?? 0}
                 highlighted={justCompletedQuestId === quest.id}
                 onDelete={handleDeleteQuest}
                 onReopen={handleReopenQuest}
               />
             ))}
           </div>
+          {/* They pile up for years: the newest page shows, older ones on request. */}
+          {completedQuests.length > completedLimit && (
+            <div className="text-center">
+              <button type="button" onClick={() => setCompletedLimit((cur) => cur + COMPLETED_QUESTS_PAGE_SIZE)} className={BTN_SECONDARY}>
+                Show more quests ({completedQuests.length - completedLimit} remaining)
+              </button>
+            </div>
+          )}
         </section>
       )}
       </LayoutGroup>

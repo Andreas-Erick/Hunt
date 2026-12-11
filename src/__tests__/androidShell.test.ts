@@ -251,6 +251,7 @@ describe("MainActivity.java: bridge contract with hunt-mobile.html", () => {
       saveLaptopUrl: "void",
       saveSyncToken: "boolean",
       syncWithLaptopAsync: "boolean",
+      takeSyncBody: "String",
       setKeepScreenOn: "void",
       vibrateClick: "void",
       getAppVersion: "String",

@@ -31,6 +31,9 @@ function completeQuestLabel(questTitle: string, openTaskCount: number): string {
  * and height, pulled out by the border + padding so the text keeps its place.
  * Renaming only colours the border; nothing moves.
  */
+/** Open tasks a quest card shows before "Show all" (the phone shows the same five). */
+export const QUEST_STEPS_PREVIEW = 5;
+
 const QUEST_TASK_TITLE_BOX =
   "-mx-[7px] min-h-8 coarse:min-h-11 min-w-0 flex-1 rounded-md border px-1.5 py-1 text-sm";
 
@@ -149,6 +152,9 @@ export const QuestCard = memo(function QuestCard({
   const style = accentStyle(quest.accentColor);
   const [quickTask, setQuickTask] = useState("");
   const [quickNotes, setQuickNotes] = useState("");
+  // A quest with dozens of open tasks would stretch its whole grid row; past five it folds.
+  const [showAllSteps, setShowAllSteps] = useState(false);
+  const shownTasks = showAllSteps ? questTasks : questTasks.slice(0, QUEST_STEPS_PREVIEW);
   // Set while this card's quick-add write is in flight.
   const quickAddInFlight = useRef(false);
 
@@ -208,7 +214,7 @@ export const QuestCard = memo(function QuestCard({
       </div>
 
       {quest.description && (
-        <p className="mt-2 max-w-[65ch] break-words text-sm leading-relaxed text-hud-muted">
+        <p title={quest.description} className="mt-2 max-w-[65ch] line-clamp-3 [overflow-wrap:anywhere] text-sm leading-relaxed text-hud-muted">
           {quest.description}
         </p>
       )}
@@ -255,7 +261,7 @@ export const QuestCard = memo(function QuestCard({
         </h3>
 
         <div className="mt-1 divide-y divide-white/[0.06]">
-          {questTasks.map((t) => (
+          {shownTasks.map((t) => (
             <QuestStepRow
               key={t.id}
               task={t}
@@ -264,6 +270,16 @@ export const QuestCard = memo(function QuestCard({
             />
           ))}
         </div>
+        {questTasks.length > QUEST_STEPS_PREVIEW && (
+          <button
+            type="button"
+            onClick={() => setShowAllSteps((v) => !v)}
+            aria-expanded={showAllSteps}
+            className={`${BTN_GHOST} my-1 w-full`}
+          >
+            {showAllSteps ? "Show less" : `Show all ${questTasks.length}`}
+          </button>
+        )}
 
         {/* Add a task to this quest: one line; notes appear once a title is typed. */}
         <div className={`border-white/[0.06] pt-1 ${questTasks.length > 0 ? "border-t" : ""}`}>
@@ -384,7 +400,7 @@ export function CompletedQuestCard({
         </div>
 
         {quest.description && (
-          <p className="mt-2 max-w-[65ch] break-words text-xs leading-relaxed text-hud-muted">
+          <p title={quest.description} className="mt-2 max-w-[65ch] line-clamp-3 [overflow-wrap:anywhere] text-xs leading-relaxed text-hud-muted">
             {quest.description}
           </p>
         )}

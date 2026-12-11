@@ -166,7 +166,7 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
     );
     expect(
       screen.getByText(/Sustained architectural craft/)
-    ).toHaveClass("max-w-[65ch]", "break-words");
+    ).toHaveClass("max-w-[65ch]", "line-clamp-3", "[overflow-wrap:anywhere]");
     quests.unmount();
 
     // 3. HabitsView: cq-card + 70ch notes measure

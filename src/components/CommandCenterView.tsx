@@ -58,7 +58,6 @@ export function CommandCenterView() {
 
   const quests = useLiveQuery(reads.quests, []);
 
-  const allTasks = useLiveQuery(reads.allTasks, []);
 
   const [filterQuestId, setFilterQuestId] = useState<string | "ALL">("ALL");
 
@@ -135,6 +134,8 @@ export function CommandCenterView() {
       : "ALL";
 
   const todayKey = toLocalDateKey(nowMs);
+  const homeTasks = useLiveQuery(() => reads.homeTasks(todayKey), [todayKey]);
+  const hasAnyTask = useLiveQuery(reads.hasAnyTask, []);
 
   // Materialize daily habits whenever Home mounts or the local day rolls over.
   useEffect(() => {
@@ -147,7 +148,7 @@ export function CommandCenterView() {
   // sorted by rank (ties by id, as on the phone). Future-scheduled tasks belong
   // to Plan the week, and missed daily habits from past days never pile up.
   const pendingTasks = React.useMemo(() => {
-    const list = (allTasks ?? [])
+    const list = (homeTasks ?? [])
       .filter(
         (t) =>
           (t.status === "queued" || t.status === "active") &&
@@ -156,7 +157,7 @@ export function CommandCenterView() {
       .sort(compareRank);
     if (effectiveFilterQuestId === "ALL") return list;
     return list.filter((t) => t.questId === effectiveFilterQuestId);
-  }, [allTasks, effectiveFilterQuestId, todayKey]);
+  }, [homeTasks, effectiveFilterQuestId, todayKey]);
 
   const questQueue = React.useMemo(
     () => pendingTasks.filter((t) => t.questId !== null),
@@ -174,7 +175,7 @@ export function CommandCenterView() {
   // totals are today's, so an earlier day's completion would read as a
   // duplicate (a daily Habit) or contradict "0.0h today"; Plan shows past days.
   const completedTasks = React.useMemo(() => {
-    return (allTasks ?? [])
+    return (homeTasks ?? [])
       .filter(
         (t) =>
           t.status === "completed" &&
@@ -182,12 +183,12 @@ export function CommandCenterView() {
           toLocalDateKey(t.completedAt) === todayKey
       )
       .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-  }, [allTasks, todayKey]);
+  }, [homeTasks, todayKey]);
 
   // Today's & Weekly Quest Hours
   const activeTaskObj = React.useMemo(
-    () => (allTasks ?? []).find((t) => t.id === activeTaskId),
-    [allTasks, activeTaskId]
+    () => (homeTasks ?? []).find((t) => t.id === activeTaskId),
+    [homeTasks, activeTaskId]
   );
 
   const liveBurst = React.useMemo(
@@ -252,7 +253,7 @@ export function CommandCenterView() {
     if (openHeight > 0) {
       setOpenFlowHoldPx((cur) => Math.max(cur ?? 0, openHeight));
     }
-    const task = allTasks?.find((t) => t.id === taskId);
+    const task = homeTasks?.find((t) => t.id === taskId);
     const quest = task?.questId ? questMap.get(task.questId) : undefined;
     const accentCss = accentColor(accentStyle(quest?.accentColor ?? "emerald"));
     pendingSceneRef.current = captureTaskCompletionScene(
@@ -280,14 +281,14 @@ export function CommandCenterView() {
   // A brand-new Hunt: no Quest was ever made and no Task exists. (A finished Quest
   // with nothing queued is not a first run: that points to Quests instead.)
   const isFirstRun =
-    quests !== undefined && quests.length === 0 && allTasks !== undefined && allTasks.length === 0;
+    quests !== undefined && quests.length === 0 && hasAnyTask === false;
   const goToQuests = () => {
     hudAudio.playClick();
     setActiveView("quests");
   };
 
   const { dragOverTaskId, rowHandlers: reorderRowHandlers, moveBy } =
-    useQueueReorder(allTasks, questQueue);
+    useQueueReorder(homeTasks, questQueue);
 
   const rowHandlers = useReorderFocusCarry(questQueue, taskFlowRef, reorderRowHandlers);
 
@@ -454,7 +455,7 @@ export function CommandCenterView() {
             {questQueue.length === 0 ? (
               // Skeleton while the tasks are still loading: the empty copy
               // would be wrong for a populated queue.
-              allTasks === undefined ? (
+              homeTasks === undefined ? (
                 <div
                   aria-busy="true"
                   data-testid="home-loading-skeleton"
@@ -548,7 +549,7 @@ export function CommandCenterView() {
           {/* Always shown once loaded, even empty, so every completion       */}
           {/* glides into a section that is already there.                   */}
           {/* =============================================================== */}
-          {allTasks !== undefined && (
+          {homeTasks !== undefined && (
             <div
               data-testid="completed-tasks-section"
               className="space-y-2 pt-4"

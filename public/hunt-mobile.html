@@ -3752,6 +3752,7 @@ var HuntCore = (() => {
     MAX_TIMES_PER_WEEK: () => MAX_TIMES_PER_WEEK,
     REMINDER_PLAN_AHEAD_MS: () => REMINDER_PLAN_AHEAD_MS,
     REMINDER_PLAN_MAX: () => REMINDER_PLAN_MAX,
+    SEAL_AFTER_DAYS: () => SEAL_AFTER_DAYS,
     SYNCED_ENTITY_KEYS: () => SYNCED_ENTITY_KEYS,
     TOMBSTONE_KEY: () => TOMBSTONE_KEY,
     WIDGET_SNAPSHOT_VERSION: () => WIDGET_SNAPSHOT_VERSION,
@@ -3848,7 +3849,8 @@ var HuntCore = (() => {
     transitionFocus: () => transitionFocus,
     undoHabitSlip: () => undoHabitSlip,
     withHabitEndDate: () => withHabitEndDate,
-    withHabitFrequency: () => withHabitFrequency
+    withHabitFrequency: () => withHabitFrequency,
+    withoutSealedHistory: () => withoutSealedHistory
   });
 
   // src/lib/dateKeys.ts
@@ -4893,7 +4895,7 @@ var HuntCore = (() => {
   }
   var RANK_STEP = 1e3;
   function buildHabitTaskRow(habit, dateKey) {
-    const stamp = Math.max(1, Number(habit.createdAt) || 1);
+    const stamp2 = Math.max(1, Number(habit.createdAt) || 1);
     return {
       id: habitTaskId(habit.id, dateKey),
       title: habit.title,
@@ -4904,8 +4906,8 @@ var HuntCore = (() => {
       rank: Number.isFinite(habit.rank) ? habit.rank : RANK_STEP,
       accumulatedSeconds: 0,
       scheduledDate: dateKey,
-      createdAt: stamp,
-      updatedAt: stamp
+      createdAt: stamp2,
+      updatedAt: stamp2
     };
   }
   function missingHabitRows(state, dateKey) {
@@ -5071,7 +5073,7 @@ var HuntCore = (() => {
   }
   var UNCHANGED = (session) => ({ session, effects: [] });
   function transitionFocus(session, event, now) {
-    const stamp = () => nextFocusStamp(session, now);
+    const stamp2 = () => nextFocusStamp(session, now);
     switch (event.type) {
       case "start": {
         if (session.status === "running" && session.taskId === event.taskId) {
@@ -5079,35 +5081,35 @@ var HuntCore = (() => {
         }
         const leaving = session.status !== "idle" && session.taskId !== event.taskId ? [...flushIfRunning(session), { kind: "requeueIfActive", taskId: session.taskId }] : [];
         return {
-          session: { status: "running", taskId: event.taskId, sessionStartedAt: now, updatedAt: stamp() },
+          session: { status: "running", taskId: event.taskId, sessionStartedAt: now, updatedAt: stamp2() },
           effects: [...leaving, { kind: "markActive", taskId: event.taskId }]
         };
       }
       case "leave":
         if (session.status === "idle") return UNCHANGED(session);
         return {
-          session: { status: "idle", updatedAt: stamp() },
+          session: { status: "idle", updatedAt: stamp2() },
           effects: [...flushIfRunning(session), { kind: "requeueIfActive", taskId: session.taskId }]
         };
       case "pause":
         if (session.status !== "running") return UNCHANGED(session);
         return {
-          session: { status: "paused", taskId: session.taskId, updatedAt: stamp() },
+          session: { status: "paused", taskId: session.taskId, updatedAt: stamp2() },
           effects: flushIfRunning(session)
         };
       case "resume":
         if (session.status !== "paused") return UNCHANGED(session);
         return {
-          session: { status: "running", taskId: session.taskId, sessionStartedAt: now, updatedAt: stamp() },
+          session: { status: "running", taskId: session.taskId, sessionStartedAt: now, updatedAt: stamp2() },
           effects: []
         };
       case "stop":
         return {
-          session: { status: "idle", updatedAt: stamp() },
+          session: { status: "idle", updatedAt: stamp2() },
           effects: session.status === "idle" ? [] : [...flushIfRunning(session), { kind: "markQueued", taskId: session.taskId }]
         };
       case "clear":
-        return { session: { status: "idle", updatedAt: stamp() }, effects: [] };
+        return { session: { status: "idle", updatedAt: stamp2() }, effects: [] };
       case "remote": {
         const { remote, timeLogs } = event;
         if ((remote.updatedAt || 0) <= (session.updatedAt || 0)) return UNCHANGED(session);
@@ -5280,6 +5282,47 @@ var HuntCore = (() => {
       }),
       stats: buildWidgetStats(state, todayKey)
     };
+  }
+
+  // src/lib/sealedHistory.ts
+  var SEAL_AFTER_DAYS = 400;
+  function sealCutoffKey(now) {
+    return dateKeyFromOffset(toLocalDateKey(now), -SEAL_AFTER_DAYS);
+  }
+  function startOfDayMs(dateKey) {
+    const d = dateFromKey(dateKey);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  function stamp(...values) {
+    let max = 0;
+    for (const v of values) if (typeof v === "number" && Number.isFinite(v) && v > max) max = v;
+    return max;
+  }
+  function isSealedTask(task, cutoffKey, cutoffMs = startOfDayMs(cutoffKey)) {
+    const closed = task.status === "completed" || typeof task.habitId === "string" && typeof task.scheduledDate === "string" && task.scheduledDate < cutoffKey;
+    return closed && stamp(task.updatedAt, task.completedAt, task.createdAt) < cutoffMs;
+  }
+  function isSealedLog(log, cutoffMs) {
+    return stamp(log.endTime, log.startTime) < cutoffMs;
+  }
+  function withoutSealedHistory(payload, now, sealed) {
+    const cutoffKey = sealCutoffKey(now);
+    const cutoffMs = startOfDayMs(cutoffKey);
+    const tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+    const logs = Array.isArray(payload.timeLogs) ? payload.timeLogs : [];
+    const liveTasks = tasks.filter((t) => {
+      const out = isSealedTask(t, cutoffKey, cutoffMs);
+      if (out) sealed == null ? void 0 : sealed.tasks.push(t);
+      return !out;
+    });
+    const liveLogs = logs.filter((l) => {
+      const out = isSealedLog(l, cutoffMs);
+      if (out) sealed == null ? void 0 : sealed.timeLogs.push(l);
+      return !out;
+    });
+    if (liveTasks.length === tasks.length && liveLogs.length === logs.length) return payload;
+    return { ...payload, tasks: liveTasks, timeLogs: liveLogs };
   }
 
   // src/lib/pendingTicks.ts
@@ -6045,6 +6088,13 @@ var HuntCore = (() => {
     });
     const QUEST_STEPS_PREVIEW = 5; // open steps shown on a quest card before "Show all"
     const expandedQuestIds = new Set(); // quest cards showing every open step (session-only UI state)
+    // Completed Quests pile up for years: the newest page shows, older ones on "Show more" (session-only).
+    const COMPLETED_QUESTS_PAGE_SIZE = 12;
+    let completedQuestsLimit = COMPLETED_QUESTS_PAGE_SIZE;
+    function showMoreCompletedQuests() {
+      completedQuestsLimit += COMPLETED_QUESTS_PAGE_SIZE;
+      renderApp();
+    }
     function toggleQuestExpanded(questId) {
       if (expandedQuestIds.has(questId)) expandedQuestIds.delete(questId);
       else expandedQuestIds.add(questId);
@@ -6057,6 +6107,7 @@ var HuntCore = (() => {
       return state.quests.filter(q => !q.archived);
     }
     let isLaptopReachable = false;
+    let syncNearLimit = false; // the laptop's stored state passed 75% of its size cap (last answer)
     let guideTab = "quests";
     let guideLabMode = "task";
     let guideReturnView = "quests";
@@ -6412,6 +6463,24 @@ var HuntCore = (() => {
       }
     }
 
+    // Longest state text the APK also mirrors into localStorage (UTF-16 chars; Chromium allows ~5M per origin).
+    const LOCAL_COPY_MAX_CHARS = 2000000;
+
+    // Browser copy only (no shell file): localStorage is full. Keep this browser saving by storing the
+    // state without its Sealed History (ADR-0012), the closed rows untouched for over a year, which the
+    // laptop keeps and archives. Memory keeps every row until the page reloads. False if even that fails.
+    function saveTrimmedBrowserCopy() {
+      try {
+        const trimmed = HuntCore.withoutSealedHistory(state, Date.now());
+        if (trimmed === state) return false;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+        recordMobileBreadcrumb("WARN", "storage", "persist_trimmed", { tasks: trimmed.tasks.length, logs: trimmed.timeLogs.length });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     // Stringifies once and skips all I/O when nothing changed. Each store is written in its own try.
     function persistState(json) {
       const text = typeof json === "string" ? json : JSON.stringify(state);
@@ -6420,10 +6489,16 @@ var HuntCore = (() => {
       if (text === lastPersistedJson) return false;
       bridgeCall("saveState", text);
       let savedLocally = true;
-      try {
-        localStorage.setItem(STORAGE_KEY, text);
-      } catch (e) {
-        savedLocally = false;
+      if (hasNativeStore() && text.length > LOCAL_COPY_MAX_CHARS) {
+        // APK: the shell's file is the store. Past a few MB the localStorage copy would fail on quota
+        // anyway and, left stale, could stand in for the file on a bad load: drop it instead.
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nothing to drop */ }
+      } else {
+        try {
+          localStorage.setItem(STORAGE_KEY, text);
+        } catch (e) {
+          savedLocally = !hasNativeStore() && saveTrimmedBrowserCopy();
+        }
       }
       // In the APK the shell's file is the store (it logs its own failures), so a full localStorage
       // loses nothing. In a browser localStorage is the only store: leave lastPersistedJson stale so
@@ -6862,6 +6937,11 @@ var HuntCore = (() => {
       if (!entry) return; // unknown, or already given up by the watchdog
       pendingNativeSyncs.delete(id);
       clearTimeout(entry.timer);
+      // The shell holds the answer's body apart (it can be MBs) until asked for it.
+      if (result.bodyHeld === true) {
+        const body = bridgeCall("takeSyncBody", id);
+        result = { ...result, body: typeof body === "string" ? body : "" };
+      }
       entry.resolve(result);
     };
 
@@ -7039,7 +7119,8 @@ var HuntCore = (() => {
       clearSyncTimer();
       syncRun.paused = false;
       const sentRev = syncMeta.localRev;
-      const body = JSON.stringify(state);
+      // Sealed History (ADR-0012): old closed rows stay on the phone and out of the request.
+      const body = JSON.stringify(HuntCore.withoutSealedHistory(state, Date.now()));
       const subset = Array.isArray(onlyUrls) ? sanitizeUrlList(onlyUrls) : [];
       syncRun.manual = !!force;
       syncRun.sentRouteEpoch = syncRun.routeEpoch;
@@ -7071,7 +7152,9 @@ var HuntCore = (() => {
         const data = result.ok ? parseSyncBody(result.body) : null;
         if (result.ok && !data) result = { ...result, ok: false, reason: "bad_response", body: "" };
         // the answer counts as synced only once it is merged into the phone's data
-        if (result.ok) {
+        // The laptop says the merge added nothing to what the phone sent: skip the merge and its
+        // whole-state compare (most rounds, every few seconds).
+        if (result.ok && data.unchanged !== true) {
           try {
             applyRemotePayload(data.payload);
           } catch (e) {
@@ -7101,6 +7184,7 @@ var HuntCore = (() => {
       const answeredUrl = normalizeLaptopUrl(result.url);
       if (answeredUrl) syncMeta.lastUrl = answeredUrl;
       if (Array.isArray(data.lanUrls)) syncMeta.lanUrls = sanitizeLanUrls(data.lanUrls);
+      syncNearLimit = data.nearLimit === true;
     }
 
     function onSyncFailure(result) {
@@ -9241,7 +9325,7 @@ var HuntCore = (() => {
             </div>
             ${p.total > 0 ? `<div class="list-meter${p.done === p.total ? " complete" : ""}" aria-hidden="true"><span style="width:${Math.round((p.done / p.total) * 100)}%"></span></div>` : ""}
             <div class="list-card-body" id="listBody-${escapeHtml(l.id)}" ${collapsed ? "inert" : ""}><div class="list-card-body-inner">
-            <div class="checklist-items">${checklistRowsHtml(listItemsOf(l), "list", l.id)}</div>
+            <div class="checklist-items"${collapsed ? ' data-deferred="1"' : ""}>${collapsed ? "" : checklistRowsHtml(listItemsOf(l), "list", l.id)}</div>
             <div class="checklist-add-row">
               <input id="listNew-${escapeHtml(l.id)}" class="sheet-input" maxlength="${HuntCore.MAX_CHECKLIST_TEXT_LENGTH}" placeholder="Add an item..." aria-label="New item" onkeydown="if(isSubmitKey(event)) addItemToList(${jsArg(l.id)})" />
               <button class="checklist-icon-btn" aria-label="Add item" onclick="addItemToList(${jsArg(l.id)})">+</button>
@@ -9295,6 +9379,14 @@ var HuntCore = (() => {
       try { localStorage.setItem(COLLAPSED_LISTS_KEY, JSON.stringify(Array.from(ids))); } catch (e) { /* folds for this session only */ }
       playClickSound();
       if (!card) return;
+      // A folded List was drawn without its rows (hundreds of Lists stay cheap to render): fill them in
+      // before it opens, in the same frame, so the reveal shows them.
+      const deferred = collapse ? null : card.querySelector(".checklist-items[data-deferred]");
+      const opened = deferred ? findList(listId) : null;
+      if (deferred && opened) {
+        deferred.innerHTML = checklistRowsHtml(listItemsOf(opened), "list", opened.id);
+        deferred.removeAttribute("data-deferred");
+      }
       card.classList.toggle("collapsed", collapse);
       const body = card.querySelector(".list-card-body");
       if (body) body.toggleAttribute("inert", collapse);
@@ -10104,6 +10196,8 @@ var HuntCore = (() => {
       } else if (phase === "ok" || phase === "pending") {
         // pending: nothing is being sent right now; the "waiting to sync" line below says what is left
         headline = "Synced with your laptop";
+        // A backstop: Sealed History (ADR-0012) keeps the synced data far below the laptop's cap.
+        if (syncNearLimit) detail = "Your synced data is near the size the laptop accepts.";
       } else {
         const info = syncReasonInfo(syncMeta.lastError);
         headline = info.title;
@@ -12661,7 +12755,7 @@ ${planStepsHtml}
                   <button class="more-dots-btn quest-edit-btn" onclick="openQuestEditorSheet(${jsArg(quest.id)})" aria-label="Edit quest ${escapeHtml(quest.title)}" title="Edit Quest">${SVG_MORE}</button>
                 </div>
 
-                ${quest.description ? `<p style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere;">${escapeHtml(quest.description)}</p>` : ""}
+                ${quest.description ? `<p style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(quest.description)}</p>` : ""}
 
                 <div class="quest-hours">
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;">
@@ -12701,7 +12795,7 @@ ${planStepsHtml}
           ${completedQuests.length > 0 ? `
             <div class="section-header-label">Completed Quests (${completedQuests.length})</div>
             <div class="quests-grid">
-            ${completedQuests.map(quest => {
+            ${completedQuests.slice(0, completedQuestsLimit).map(quest => {
               const hex = ACCENT_HEX[quest.accentColor] || ACCENT_HEX.slate;
               const totalSec = totalSecByQuest.get(quest.id) || 0;
               return `
@@ -12713,7 +12807,7 @@ ${planStepsHtml}
                     </div>
                     <span style="flex-shrink:0;font-size:12px;font-weight:600;color:var(--emerald);padding:3px 9px;border-radius:999px;border:1px solid rgb(var(--c-success) / 0.3);background:rgb(var(--c-success) / 0.08);">✓ Completed</span>
                   </div>
-                  ${quest.description ? `<p style="font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere;">${escapeHtml(quest.description)}</p>` : ""}
+                  ${quest.description ? `<p style="font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(quest.description)}</p>` : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
                     <button class="sync-chip pressable" style="color:var(--dim);border-color:transparent;background:transparent;" onclick="deleteQuestItem(${jsArg(quest.id)})" aria-label="Delete quest ${escapeHtml(quest.title)}">Delete</button>
                     <div style="display:flex;align-items:center;gap:12px;">
@@ -12725,6 +12819,9 @@ ${planStepsHtml}
               `;
             }).join("")}
             </div>
+            ${completedQuests.length > completedQuestsLimit ? `
+              <button class="show-more-btn" onclick="showMoreCompletedQuests()">Show more quests (${completedQuests.length - completedQuestsLimit} remaining)</button>
+            ` : ""}
           ` : ""}
         `;
       }

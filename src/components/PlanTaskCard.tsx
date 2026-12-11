@@ -108,9 +108,11 @@ export function PlanTaskCard({
           onClick={() => setRenaming(true)}
           title="Rename"
           aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-          className={`${TITLE_BOX} flex cursor-text items-center break-words border-transparent [text-wrap:pretty] text-left text-white hover:text-accent ${PRESSABLE}`}
+          className={`${TITLE_BOX} flex cursor-text items-center border-transparent [text-wrap:pretty] text-left text-white hover:text-accent ${PRESSABLE}`}
         >
-          {task.title}
+          {/* A long or unbroken title (a pasted link) wraps anywhere and stops at 3 lines, so one card
+              cannot clip it or stretch a day column; the rename field shows it whole. */}
+          <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{task.title}</span>
         </button>
       )}
 

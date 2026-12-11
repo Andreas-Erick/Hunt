@@ -1,7 +1,15 @@
 import fs from "fs";
 import path from "path";
 import { toLocalDateKey } from "./dateUtils";
-import { createEmptySyncPayload, validateSyncPayload, type SyncPayload } from "./syncTypes";
+import type { Task, TimeLog } from "./domainTypes";
+import {
+  createEmptySyncPayload,
+  mergeSyncPayloads,
+  sameContent,
+  syncContentKey,
+  validateSyncPayload,
+  type SyncPayload,
+} from "./syncTypes";
 
 /**
  * The sync server's files: hunt-sync.json (main), its backup, 14 daily
@@ -19,8 +27,37 @@ const SNAPSHOT_DIR = path.join(DATA_DIR, "backups");
 const SNAPSHOT_RE = /^hunt-sync-\d{4}-\d{2}-\d{2}\.json$/;
 const SNAPSHOTS_TO_KEEP = 14;
 
+/**
+ * The main file as last read or written by this process, keyed by its size and
+ * modification time. Every sync POST reads the stored state, and at years of
+ * history (several MB) re-reading, parsing and validating it each time blocked
+ * the event loop for most of a second; an unchanged file is served from here.
+ * The merge never mutates its inputs, so sharing the object is safe.
+ */
+let mainCache: { mtimeMs: number; size: number; payload: SyncPayload; contentKey: string | null } | null = null;
+
+function mainFileStamp(): { mtimeMs: number; size: number } | null {
+  try {
+    const st = fs.statSync(SYNC_FILE);
+    return { mtimeMs: st.mtimeMs, size: st.size };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * syncContentKey of a payload, remembered for the stored state so an idle sync
+ * computes it once instead of on every request.
+ */
+export function storedContentKey(payload: SyncPayload): string {
+  if (mainCache && mainCache.payload === payload) {
+    return (mainCache.contentKey ??= syncContentKey(payload));
+  }
+  return syncContentKey(payload);
+}
+
 /** A storage step that failed without failing the request; the route logs it. */
-export type StoreFailure = "backup_failed" | "snapshot_failed" | "write_failed";
+export type StoreFailure = "backup_failed" | "snapshot_failed" | "write_failed" | "archive_failed";
 export type ReportStoreFailure = (event: StoreFailure, error: unknown) => void;
 
 /** True when hunt-sync.json exists (readable or not). */
@@ -104,6 +141,10 @@ function listSnapshotsNewestFirst(): string[] {
 export function readServerSyncFile(): ServerRead {
   const skipped: UnreadableFile[] = [];
   let sawFile = false;
+  const stamp = mainFileStamp();
+  if (stamp && mainCache && mainCache.mtimeMs === stamp.mtimeMs && mainCache.size === stamp.size) {
+    return { payload: mainCache.payload, source: "main", skipped };
+  }
   for (const [source, filePath] of [
     ["main", SYNC_FILE],
     ["backup", BACKUP_FILE],
@@ -111,7 +152,10 @@ export function readServerSyncFile(): ServerRead {
     if (!fs.existsSync(filePath)) continue;
     sawFile = true;
     const read = readPayloadFile(filePath);
-    if (read.payload) return { payload: read.payload, source, skipped };
+    if (read.payload) {
+      if (source === "main" && stamp) mainCache = { ...stamp, payload: read.payload, contentKey: null };
+      return { payload: read.payload, source, skipped };
+    }
     skipped.push({ file: path.basename(filePath), reason: read.reason });
   }
   if (!sawFile) return { payload: createEmptySyncPayload(), source: "empty", skipped };
@@ -161,8 +205,16 @@ function rotateBackups(report: ReportStoreFailure): void {
  */
 export function writeServerSyncFileAtomic(
   payload: SyncPayload,
-  options: { rotate: boolean; report: ReportStoreFailure }
+  options: {
+    rotate: boolean;
+    report: ReportStoreFailure;
+    /** JSON.stringify(payload), when the caller already made it (the route measures its size). */
+    serialized?: string;
+    /** syncContentKey(payload), when the caller already computed it. */
+    contentKey?: string;
+  }
 ): boolean {
+  mainCache = null;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -170,7 +222,8 @@ export function writeServerSyncFileAtomic(
     // Only a VALID main file is rotated into the backups; a corrupt main file
     // must not overwrite the good backup we just recovered from.
     if (options.rotate) rotateBackups(options.report);
-    const serialized = JSON.stringify(payload, null, 2);
+    // Compact: pretty-printing made the file a third larger and slower to write and parse.
+    const serialized = options.serialized ?? JSON.stringify(payload);
     const fd = fs.openSync(TMP_FILE, "w");
     try {
       fs.writeFileSync(fd, serialized, "utf8");
@@ -179,6 +232,8 @@ export function writeServerSyncFileAtomic(
       fs.closeSync(fd);
     }
     fs.renameSync(TMP_FILE, SYNC_FILE);
+    const stamp = mainFileStamp();
+    if (stamp) mainCache = { ...stamp, payload, contentKey: options.contentKey ?? null };
     return true;
   } catch (err) {
     options.report("write_failed", err);
@@ -189,4 +244,103 @@ export function writeServerSyncFileAtomic(
     }
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Sealed History archive (ADR-0012)
+// ---------------------------------------------------------------------------
+
+const ARCHIVE_DIR = path.join(DATA_DIR, "archive");
+
+/** Archived rows per year file, as last read or written (the file is only ever written here). */
+const archiveCache = new Map<string, SyncPayload>();
+
+function archiveYearOfTask(task: Task): string {
+  const key =
+    typeof task.scheduledDate === "string" && task.scheduledDate
+      ? task.scheduledDate
+      : toLocalDateKey(task.completedAt ?? task.updatedAt ?? task.createdAt ?? 0);
+  return key.slice(0, 4);
+}
+
+function archiveYearOfLog(log: TimeLog): string {
+  return (typeof log.dateKey === "string" && log.dateKey ? log.dateKey : toLocalDateKey(log.startTime)).slice(0, 4);
+}
+
+function readArchive(file: string): SyncPayload | null {
+  const cached = archiveCache.get(file);
+  if (cached) return cached;
+  if (!fs.existsSync(file)) return createEmptySyncPayload();
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<SyncPayload>;
+    if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.timeLogs)) return null;
+    return { ...createEmptySyncPayload(), tasks: parsed.tasks, timeLogs: parsed.timeLogs };
+  } catch {
+    return null; // never overwrite an archive we cannot read
+  }
+}
+
+/** True when every row is already in `existing` with the same content. */
+function allKnown<T extends { id: string }>(existing: readonly T[], rows: readonly T[]): boolean {
+  if (rows.length === 0) return true;
+  const byId = new Map(existing.map((r) => [r.id, r]));
+  return rows.every((r) => {
+    const old = byId.get(r.id);
+    return !!old && sameContent(old, r);
+  });
+}
+
+function writeFileAtomic(file: string, text: string): void {
+  const tmp = `${file}.tmp`;
+  const fd = fs.openSync(tmp, "w");
+  try {
+    fs.writeFileSync(fd, text, "utf8");
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, file);
+}
+
+/**
+ * Merges sealed rows into `data/archive/hunt-archive-YYYY.json` (one file per
+ * year of the rows' dates, each a SyncPayload the desktop can import). Rows the
+ * archive already holds unchanged write nothing. False when any year could not
+ * be stored: the caller then keeps the rows in the main file, so nothing is lost.
+ */
+export function archiveSealedRows(
+  rows: { tasks: Task[]; timeLogs: TimeLog[] },
+  report: ReportStoreFailure
+): boolean {
+  const byYear = new Map<string, { tasks: Task[]; timeLogs: TimeLog[] }>();
+  const bucket = (year: string) => {
+    let b = byYear.get(year);
+    if (!b) byYear.set(year, (b = { tasks: [], timeLogs: [] }));
+    return b;
+  };
+  for (const t of rows.tasks) bucket(archiveYearOfTask(t)).tasks.push(t);
+  for (const l of rows.timeLogs) bucket(archiveYearOfLog(l)).timeLogs.push(l);
+
+  let ok = true;
+  for (const [year, add] of byYear) {
+    const file = path.join(ARCHIVE_DIR, `hunt-archive-${/^\d{4}$/.test(year) ? year : "undated"}.json`);
+    try {
+      const existing = readArchive(file);
+      if (!existing) throw new Error(`unreadable archive ${path.basename(file)}`);
+      if (allKnown(existing.tasks, add.tasks) && allKnown(existing.timeLogs, add.timeLogs)) {
+        archiveCache.set(file, existing);
+        continue;
+      }
+      const merged = mergeSyncPayloads(existing, { ...createEmptySyncPayload(), ...add });
+      const next: SyncPayload = { ...createEmptySyncPayload(), tasks: merged.tasks, timeLogs: merged.timeLogs };
+      fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
+      writeFileAtomic(file, JSON.stringify(next));
+      archiveCache.set(file, next);
+    } catch (err) {
+      archiveCache.delete(file);
+      report("archive_failed", err);
+      ok = false;
+    }
+  }
+  return ok;
 }

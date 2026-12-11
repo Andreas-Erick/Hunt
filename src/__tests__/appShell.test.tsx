@@ -17,6 +17,7 @@ import tailwindcss from "tailwindcss";
 import QRCode from "qrcode";
 import tailwindConfig from "../../tailwind.config";
 import { db } from "@/lib/db";
+import { reads } from "@/lib/reads";
 import { seedStarterData } from "./fixtures/starterData";
 import { buildLocalSyncPayload } from "@/lib/syncEngine";
 import { validateSyncPayload } from "@/lib/syncTypes";
@@ -337,7 +338,7 @@ describe("HomePage shell", () => {
   it("a failed IndexedDB read shows the Home card while the nav stays usable; Retry recovers", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const failure = namedError("UnknownError", "boom");
-    const read = vi.spyOn(db.tasks, "toArray").mockRejectedValue(failure);
+    const read = vi.spyOn(reads, "homeTasks").mockRejectedValue(failure);
 
     render(<HomePage />);
 
@@ -356,7 +357,7 @@ describe("HomePage shell", () => {
 
   it("only the failing view is replaced: switching to another view works", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.spyOn(db.tasks, "toArray").mockRejectedValue(namedError("DataError"));
+    vi.spyOn(reads, "homeTasks").mockRejectedValue(namedError("DataError"));
     render(<HomePage />);
     await screen.findByText(BOUNDARY_TEXT);
 
@@ -368,11 +369,11 @@ describe("HomePage shell", () => {
   it("unmounting while the failing read is still pending causes no unhandled rejection", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let rejectRead: (err: unknown) => void = () => undefined;
-    const read = vi.spyOn(db.tasks, "toArray").mockImplementation(
+    const read = vi.spyOn(reads, "homeTasks").mockImplementation(
       () =>
-        new Promise((_, reject) => {
+        new Promise<Awaited<ReturnType<typeof reads.homeTasks>>>((_, reject) => {
           rejectRead = reject;
-        }) as unknown as ReturnType<typeof db.tasks.toArray>
+        })
     );
     const unhandled = trackUnhandledRejections();
     try {

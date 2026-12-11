@@ -236,6 +236,65 @@ describe("round trip with the reference server merge", () => {
   });
 });
 
+describe("Sealed History (ADR-0012) and large answers", () => {
+  const longAgo = NOW - 500 * 24 * 60 * MINUTE;
+  const withOldDone = {
+    ...oneTask,
+    tasks: [
+      ...oneTask.tasks,
+      { id: "tsk-old", title: "Old", status: "completed", rank: 0, questId: null, createdAt: longAgo, updatedAt: longAgo, completedAt: longAgo },
+    ],
+  };
+
+  it("leaves old closed rows out of the request but keeps them on the phone", async () => {
+    const net = recorder(() => jsonResponse(200, okBody()));
+    w = loadMobile({ seedState: withOldDone, fetchImpl: net.impl });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(net.calls.length).toBeGreaterThan(0);
+    const sent = JSON.parse(net.calls[0].body) as SyncPayload;
+    expect(sent.tasks.map((t) => t.id)).toEqual(["tsk-1"]);
+    expect(readState(page()).tasks.map((t) => t.id).sort()).toEqual(["tsk-1", "tsk-old"]);
+  });
+
+  it("skips the merge when the laptop answers unchanged, and still records the success", async () => {
+    const net = recorder(() => jsonResponse(200, okBody({ unchanged: true })));
+    w = loadMobile({ seedState: oneTask, fetchImpl: net.impl });
+    const merge = vi.fn(() => {
+      throw new Error("must not merge");
+    });
+    w.mergePayloads = merge;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(merge).not.toHaveBeenCalled();
+    expect(page().getSyncStatus()).toEqual(expect.objectContaining({ phase: "ok", lastError: null }));
+  });
+
+  it("APK: takes a held answer body from the shell instead of the callback", async () => {
+    const syncs: string[] = [];
+    const taken: string[] = [];
+    const bridge: AndroidBridgeStub = {
+      loadState: () => "",
+      saveState: () => undefined,
+      getLaptopUrl: () => "http://192.168.1.5:3000",
+      saveLaptopUrl: () => undefined,
+      syncWithLaptopAsync: (id) => {
+        syncs.push(id);
+        return true;
+      },
+      takeSyncBody: (id) => {
+        taken.push(id);
+        return JSON.stringify({ payload: oneTask });
+      },
+    };
+    w = loadMobile({ bridge });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(syncs).toHaveLength(1);
+    page().__huntSyncDone({ id: syncs[0], ok: true, reason: "ok", url: null, code: 200, ms: 1, attempts: [], body: "", bodyHeld: true });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(taken).toEqual([syncs[0]]);
+    expect(readState(page()).tasks.map((t) => t.id)).toEqual(["tsk-1"]);
+  });
+});
+
 describe("merge failures", () => {
   it("a throwing merge is not 'Synced': phase not ok, lastOkAt unchanged, logged, paused", async () => {
     const lastOkAt = NOW - 60 * MINUTE;

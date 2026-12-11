@@ -680,7 +680,7 @@ describe("FocusHudView", () => {
       render(<FocusHudView />);
 
       // Width capped by the stage (not fit-content), so the long word breaks.
-      expect(await heading(long)).toHaveClass("w-full", "max-w-2xl", "break-words");
+      expect(await heading(long)).toHaveClass("w-full", "max-w-2xl", "line-clamp-4", "[overflow-wrap:anywhere]");
       expect(await screen.findByTitle(longQuest)).toHaveClass("truncate");
       const topBar = screen.getByTitle(`Focus · ${longQuest}`);
       expect(topBar).toHaveClass("truncate");
@@ -1538,7 +1538,7 @@ describe("QuestMatrixPanel", () => {
       expect(title).toHaveClass("min-w-0", "break-words");
       expect(title.parentElement).toHaveClass("min-w-0");
       expect(editToggle(long)).toHaveClass("shrink-0");
-      expect(screen.getByText("D".repeat(300))).toHaveClass("break-words");
+      expect(screen.getByText("D".repeat(300))).toHaveClass("line-clamp-3", "[overflow-wrap:anywhere]");
       expect(card("quest-long")).toHaveClass("min-w-0");
       const taskTitle = within(card("quest-long")).getByText("T".repeat(200));
       // Two lines at most, breaking anywhere; the tooltip carries the whole title.

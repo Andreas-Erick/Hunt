@@ -218,7 +218,7 @@ export function FocusHudView() {
           <HeightReveal show={!!lastCompletedFeedback}>
           {shownFeedback && (
             <div className="mb-8 flex items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-left text-xs text-success">
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
                 Completed{" "}
                 <strong className="font-semibold text-white">
                   {shownFeedback.taskTitle}
@@ -260,7 +260,7 @@ export function FocusHudView() {
                 </span>
               </div>
             )}
-            <h2 className="mt-4 sm:mt-6 w-full max-w-2xl break-words [text-wrap:balance] text-[clamp(1.35rem,2.4vw+0.8rem,2.25rem)] font-normal leading-snug text-white">
+            <h2 title={topQueuedTask.title} className="mt-4 sm:mt-6 w-full max-w-2xl line-clamp-4 [overflow-wrap:anywhere] [text-wrap:balance] text-[clamp(1.35rem,2.4vw+0.8rem,2.25rem)] font-normal leading-snug text-white">
               {topQueuedTask.title}
             </h2>
 
@@ -379,8 +379,9 @@ export function FocusHudView() {
           </span>
         </div>
 
-        {/* Active Task Title */}
-        <h1 className="mt-4 sm:mt-6 w-full max-w-2xl break-words [text-wrap:balance] text-[clamp(1.35rem,2.4vw+0.8rem,2.25rem)] font-normal leading-snug text-white">
+        {/* Active Task Title: at most 4 lines, so a long title never pushes Pause / Complete
+            below the fold (the phone clamps it the same way). */}
+        <h1 title={activeTask.title} className="mt-4 sm:mt-6 w-full max-w-2xl line-clamp-4 [overflow-wrap:anywhere] [text-wrap:balance] text-[clamp(1.35rem,2.4vw+0.8rem,2.25rem)] font-normal leading-snug text-white">
           {activeTask.title}
         </h1>
 

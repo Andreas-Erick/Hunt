@@ -7,6 +7,7 @@ import {
 import { asRecord } from "./jsonRecord";
 import { applyMergedPayloadToLocalDB, buildLocalSyncPayload } from "./applySnapshot";
 import { getClientSyncToken } from "./syncToken";
+import { withoutSealedHistory } from "./sealedHistory";
 import {
   validateSyncPayload,
   type SyncPayload,
@@ -73,6 +74,8 @@ export type ServerSyncResult =
       changed: boolean;
       lanUrls?: string[];
       peers?: SyncPeers;
+      /** The hub's stored state passed 75% of its size cap (ADR-0012). */
+      nearLimit?: boolean;
       error?: undefined;
     }
   | {
@@ -264,7 +267,8 @@ export async function performServerSync(
 
   let localPayload: SyncPayload;
   try {
-    localPayload = await buildLocalSyncPayload(currentFocus);
+    // Sealed History (ADR-0012): old closed rows stay on this device and out of the request.
+    localPayload = withoutSealedHistory(await buildLocalSyncPayload(currentFocus), Date.now());
   } catch (err) {
     return syncFailed("build", "local_db", err, undefined, correlationId, startedAt);
   }
@@ -336,9 +340,11 @@ export async function performServerSync(
     lastSyncedAt: serverMergeStamp(data.payload),
   };
 
-  let changed: boolean;
+  // The hub reports when the merge added nothing to what this device sent: its rows are already
+  // here, so the full diff-apply (a read of every table) is skipped.
+  let changed = false;
   try {
-    changed = await applyMergedPayloadToLocalDB(merged);
+    if (data.unchanged !== true) changed = await applyMergedPayloadToLocalDB(merged);
   } catch (err) {
     return syncFailed("apply", "local_db", err, undefined, correlationId, startedAt);
   }
@@ -360,5 +366,6 @@ export async function performServerSync(
       : undefined,
     changed,
     peers: normalizePeers(data.peers),
+    nearLimit: data.nearLimit === true,
   };
 }

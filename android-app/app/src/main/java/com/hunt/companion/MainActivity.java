@@ -255,6 +255,11 @@ public class MainActivity extends Activity {
     private final AtomicBoolean syncBusy = new AtomicBoolean(false);
     /** The round running now (null when idle); onDestroy closes its connection. */
     private final AtomicReference<SyncRound> activeRound = new AtomicReference<>();
+    /**
+     * {requestId, body} of the sync answer last delivered to the page, until takeSyncBody hands it
+     * over. The body (up to the hub's 16 MB) never travels inside the evaluateJavascript source.
+     */
+    private final AtomicReference<String[]> heldSyncBody = new AtomicReference<>();
     /** Set on the UI thread in onDestroy; checked before any JS delivery. */
     private volatile boolean destroyed;
 
@@ -906,6 +911,25 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * Calls window.__huntSyncDone with the result's metadata. A non-empty body is held for
+     * AndroidBridge.takeSyncBody instead: escaped into a script and parsed as JS source, a
+     * multi-MB answer cost several copies of itself in memory and seconds of main-thread work.
+     */
+    private void deliverSyncResult(JSONObject result) {
+        String body = result.optString("body", "");
+        if (!body.isEmpty()) {
+            heldSyncBody.set(new String[] { result.optString("id", ""), body });
+            try {
+                result.put("body", "");
+                result.put("bodyHeld", true);
+            } catch (JSONException ignored) {
+                // keys and values are never invalid here
+            }
+        }
+        postJs(jsCall("__huntSyncDone", toJsLiteral(result)));
+    }
+
+    /**
      * JSON text is a valid JS expression; additionally escape U+2028/U+2029, which engines
      * older than ES2019 reject inside string literals.
      */
@@ -1496,7 +1520,7 @@ public class MainActivity extends Activity {
         activeRound.compareAndSet(round, null);
         // Cleared before delivery, so a rerun started from the callback is accepted.
         syncBusy.set(false);
-        postJs(jsCall("__huntSyncDone", toJsLiteral(result)));
+        deliverSyncResult(result);
     }
 
     /**
@@ -1515,7 +1539,7 @@ public class MainActivity extends Activity {
         if (!destroyed && netExec == exec) netExec = newNetExec();
         exec.shutdownNow();
         syncBusy.set(false);
-        postJs(jsCall("__huntSyncDone", toJsLiteral(result)));
+        deliverSyncResult(result);
         disconnectQuietly(round.conn); // best effort, after the release
     }
 
@@ -2230,6 +2254,18 @@ public class MainActivity extends Activity {
                 syncBusy.set(false);
                 return false;
             }
+        }
+
+        /**
+         * The body of the sync answer just delivered with {@code bodyHeld: true}, handed over once;
+         * "" for any other request id.
+         */
+        @JavascriptInterface
+        public String takeSyncBody(String requestId) {
+            String[] held = heldSyncBody.get();
+            if (held == null || requestId == null || !requestId.equals(held[0])) return "";
+            heldSyncBody.compareAndSet(held, null);
+            return held[1];
         }
 
         /** Posts to the UI thread; the window flag is only touched when the value changes. */

@@ -75,7 +75,7 @@ describe("Errands on Home", () => {
     const [row] = await db.tasks.toArray();
     expect(row).toMatchObject({ title: "Check the internet connection", errand: true, questId: null });
     expect(row.scheduledDate).toBeUndefined();
-    expect(await within(section()).findByRole("button", { name: "Check the internet connection" })).toBeInTheDocument();
+    expect(await within(await screen.findByTestId("errands-section")).findByRole("button", { name: "Check the internet connection" })).toBeInTheDocument();
   });
 
   it("gives an Errand a day from its drawer instead of a Quest, and takes it away again", async () => {

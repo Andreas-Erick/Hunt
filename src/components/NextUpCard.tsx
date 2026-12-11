@@ -170,7 +170,8 @@ export function NextUpCard({
           onClick={onToggleExpanded}
           aria-expanded={isExpanded}
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          className="mt-3 block w-full min-w-0 cursor-pointer break-words text-left font-display text-xl font-medium leading-snug tracking-tight text-white [overflow-wrap:anywhere] [text-wrap:pretty] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 sm:text-2xl"
+          title={task.title}
+          className="mt-3 w-full min-w-0 cursor-pointer line-clamp-4 text-left font-display text-xl font-medium leading-snug tracking-tight text-white [overflow-wrap:anywhere] [text-wrap:pretty] transition-colors duration-150 ease-out hover:text-accent active:opacity-80 sm:text-2xl"
         >
           {task.title}
         </button>

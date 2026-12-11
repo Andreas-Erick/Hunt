@@ -186,7 +186,9 @@ describe("Home: Next up card", () => {
     await db.tasks.bulkAdd([task("tsk-a", long, "q-0", 1000)]);
     render(<CommandCenterView />);
     const title = await screen.findByRole("button", { name: long });
-    expect(title).toHaveClass("w-full", "min-w-0", "break-words", "[overflow-wrap:anywhere]");
+    // Wraps anywhere and stops at 4 lines, so Start stays in view.
+    expect(title).toHaveClass("w-full", "min-w-0", "line-clamp-4", "[overflow-wrap:anywhere]");
+    expect(title).toHaveAttribute("title", long);
     expect(screen.getByRole("button", { name: `Start focus: ${long}` })).toHaveClass("whitespace-nowrap", "shrink-0");
     expect(within(nextUp()).getByTitle("Task notes & options").parentElement).toHaveClass("shrink-0");
   });

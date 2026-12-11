@@ -109,17 +109,21 @@ export interface ServerLinkStatus {
 
 export function describeServerLink(
   isSyncOnline: boolean,
-  syncError: string | null
+  syncError: string | null,
+  nearLimit = false
 ): ServerLinkStatus {
   if (syncError) return { state: "error", label: describeSyncError(syncError) };
+  if (isSyncOnline && nearLimit) {
+    return { state: "ok", label: "Local sync server running · synced data is near its size limit" };
+  }
   if (isSyncOnline) return { state: "ok", label: "Local sync server running" };
   return { state: "connecting", label: "Connecting to the local sync server…" };
 }
 
 /** Status of THIS browser's link to the local /api/sync server (not the phone). */
 export function useServerLink(): ServerLinkStatus {
-  const { isSyncOnline, syncError } = useCommandStore(
-    useShallow((s) => ({ isSyncOnline: s.isSyncOnline, syncError: s.syncError }))
+  const { isSyncOnline, syncError, syncNearLimit } = useCommandStore(
+    useShallow((s) => ({ isSyncOnline: s.isSyncOnline, syncError: s.syncError, syncNearLimit: s.syncNearLimit }))
   );
-  return describeServerLink(isSyncOnline, syncError);
+  return describeServerLink(isSyncOnline, syncError, syncNearLimit);
 }

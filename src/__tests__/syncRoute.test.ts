@@ -254,4 +254,51 @@ describe("/api/sync route", () => {
     );
     expect(JSON.stringify(errors.mock.calls)).not.toContain(KEY);
   });
+
+  describe("Sealed History (ADR-0012)", () => {
+    const longAgo = Date.now() - 500 * 86_400_000;
+    const oldDone = () => task("tsk-old-done", { status: "completed", createdAt: longAgo, updatedAt: longAgo, completedAt: longAgo });
+    const archiveFile = () => path.join(dir, "archive", `hunt-archive-${new Date(longAgo).getFullYear()}.json`);
+
+    it("moves old closed rows to the yearly archive and out of the live state", async () => {
+      const res = await route.POST(request("POST", "android", body({ tasks: [oldDone(), task("tsk-open")] })));
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { payload: SyncPayload };
+      expect(json.payload.tasks.map((t) => t.id)).toEqual(["tsk-open"]);
+      expect((JSON.parse(read(syncFile())) as SyncPayload).tasks.map((t) => t.id)).toEqual(["tsk-open"]);
+      const archived = JSON.parse(read(archiveFile())) as SyncPayload;
+      expect(archived.tasks).toEqual([oldDone()]);
+    });
+
+    it("keeps the rows in the live state when the archive cannot be written", async () => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fs.writeFileSync(path.join(dir, "archive"), "not a directory", "utf8");
+      const res = await route.POST(request("POST", "android", body({ tasks: [oldDone()] })));
+      expect(res.status).toBe(200);
+      expect((JSON.parse(read(syncFile())) as SyncPayload).tasks.map((t) => t.id)).toEqual(["tsk-old-done"]);
+      expect(JSON.stringify(errors.mock.calls)).toContain("archive_failed");
+    });
+  });
+
+  it("says unchanged only when the merge added nothing to what the client sent", async () => {
+    const first = await route.POST(request("POST", "desktop", body({ tasks: [task("tsk-a")] })));
+    expect(((await first.json()) as { unchanged: boolean }).unchanged).toBe(true);
+    // The phone has not seen tsk-a yet: the answer carries it, so it is not unchanged.
+    const second = await route.POST(request("POST", "android", body({ tasks: [task("tsk-b")] })));
+    expect(((await second.json()) as { unchanged: boolean }).unchanged).toBe(false);
+    const third = await route.POST(request("POST", "android", body({ tasks: [task("tsk-a"), task("tsk-b")] })));
+    const json = (await third.json()) as { unchanged: boolean; nearLimit: boolean };
+    expect(json.unchanged).toBe(true);
+    expect(json.nearLimit).toBe(false);
+  });
+
+  it("writes the stored state compactly and re-reads it after an outside change", async () => {
+    await postTasks(task("tsk-a"));
+    expect(read(syncFile())).not.toContain("\n");
+    // Another process (or a restore) replaces the file: the next merge must see it, not a cached copy.
+    fs.writeFileSync(syncFile(), JSON.stringify(body({ tasks: [task("tsk-restored")] }), null, 2), "utf8");
+    const res = await route.POST(request("POST", "desktop", body({ tasks: [task("tsk-new")] })));
+    const json = (await res.json()) as { payload: SyncPayload };
+    expect(json.payload.tasks.map((t) => t.id).sort()).toEqual(["tsk-new", "tsk-restored"]);
+  });
 });

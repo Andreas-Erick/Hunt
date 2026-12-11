@@ -31,6 +31,8 @@ server of its own.
   replaces it.
 - If nothing is readable, the route returns 507 instead of
   writing over the files.
+- Closed rows older than about 13 months move to yearly
+  archive files and leave the live state (ADR-0012).
 
 Pairing uses one shared secret in `data/hunt-sync.key`,
 sent as `X-Hunt-Token` and compared in constant time

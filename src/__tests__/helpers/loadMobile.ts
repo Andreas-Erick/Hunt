@@ -54,6 +54,7 @@ export interface AndroidBridgeStub {
   saveLaptopUrl?: (url: string) => void;
   saveSyncToken?: (token: string) => boolean | undefined;
   syncWithLaptopAsync?: (id: string, candidatesJson: string, body: string, force: boolean) => boolean;
+  takeSyncBody?: (id: string) => string;
   setKeepScreenOn?: (on: boolean) => void;
   vibrateClick?: () => void;
   getAppVersion?: () => string;

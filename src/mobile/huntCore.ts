@@ -100,6 +100,7 @@ export {
   skipHabitDayRow,
 } from "../lib/taskQueue";
 export { buildWidgetSnapshot, WIDGET_SNAPSHOT_VERSION } from "../lib/widgetSnapshot";
+export { SEAL_AFTER_DAYS, withoutSealedHistory } from "../lib/sealedHistory";
 export { applyPendingTicks } from "../lib/pendingTicks";
 export { dueReminders, isReminderTime } from "../lib/reminders";
 export { MAX_HABIT_REMINDER_TIMES, sanitizeHabitReminderTimes } from "../lib/reminderTime";

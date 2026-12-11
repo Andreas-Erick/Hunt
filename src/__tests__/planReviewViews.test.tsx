@@ -1350,7 +1350,9 @@ describe("long unbroken text", () => {
     render(<PlanWeekView />);
     const title = await screen.findByRole("button", { name: longTask });
     // Same box as the rename field (a transparent border), so renaming moves nothing.
-    expect(title).toHaveClass("break-words", "text-left", "border", "border-transparent", "px-1.5", "-mx-[7px]");
+    expect(title).toHaveClass("text-left", "border", "border-transparent", "px-1.5", "-mx-[7px]");
+    // The text wraps anywhere and stops at 3 lines, so a pasted link is neither clipped nor a tall column.
+    expect(within(title).getByText(longTask)).toHaveClass("min-w-0", "line-clamp-3", "[overflow-wrap:anywhere]");
     expect(screen.getByText(longDone)).toHaveClass("break-words");
 
     // Quests load in their own live query, so they can render after the tasks.

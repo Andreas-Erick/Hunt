@@ -46,7 +46,7 @@ export function CompletionToast() {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-xl border border-success/30 bg-raised px-5 py-3.5 text-sm text-success shadow-2xl"
           >
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
               Completed{" "}
               <strong className="font-semibold text-white">
                 {lastCompletedFeedback.taskTitle}

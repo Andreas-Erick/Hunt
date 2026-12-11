@@ -208,6 +208,7 @@ step.
 | [0009](docs/adr/0009-desktop-window-control-route.md) | Window control via a local route | Window buttons Windows-only |
 | [0010](docs/adr/0010-static-browser-demo.md) | Static browser demo from the same app | No sync; base path is build-time |
 | [0011](docs/adr/0011-errands-are-task-rows.md) | Errands are Task rows | Every work reader asks `isErrand` |
+| [0012](docs/adr/0012-sealed-history.md) | Sealed History leaves the sync payload | A new device gets ~13 months; the hub archives the rest |
 
 ## Quickstart
 

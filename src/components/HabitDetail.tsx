@@ -134,13 +134,14 @@ export function HabitDetail({
         onKeyDown={onKeyDown}
         // As a bottom sheet it keeps one height for every tab (the body scrolls inside),
         // so switching Calendar / Statistics / Edit never jumps the title and tabs.
-        className="hunt-panel-enter flex h-[min(92dvh,44rem)] w-full max-w-md flex-col rounded-t-2xl border border-white/[0.1] bg-surface shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+        className="hunt-panel-enter flex h-[min(92dvh,44rem)] w-full max-w-md flex-col rounded-t-2xl border border-white/[0.1] bg-surface shadow-2xl sm:h-auto sm:max-h-[calc(92dvh-1rem)] sm:rounded-2xl"
         style={closing ? { transform: "translateY(12px)", transition: exitTransition } : undefined}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 px-3 pt-3 sm:px-5">
           <h2
             id={`${ids}-title`}
-            className="min-w-0 break-words pt-1.5 text-base font-semibold leading-snug text-white [overflow-wrap:anywhere]"
+            title={habit.title}
+            className="min-w-0 line-clamp-3 pt-1.5 text-base font-semibold leading-snug text-white [overflow-wrap:anywhere]"
           >
             {habit.title}
           </h2>

@@ -1,4 +1,6 @@
+import Dexie from "dexie";
 import { db, loadSortedQuests } from "./db";
+import { dateFromKey } from "./dateKeys";
 import type { Habit, List, Quest, Task, TimeLog } from "./domainTypes";
 import { compareRank } from "./syncTypes";
 
@@ -24,6 +26,30 @@ export const reads = {
 
   /** Every task (all statuses). */
   allTasks: (): Promise<Task[]> => db.tasks.toArray(),
+
+  /**
+   * Home's rows: every undone Task plus the Tasks completed since the start of
+   * `todayKey`, from the status and completedAt indexes. Years of completed
+   * history are never read (Home shows only today's completions).
+   */
+  homeTasks: (todayKey: string): Promise<Task[]> => {
+    const start = dateFromKey(todayKey);
+    start.setHours(0, 0, 0, 0);
+    // Dexie's own promises (not async/await): a live query keeps its read tracking, and so its
+    // in-place updates, only through them.
+    return Dexie.Promise.all([
+      db.tasks.where("status").equals("queued").toArray(),
+      db.tasks.where("status").equals("active").toArray(),
+      db.tasks.where("completedAt").aboveOrEqual(start.getTime()).toArray(),
+    ]).then(([queued, active, doneToday]) => {
+      const undone = queued.concat(active);
+      const seen = new Set(undone.map((t) => t.id));
+      return undone.concat(doneToday.filter((t) => !seen.has(t.id)));
+    });
+  },
+
+  /** True when this device holds any Task at all (a first-run check that reads one key). */
+  hasAnyTask: (): Promise<boolean> => db.tasks.limit(1).count().then((n) => n > 0),
 
   task: (taskId: string | null | undefined): Promise<Task | undefined> =>
     taskId ? db.tasks.get(taskId) : Promise.resolve(undefined),

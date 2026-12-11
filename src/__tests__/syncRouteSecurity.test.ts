@@ -123,10 +123,15 @@ async function expectSafeError(
   return text;
 }
 
+/**
+ * `count` back-to-back 25-minute sessions ending about now: 20,000 of them span under a year,
+ * so none is Sealed History (ADR-0012) and all of them stay in the live state.
+ */
 function realisticLogs(count: number, taskIds: string[]): TimeLog[] {
-  const t0 = 1_700_000_000_000;
+  const step = 1_560_000;
+  const t0 = Date.now() - count * step;
   return Array.from({ length: count }, (_, i) => {
-    const startTime = t0 + i * 3_600_000;
+    const startTime = t0 + i * step;
     const taskId = taskIds[i % taskIds.length];
     return {
       id: `log-${startTime}-${taskId}`,

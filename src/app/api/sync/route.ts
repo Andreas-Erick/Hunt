@@ -19,11 +19,14 @@ import {
   describeSkipped,
   mainFileExists,
   preserveCorruptMainFile,
+  archiveSealedRows,
   readServerSyncFile,
+  storedContentKey,
   writeServerSyncFileAtomic,
   type UnreadableFile,
 } from "@/lib/serverSyncStore";
 import { mergeSyncPayloads, syncContentKey, validateSyncPayload } from "@/lib/syncTypes";
+import { withoutSealedHistory } from "@/lib/sealedHistory";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +34,12 @@ const KEY_FILE = path.join(DATA_DIR, "hunt-sync.key");
 
 // Byte cap for a request body and for the merged state the server stores and
 // returns (clients post their full state). It is the binding limit: the count
-// caps in syncTypes.ts (20,000 tasks, 20,000 time logs at ~7 MB) sit above it.
+// caps in syncValidate.ts (100,000 tasks, 100,000 time logs) sit above it.
+// Years of history grow the state ~2-3 MB a year, so the response says
+// `nearLimit` once it passes NEAR_LIMIT_SHARE of the cap: both devices warn
+// long before sync would stop.
 const MAX_PAYLOAD_BYTES = 16_000_000;
+const NEAR_LIMIT_SHARE = 0.75;
 const PAYLOAD_TOO_LARGE = "Payload exceeds the server size limit";
 const LAN_URL_CACHE_MS = 30_000;
 
@@ -53,6 +60,7 @@ type SyncLogEvent =
   | "write_failed"
   | "backup_failed"
   | "snapshot_failed"
+  | "archive_failed"
   | "merged_over_limit"
   | "post_error";
 
@@ -420,8 +428,21 @@ export async function POST(request: Request) {
         correlationId
       );
     }
-    const toStore = mergedCheck.payload;
-    if (Buffer.byteLength(JSON.stringify(toStore), "utf8") > MAX_PAYLOAD_BYTES) {
+    // Sealed History (ADR-0012): old closed rows leave the live state for the yearly
+    // archive. Only once the archive holds them; if it cannot, they stay here.
+    const sealed: Parameters<typeof archiveSealedRows>[0] = { tasks: [], timeLogs: [] };
+    const live = withoutSealedHistory(mergedCheck.payload, Date.now(), sealed);
+    let toStore = mergedCheck.payload;
+    if (live !== toStore) {
+      const archived = archiveSealedRows(sealed, (event, err) =>
+        logEvent(event, client, err, { correlationId })
+      );
+      if (archived) toStore = live;
+    }
+    // Serialized once: measured here, written below.
+    const serialized = JSON.stringify(toStore);
+    const storedBytes = Buffer.byteLength(serialized, "utf8");
+    if (storedBytes > MAX_PAYLOAD_BYTES) {
       logEvent("merged_over_limit", client, "merged state exceeds the byte cap", {
         correlationId,
         durationMs: Date.now() - startedAt,
@@ -451,8 +472,11 @@ export async function POST(request: Request) {
         { correlationId, durationMs: Date.now() - startedAt }
       );
     }
-    if (recovered || syncContentKey(toStore) !== syncContentKey(current.payload)) {
+    const mergedKey = syncContentKey(toStore);
+    if (recovered || mergedKey !== storedContentKey(current.payload)) {
       const stored = writeServerSyncFileAtomic(toStore, {
+        serialized,
+        contentKey: mergedKey,
         rotate: current.source === "main",
         report: (event, err) => logEvent(event, client, err, { correlationId }),
       });
@@ -470,6 +494,9 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         payload: toStore,
+        // The merge added nothing to what the client sent: it can skip applying the payload.
+        unchanged: mergedKey === syncContentKey(validation.payload),
+        nearLimit: storedBytes > MAX_PAYLOAD_BYTES * NEAR_LIMIT_SHARE,
         lanUrls: getLanUrls(3000),
         peers: peersForResponse(),
       },

@@ -78,6 +78,8 @@ interface CommandStoreState extends HabitDayActions, ListActions, FocusActions {
   phoneLastSeenAt: number | null;
   /** Error code of the last failed sync attempt, null after a success. */
   syncError: SyncErrorCode | null;
+  /** The hub's stored state passed 75% of its size cap (a backstop: Sealed History, ADR-0012, keeps it far below). */
+  syncNearLimit: boolean;
   /** Runs a sync now (single-flight; a call while one is in flight schedules ONE coalesced rerun). */
   syncNow: () => Promise<boolean>;
   /**
@@ -346,6 +348,7 @@ async function runSyncOnce(
   const patch: Partial<CommandStoreState> = {
     isSyncOnline: true,
     syncError: null,
+    syncNearLimit: res.nearLimit === true,
     lastSyncedAt: res.merged.lastSyncedAt || Date.now(),
   };
   if (res.lanUrls && res.lanUrls.length > 0) patch.lanUrls = res.lanUrls;
@@ -428,6 +431,7 @@ export const useCommandStore = create<CommandStoreState>()(
         lanUrls: [],
         phoneLastSeenAt: null,
         syncError: null,
+        syncNearLimit: false,
         actionError: null,
         discardGuard: null,
 

@@ -962,7 +962,7 @@ describe("CommandCenterView (Home)", () => {
       render(<CommandCenterView />);
 
       const title = await screen.findByRole("button", { name: longTask });
-      expect(title).toHaveClass("block", "w-full", "text-left", "break-words");
+      expect(title).toHaveClass("w-full", "text-left", "line-clamp-4", "[overflow-wrap:anywhere]");
 
       const taskRow = row("tsk-long");
       // Quests load in their own live query, so the pill can render after the task.
@@ -998,7 +998,7 @@ describe("CommandCenterView (Home)", () => {
 
       const status = screen.getByRole("status");
       const message = within(status).getByText(longDone).parentElement;
-      expect(message).toHaveClass("min-w-0", "break-words");
+      expect(message).toHaveClass("min-w-0", "line-clamp-3", "[overflow-wrap:anywhere]");
       expect(within(status).getByRole("button", { name: "Dismiss" })).toHaveClass(
         "shrink-0"
       );
