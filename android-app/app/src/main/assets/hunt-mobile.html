@@ -691,7 +691,7 @@
       overflow: hidden;
     }
 
-    .spotlight-notes:has(+ .spotlight-logged) {
+    .long-text:has(+ .spotlight-logged) {
       margin-bottom: 4px;
     }
     .spotlight-logged {
@@ -703,15 +703,30 @@
     .spotlight-notes {
       font-size: 13px;
       color: var(--muted);
-      margin: 0 0 16px;
       max-width: 68ch;
       line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+    }
+    .spotlight-long-text { margin-bottom: 16px; }
+    .quest-card-desc { font-size: 13px; line-height: 1.45; color: var(--muted); }
+    .quest-card-desc.completed { font-size: 12px; color: var(--dim); }
+    .quest-long-text { margin-top: 8px; }
+
+    /* A description of any length on a card (longTextHtml): a short preview, opened in place. */
+    .long-text { min-width: 0; }
+    .long-text-body {
+      margin: 0;
       overflow: hidden;
+      white-space: pre-wrap;
       overflow-wrap: anywhere; /* an unbroken URL wraps instead of being cut flat at the edge */
     }
+    .long-text-body:not([data-open]) {
+      display: -webkit-box;
+      -webkit-line-clamp: var(--preview-lines);
+      -webkit-box-orient: vertical;
+    }
+    /* The 48px target reaches over the (untappable) text above, so it adds only a line to the card. */
+    .long-text .long-text-toggle { margin: -10px -8px -12px; color: var(--text-2); font-size: 12px; }
+    .long-text .long-text-toggle[hidden] { display: none; }
 
     .spotlight-actions {
       display: flex;
@@ -928,17 +943,9 @@
     .habit-card-quest { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
     .habit-card-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
     .habit-card-freq { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
-    .habit-card-notes {
-      margin-top: 6px;
-      font-size: 12px;
-      line-height: 1.4;
-      color: var(--dim);
-      overflow-wrap: anywhere;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
+    .habit-card-notes { font-size: 12px; line-height: 1.4; color: var(--dim); }
+    /* Its own row, beside no button: the header above it is one big "open" button. */
+    .habit-card-long-text { grid-column: 2 / -1; margin-top: 6px; }
     .habit-card-foot {
       grid-column: 1 / -1;
       display: flex;
@@ -2356,6 +2363,12 @@
     }
     .focus-notes-input:focus {
       border-color: var(--cyan);
+    }
+    /* Notes and descriptions: as tall as their text, up to 40% of the screen; then they scroll. */
+    textarea.sheet-input, .focus-notes-input {
+      field-sizing: content;
+      min-height: calc(2lh + 28px);
+      max-height: 40vh;
     }
 
     /* Focus view: small sync indicator (the header is hidden there) */
@@ -11352,6 +11365,46 @@ var HuntCore = (() => {
       playTaskFlipGlide(firstRects, tid);
     }
 
+    // Descriptions opened with "Show more", by key, so a redraw (a sync, a tick) keeps them open.
+    const openLongTexts = new Set();
+
+    // A card's description: `lines` lines of it, and a "Show more" that fitLongTexts reveals only
+    // when text is cut off. The desktop's LongText does the same.
+    function longTextHtml(key, text, about, lines, textClass, wrapClass) {
+      const open = openLongTexts.has(key);
+      return `
+        <div class="long-text ${wrapClass}">
+          <p class="long-text-body ${textClass}" id="longText-${escapeHtml(key)}" style="--preview-lines:${lines};"${open ? " data-open" : ""}>${escapeHtml(text)}</p>
+          <button class="text-action long-text-toggle" hidden aria-controls="longText-${escapeHtml(key)}" aria-expanded="${open}" aria-label="${open ? "Show less" : "Show more"}: ${escapeHtml(about)}" data-about="${escapeHtml(about)}" onclick="toggleLongText(${jsArg(key)}, this)">${open ? "Show less" : "Show more"}</button>
+        </div>`;
+    }
+
+    // Measured against the line height, not the box: the answer is the same open or closed.
+    function fitLongTexts() {
+      const cut = Array.from(document.querySelectorAll("#mainContainer .long-text-body"), el => {
+        const style = getComputedStyle(el);
+        return [el.nextElementSibling, el.scrollHeight > parseFloat(style.lineHeight) * Number(style.getPropertyValue("--preview-lines")) + 1];
+      });
+      for (const [button, tooLong] of cut) button.hidden = !tooLong;
+    }
+    window.addEventListener("resize", fitLongTexts);
+
+    // Changes only this description, never the whole screen; what is below slides.
+    function toggleLongText(key, button) {
+      const body = button.previousElementSibling;
+      const from = body.offsetHeight;
+      const open = !openLongTexts.has(key);
+      if (open) openLongTexts.add(key); else openLongTexts.delete(key);
+      body.toggleAttribute("data-open", open);
+      const label = open ? "Show less" : "Show more";
+      button.textContent = label;
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", label + ": " + button.dataset.about);
+      if (body.animate && !prefersReducedMotionMobile()) {
+        body.animate([{ height: from + "px" }, { height: body.offsetHeight + "px" }], { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      }
+    }
+
     // The Avoid mark where other rows have their tick: not a target.
     // A control's states stacked in one slot sized for the largest (.stable-slot): only `active`
     // shows, the others keep their space hidden from sight, touch and TalkBack. `active` null keeps
@@ -12334,7 +12387,7 @@ var HuntCore = (() => {
               </div>
 
               <h2 class="spotlight-title" role="button" tabindex="0" aria-label="Edit Task ${escapeHtml(heroTask.title)}" onclick="openTaskInspectorSheet(${jsArg(heroTask.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaskInspectorSheet(${jsArg(heroTask.id)})}">${escapeHtml(heroTask.title)}</h2>
-              ${heroTask.notes ? `<p class="spotlight-notes">${escapeHtml(heroTask.notes)}</p>` : ""}
+              ${heroTask.notes ? longTextHtml("task-" + heroTask.id, heroTask.notes, heroTask.title, 2, "spotlight-notes", "spotlight-long-text") : ""}
               ${!isRunningHero && hSec > 0 ? `<p class="spotlight-logged">${escapeHtml(HuntCore.formatLoggedTime(hSec))} logged</p>` : ""}
 
               <div class="spotlight-actions">
@@ -12755,7 +12808,7 @@ ${planStepsHtml}
                   <button class="more-dots-btn quest-edit-btn" onclick="openQuestEditorSheet(${jsArg(quest.id)})" aria-label="Edit quest ${escapeHtml(quest.title)}" title="Edit Quest">${SVG_MORE}</button>
                 </div>
 
-                ${quest.description ? `<p style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(quest.description)}</p>` : ""}
+                ${quest.description ? longTextHtml("quest-" + quest.id, quest.description, quest.title, 3, "quest-card-desc", "quest-long-text") : ""}
 
                 <div class="quest-hours">
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;">
@@ -12807,7 +12860,7 @@ ${planStepsHtml}
                     </div>
                     <span style="flex-shrink:0;font-size:12px;font-weight:600;color:var(--emerald);padding:3px 9px;border-radius:999px;border:1px solid rgb(var(--c-success) / 0.3);background:rgb(var(--c-success) / 0.08);">✓ Completed</span>
                   </div>
-                  ${quest.description ? `<p style="font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(quest.description)}</p>` : ""}
+                  ${quest.description ? longTextHtml("quest-" + quest.id, quest.description, quest.title, 3, "quest-card-desc completed", "quest-long-text") : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
                     <button class="sync-chip pressable" style="color:var(--dim);border-color:transparent;background:transparent;" onclick="deleteQuestItem(${jsArg(quest.id)})" aria-label="Delete quest ${escapeHtml(quest.title)}">Delete</button>
                     <div style="display:flex;align-items:center;gap:12px;">
@@ -13598,12 +13651,12 @@ ${planStepsHtml}
                     ${freqHtml}
                     ${statusSlotHtml}
                   </div>
-                  ${h.notes ? `<div class="habit-card-notes">${escapeHtml(h.notes)}</div>` : ""}
                 </div>
                 <div class="queue-item-right">
                   ${playSlotHtml}
                   <button class="more-dots-btn" onclick="openHabitEditorSheet(${jsArg(h.id)})" aria-label="Edit habit ${title}">${SVG_MORE}</button>
                 </div>
+                ${h.notes ? longTextHtml("habit-" + h.id, h.notes, h.title, 2, "habit-card-notes", "habit-card-long-text") : ""}
                 <div class="habit-card-foot${week ? " has-week-stat" : ""}">
                   <div class="habit-card-week">
                     <ul class="habit-strip" aria-label="Last 7 days">${stripHtml}</ul>
@@ -13648,6 +13701,7 @@ ${planStepsHtml}
           else if (right > planStrip.scrollLeft + planStrip.clientWidth) planStrip.scrollLeft = right - planStrip.clientWidth + 2;
         }
       }
+      fitLongTexts(); // before focus returns: a hidden button cannot take it
       // ...and keyboard / TalkBack focus on the control it was on (e.g. the Guide section just chosen).
       if (focusKey && !container.contains(document.activeElement)) {
         const again = findByFocusKey(container, focusKey);

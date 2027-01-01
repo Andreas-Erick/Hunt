@@ -18,7 +18,7 @@ import { TaskChecklistEditor } from "./TaskChecklist";
 import { canHoldChecklist, checklistOf } from "@/lib/checklist";
 import { useTodayDateKey } from "./useTodayDateKey";
 import { HeightReveal } from "./HeightReveal";
-import { Kbd } from "./ui";
+import { GROWS_WITH_TEXT, Kbd } from "./ui";
 
 /**
  * Space inside these keeps its native meaning (activate the focused control,
@@ -460,7 +460,7 @@ export function FocusHudView() {
               onFocus={() => setNotesOpenForTaskId(activeTask.id)}
               placeholder="Session notes..."
               aria-label="Session notes"
-              className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-left text-sm leading-relaxed text-neutral-300 placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none"
+              className={`${GROWS_WITH_TEXT} min-h-[calc(3lh+1.875rem)] w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-left text-sm leading-relaxed text-neutral-300 placeholder:text-hud-muted focus:border-hud-cyan focus:outline-none`}
             />
           ) : (
             <button

@@ -8,6 +8,7 @@ import { habitKindRules } from "@/lib/habitKind";
 import { hudAudio } from "@/lib/hudAudio";
 import { MAX_HABIT_TITLE_LENGTH, MAX_LONG_TEXT_LENGTH } from "@/lib/syncTypes";
 import { useCommandStore } from "@/store/useCommandStore";
+import { LongTextArea } from "./LongTextArea";
 import * as Count from "./CountHabitControls";
 import { EditHabitQuestPicker } from "./HabitQuestPicker";
 import { HabitEndDateField } from "./HabitEndDateField";
@@ -121,9 +122,8 @@ export function HabitEditForm({
 
       <div>
         <label htmlFor={notesId} className="mb-1 block text-xs text-neutral-400">Default notes</label>
-        <input
+        <LongTextArea
           id={notesId}
-          type="text"
           maxLength={MAX_LONG_TEXT_LENGTH}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}

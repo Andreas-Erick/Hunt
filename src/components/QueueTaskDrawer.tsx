@@ -8,7 +8,7 @@ import type { Quest, Task } from "@/lib/domainTypes";
 import { useCommandStore } from "@/store/useCommandStore";
 import { TaskNotesField } from "./TaskNotesField";
 import { TaskTitleField } from "./TaskTitleField";
-import { BTN_DANGER, BTN_SECONDARY, CHIP, CHIP_OFF, CHIP_ON, FIELD, FIELD_LABEL } from "./ui";
+import { BTN_DANGER, BTN_SECONDARY, CHIP, CHIP_OFF, CHIP_ON, FIELD, FIELD_LABEL, GROWS_WITH_TEXT } from "./ui";
 import { TaskChecklistEditor } from "./TaskChecklist";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { TaskReminderField } from "./TaskReminderField";
@@ -68,7 +68,7 @@ export function QueueTaskDrawer({
           rows={2}
           placeholder="Add notes..."
           aria-label={`Notes for ${task.title}`}
-          className={`${FIELD} resize-y leading-relaxed`}
+          className={`${FIELD} ${GROWS_WITH_TEXT} min-h-[calc(2lh+1.125rem)] resize-y leading-relaxed`}
         />
       </label>
 

@@ -8,6 +8,7 @@ import { formatChronoMMSS } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import { useCommandStore } from "@/store/useCommandStore";
+import { LongText } from "./LongText";
 import { ChecklistProgressBadge } from "./TaskChecklist";
 import { HeightReveal } from "./HeightReveal";
 import { ReminderBadge } from "./TaskReminderField";
@@ -179,9 +180,7 @@ export function NextUpCard({
         {/* Stays while the drawer is open: removing it on open moved the Start row up
             just as the drawer pushed everything below down. */}
         {task.notes && (
-          <p className="mt-2 max-w-[70ch] line-clamp-3 break-words text-sm leading-relaxed text-hud-muted">
-            {task.notes}
-          </p>
+          <LongText text={task.notes} about={task.title} lines={3} className="mt-2 text-sm" />
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">

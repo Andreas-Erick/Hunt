@@ -42,6 +42,9 @@ export const CHIP_OFF = "border-white/[0.08] text-hud-muted hover:border-white/2
 export const FIELD =
   "min-h-9 coarse:min-h-11 w-full min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-hud-muted transition-colors duration-150 ease-out focus:border-accent/60 focus:outline-none";
 
+/** A multi-line field as tall as its text, up to 40% of the window; then it scrolls. */
+export const GROWS_WITH_TEXT = "[field-sizing:content] max-h-[40vh]";
+
 /** The small label above a field or a group of controls. */
 export const FIELD_LABEL = "block text-xs font-medium text-hud-muted";
 

@@ -169,13 +169,13 @@ describe("Focus Pass 15 — Intrinsic Fluid Layouts & Multi-Viewport Adaptation 
     ).toHaveClass("max-w-[65ch]", "line-clamp-3", "[overflow-wrap:anywhere]");
     quests.unmount();
 
-    // 3. HabitsView: cq-card + 70ch notes measure
+    // 3. HabitsView: cq-card + 65ch notes measure, clamped to a preview
     const habits = render(<HabitsView />);
     const hRow = await screen.findByTestId("habit-row");
     expect(hRow).toHaveClass("cq-card");
     expect(
       screen.getByText(/Check 320px, 640px/)
-    ).toHaveClass("max-w-[70ch]", "break-words");
+    ).toHaveClass("max-w-[65ch]", "line-clamp-2", "[overflow-wrap:anywhere]");
     habits.unmount();
 
     // 4. TelemetryDashboardView: viewport-safe Scope popover, Year scroll-shadow-x, & the compact stat strip

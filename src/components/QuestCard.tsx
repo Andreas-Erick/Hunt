@@ -8,6 +8,7 @@ import { accentStyle } from "@/lib/questAccents";
 import { formatTelemetryDuration } from "@/lib/reviewAnalytics";
 import { hudAudio } from "@/lib/hudAudio";
 import { MAX_LONG_TEXT_LENGTH, MAX_TASK_TITLE_LENGTH } from "@/lib/syncTypes";
+import { LongText } from "./LongText";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { HeightReveal } from "./HeightReveal";
 import { RowTick } from "./RowTick";
@@ -214,9 +215,7 @@ export const QuestCard = memo(function QuestCard({
       </div>
 
       {quest.description && (
-        <p title={quest.description} className="mt-2 max-w-[65ch] line-clamp-3 [overflow-wrap:anywhere] text-sm leading-relaxed text-hud-muted">
-          {quest.description}
-        </p>
+        <LongText text={quest.description} about={quest.title} lines={3} className="mt-2 text-sm" />
       )}
 
       {/* Inline Edit & Delete Drawer */}
@@ -400,9 +399,7 @@ export function CompletedQuestCard({
         </div>
 
         {quest.description && (
-          <p title={quest.description} className="mt-2 max-w-[65ch] line-clamp-3 [overflow-wrap:anywhere] text-xs leading-relaxed text-hud-muted">
-            {quest.description}
-          </p>
+          <LongText text={quest.description} about={quest.title} lines={3} className="mt-2 text-xs" />
         )}
       </div>
 

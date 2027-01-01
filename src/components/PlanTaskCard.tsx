@@ -8,6 +8,7 @@ import { formatLoggedTime, isErrand } from "@/lib/dateUtils";
 import type { Quest, Task } from "@/lib/domainTypes";
 import { hudAudio } from "@/lib/hudAudio";
 import { SETTLING_COMPLETED_CARD_CLASS, reopenDotBgClass } from "@/lib/taskCompletionMotion";
+import { LongText } from "./LongText";
 import { ConfirmDeleteButton, ROW_DELETE_CLASS } from "./ConfirmDeleteButton";
 import { RowTick } from "./RowTick";
 import { useIsAvoidDay } from "./AvoidHabitControls";
@@ -117,7 +118,7 @@ export function PlanTaskCard({
       )}
 
       {task.notes && (
-        <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-hud-muted">{task.notes}</p>
+        <LongText text={task.notes} about={task.title} lines={2} className="mt-1 text-xs" />
       )}
 
       {/* One line: the tick and what is logged on the left, Start focus and

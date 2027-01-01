@@ -330,9 +330,10 @@ function OpenTaskRow(props: QueueTaskRowProps | MaintenanceTaskRowProps | Errand
 
       {/* Stays while the drawer is open, so opening it only pushes what is below. */}
       {task.notes && (
-        <p className={`-mt-1 max-w-[70ch] line-clamp-1 break-words pb-2.5 pr-4 text-xs leading-relaxed text-hud-muted ${avoidDay ? "pl-5" : "pl-[3.25rem]"}`}>
-          {task.notes}
-        </p>
+        // The padding is on the wrapper: on the clamped text itself the second line shows in it.
+        <div className={`-mt-1 pb-2.5 pr-4 ${avoidDay ? "pl-5" : "pl-[3.25rem]"}`}>
+          <p className="max-w-[70ch] line-clamp-1 break-words text-xs leading-relaxed text-hud-muted">{task.notes}</p>
+        </div>
       )}
 
       {/* Inline name, notes & options drawer */}

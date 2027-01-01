@@ -5,6 +5,7 @@ import { Check, Trash2 } from "lucide-react";
 import { QUEST_ACCENT_KEYS, type Quest, type QuestAccent } from "@/lib/domainTypes";
 import { QUEST_ACCENT_STYLES } from "@/lib/questAccents";
 import { MAX_LONG_TEXT_LENGTH, MAX_QUEST_TITLE_LENGTH } from "@/lib/syncTypes";
+import { LongTextArea } from "./LongTextArea";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { BTN_PRIMARY } from "./ui";
 
@@ -96,9 +97,8 @@ export function QuestTextFields({
             Description
           </label>
         )}
-        <input
+        <LongTextArea
           id={descId}
-          type="text"
           maxLength={MAX_LONG_TEXT_LENGTH}
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}

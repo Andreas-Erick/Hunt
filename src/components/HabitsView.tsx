@@ -7,6 +7,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Play, Plus, Repeat, SlidersHorizontal, Trash2 } from "lucide-react";
 import { accentStyle } from "@/lib/questAccents";
 import { habitDayAmount, habitDaySlips, habitKindOf, habitKindRules } from "@/lib/habitKind";
+import { LongText } from "./LongText";
 import * as Count from "./CountHabitControls";
 import * as Avoid from "./AvoidHabitControls";
 import { NewHabitQuestPicker } from "./HabitQuestPicker";
@@ -456,9 +457,7 @@ export function HabitsView() {
                           {habit.title}
                         </button>
                         {habit.notes && (
-                          <p className="mt-1 max-w-[70ch] break-words text-xs text-hud-muted">
-                            {habit.notes}
-                          </p>
+                          <LongText text={habit.notes} about={habit.title} lines={2} className="mt-1 text-sm" />
                         )}
                       </div>
                     </div>
