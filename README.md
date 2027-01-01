@@ -184,6 +184,7 @@ step.
 - `src/components/` — desktop views
 - `src/app/api/sync/` — sync hub, atomic file, backups
 - `src/mobile/` — entry point of the phone bundle
+- `src/mcp/` — MCP server for AI assistants
 - `public/hunt-mobile.html` — the phone app (one file)
 - `android-app/` — WebView shell and APK build script
 - `e2e/` — Playwright layout tests, 360–2560px
@@ -209,6 +210,7 @@ step.
 | [0010](docs/adr/0010-static-browser-demo.md) | Static browser demo from the same app | No sync; base path is build-time |
 | [0011](docs/adr/0011-errands-are-task-rows.md) | Errands are Task rows | Every work reader asks `isErrand` |
 | [0012](docs/adr/0012-sealed-history.md) | Sealed History leaves the sync payload | A new device gets ~13 months; the hub archives the rest |
+| [0013](docs/adr/0013-mcp-server-as-a-sync-client.md) | The MCP server is a sync client | Works only while Hunt runs |
 
 ## Quickstart
 
@@ -246,6 +248,47 @@ pairing, notifications and the window buttons need the
 real app, so the demo leaves them out. Each release attaches
 the built folder as `hunt-web-demo.zip`. See
 [ADR-0010](docs/adr/0010-static-browser-demo.md).
+
+## Use Hunt from Claude
+
+An MCP server lets Claude Code or Claude Desktop on the same
+laptop read your day, Quests, Habits, Errands, Lists and
+logged time, and add, edit and tick things. It can't delete
+anything, run the focus timer, or create Quests, Habits or
+Lists.
+
+Hunt must be running, and must have been opened once so its
+pairing key exists. The server needs this repo with
+`npm ci` done. For Claude Code, run in the repo folder:
+
+```bash
+claude mcp add --scope user hunt -- \
+  node "$PWD/scripts/hunt-mcp.mjs"
+```
+
+For Claude Desktop, add this to
+`claude_desktop_config.json` with your own path, then
+restart it:
+
+```json
+{
+  "mcpServers": {
+    "hunt": {
+      "command": "node",
+      "args": ["C:/path/to/Hunt/scripts/hunt-mcp.mjs"]
+    }
+  }
+}
+```
+
+If Hunt keeps its data elsewhere (the installed app, or a
+custom `HUNT_DATA_DIR`), set `HUNT_DATA_DIR` to that folder
+for the MCP server too. `HUNT_PORT` changes the port (3000).
+
+**Privacy:** what Claude reads through these tools is sent to
+Anthropic. Without the MCP server, Hunt's data stays on your
+devices. See
+[ADR-0013](docs/adr/0013-mcp-server-as-a-sync-client.md).
 
 ## Checks
 
